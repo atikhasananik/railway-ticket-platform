@@ -620,7 +620,7 @@ These hold for any correct implementation and can be used to evaluate later desi
 | D9 | Identity verification approach | Deferred — needs Q13 |
 | D10 | Ticket format and validation method | Deferred — needs Q7 |
 | D11 | Role model: exactly three role holders — Admin, Passenger, Operator | **Decided** (business decision, 2026-11-29) |
-| D12 | Approved stack: Next.js + TypeScript, Node.js + Express + TypeScript, MongoDB Atlas + official Node.js driver (no ODM), Zod, email/password session auth, SSLCommerz | **Decided** (2026-11-29) |
+| D12 | Approved stack: Next.js + TypeScript, Node.js + Express + TypeScript, MongoDB Atlas + official Node.js driver (no ODM), Zod, **Better Auth** for email/password authentication (database sessions, opaque cookies), SSLCommerz | **Decided** (2026-11-29) |
 
 ---
 

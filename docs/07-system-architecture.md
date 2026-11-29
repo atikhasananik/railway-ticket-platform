@@ -244,9 +244,19 @@ consumed by both the web app and the API. One definition, two consumers, no drif
 
 ### 5.1 Model
 
-Email and password only. Three roles: Passenger, Operator, Admin (FR-79).
+Email and password only, implemented by **Better Auth** (email/password strategy, database
+sessions). Three roles: Passenger, Operator, Admin (FR-79).
+
+Better Auth supplies the credential hashing, single-use verification tokens, sign-in flow, and
+session creation. The product retains its own session semantics — opaque server-side session
+cookies with database-backed sessions, immediate revocation, and true sign-out — which is the
+**database-session strategy** of Better Auth. The session document shape is the `sessions`
+collection described in `08-database-design.md` §3.2.
 
 ### 5.2 Flows
+
+The product-level behaviour below is implemented by Better Auth strategies; the session
+mechanics are ours (see §5.3).
 
 | Flow | Behaviour |
 |---|---|
@@ -269,13 +279,13 @@ Email and password only. Three roles: Passenger, Operator, Admin (FR-79).
 | Extra infrastructure | One collection | None |
 | Logout semantics | True logout | Client-side discard only |
 
-**Decision:** opaque session cookies stored in MongoDB. At this scale the extra collection is
-cheap, and immediate revocation matters because Admin can change roles and remove access
-(FR-76, FR-78).
+**Decision:** opaque session cookies stored in MongoDB, provided by **Better Auth's database
+session strategy**. At this scale the extra collection is cheap, and immediate revocation
+matters because Admin can change roles and remove access (FR-76, FR-78).
 
 ### 5.4 Authorisation
 
-- Authentication middleware resolves the session and attaches an actor.
+- Authentication middleware resolves the Better Auth session and attaches an actor.
 - Authorisation is enforced **per use case**, not per route only, so a new route cannot bypass
   it.
 - Role checks are explicit: `Passenger`, `Operator`, `Admin`. A fourth role is rejected at the
@@ -787,7 +797,7 @@ Sharding is explicitly out of scope until measured need; it complicates transact
 |---|---|---|---|---|
 | AD-01 | Modular monolith | Microservices | One team, one database, no independent scaling need | Modules must be policed by code review, not the network |
 | AD-02 | Separate Express API | Next.js API routes only | Testable domain, natural worker home, independent scaling | Two deployables and a proxy hop |
-| AD-03 | Opaque session cookies | JWT | Immediate revocation and true logout | Session store and a database read per request |
+| AD-03 | Opaque session cookies via **Better Auth** database-session strategy | JWT | Immediate revocation and true logout | Session store and a database read per request |
 | AD-04 | MongoDB Atlas with seat-leg documents | Relational row locking | Unique index gives a hard guarantee; managed replica set | Joins, validation, and migrations are manual |
 | AD-05 | Transactional outbox | Direct send / message broker | Exactly the durability needed, no new infrastructure | Slight delivery delay |
 | AD-06 | Same-origin proxy | Separate API subdomain with CORS | No CORS, first-party cookies, one CSP | Proxy is a routing dependency |
