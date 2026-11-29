@@ -611,8 +611,8 @@ These hold for any correct implementation and can be used to evaluate later desi
 |---|---|---|
 | D1 | Email is an outbound channel | **Decided** (from brief) |
 | D2 | SSLCommerz is the payment gateway | **Decided** (from brief) |
-| D3 | Language/runtime, framework, database | Deferred — no basis yet |
-| D4 | Monolith vs services, hosting, cloud provider | Deferred — premature |
+| D3 | Language/runtime, framework, database | **Decided** — see D12 |
+| D4 | Monolith vs services, hosting, cloud provider | **Partially decided** — modular monolith chosen (D12); hosting and cloud provider still deferred |
 | D5 | Seat allocation algorithm, hold duration | Deferred — needs Q2/Q3/Q5 |
 | D6 | Email provider selection | Deferred — needs Q14 |
 | D7 | Checkout mode, instrument coverage | Deferred — needs Q6/Q7 |
@@ -620,6 +620,7 @@ These hold for any correct implementation and can be used to evaluate later desi
 | D9 | Identity verification approach | Deferred — needs Q13 |
 | D10 | Ticket format and validation method | Deferred — needs Q7 |
 | D11 | Role model: exactly three role holders — Admin, Passenger, Operator | **Decided** (business decision, 2026-11-29) |
+| D12 | Approved stack: Next.js + TypeScript, Node.js + Express + TypeScript, MongoDB Atlas + official Node.js driver (no ODM), Zod, email/password session auth, SSLCommerz | **Decided** (2026-11-29) |
 
 ---
 
