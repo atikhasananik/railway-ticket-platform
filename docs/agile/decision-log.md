@@ -1,0 +1,44 @@
+# Decision Log — Railway Ticket Booking System
+
+**Document status:** Draft for review — version 0.1
+**Date:** 2026-11-30
+
+---
+
+## 1. Architecture decisions
+
+| ID | Title | Status | Date | Notes |
+|---|---|---|---|---|
+| AD-01 | Modular monolith vs. services | Superseded by AD-13 (2026-11-30) | 2026-11-30 | Backend split into separate deployables per bounded context behind an API gateway. |
+| AD-03 | Better Auth session strategy | Accepted | 2026-11-30 | Database sessions (no JWT). |
+| AD-13 | Backend service split | Accepted | 2026-11-30 | One deployable per bounded context: auth, catalog, booking/inventory, payment, ticketing, notification, ops. |
+
+## 2. Project decisions
+
+| ID | Title | Status | Date | Notes |
+|---|---|---|---|---|
+| D4 | Backend architecture shape | Decided | 2026-11-30 | Supersedes modular monolith via AD-13. |
+| D11 | Role model | Decided | 2026-11-30 | Exactly three role holders: Admin, Passenger, Operator. Ticket Inspector conditional on RQ-01. |
+| D12 | Authentication stack | Decided | 2026-11-30 | Better Auth, email/password, database sessions. |
+
+## 3. Open decisions (`DQ-01`…`DQ-30`) — pending approval
+
+| ID | Title | Status | Blocking |
+|---|---|---|---|
+| DQ-01 | … | Open | … |
+
+(Full open-decision register maintained in the requirements/discovery baseline; this workspace references rather than re-owns those decisions.)
+
+## 4. Open questions (`RQ-01`…`RQ-10`) — pending approval
+
+| ID | Title | Status | Blocking |
+|---|---|---|---|
+| RQ-01 | Ticket Inspector access model | Pending | Conditional epic EVT-003. |
+
+## 5. Policy decisions (`CP-01`…`CP-18`) — configurable values
+
+Policy values (hold duration, refund percentages, quotas, purchase limits, retention) remain configurable via `CP` items and are stored in the database per approved design; no values are invented here.
+
+## 6. Status
+
+Draft for review — version 0.1. Awaiting review and approval.

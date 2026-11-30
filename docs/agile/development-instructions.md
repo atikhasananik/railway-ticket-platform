@@ -40,6 +40,6 @@ Project-wide development instructions loaded into every OpenCode agent working i
 
 ## Instruction Sources
 
-- This file (`docs/development-instructions.md`) is the project-wide development-instruction source, loaded for all OpenCode agents via OpenCode configuration (`instructions`).
+- This file (`docs/agile/development-instructions.md`) is the project-wide development-instruction source, loaded for all OpenCode agents via OpenCode configuration (`instructions`).
 - `AGENTS.md` remains the repository convention and instruction source for repository shape, source of truth, domain invariants, and editing rules.
-- The design baseline lives in `docs/01` through `docs/12`; delivery and planning documents derive from it.
+- The design baseline lives in the `docs/` category folders (requirements, architecture, database, api); delivery and planning documents derive from it.
