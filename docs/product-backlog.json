@@ -1,0 +1,1161 @@
+{
+  "project": {
+    "id": "PRJ-001",
+    "name": "Railway Ticket Booking System Backlog",
+    "description": "Backlog derived from the approved requirements, user stories, use cases, business rules, workflows, UX design, architecture, database design, API specification, security and payment plan, testing strategy, and implementation roadmap.",
+    "parentId": null,
+    "priority": "P0",
+    "dependencies": [],
+    "effort": "L",
+    "status": "Draft"
+  },
+  "epics": [
+    {
+      "id": "EVT-001",
+      "name": "Passenger booking lifecycle",
+      "parentId": "PRJ-001",
+      "description": "Passenger-facing journey discovery, booking hold, payment, ticket, cancellation, refund, and notification work."
+    },
+    {
+      "id": "EVT-002",
+      "name": "Administration and operations",
+      "parentId": "PRJ-001",
+      "description": "Admin and operations capability: catalogue, bookings, refunds, roles, parameters, reporting, reconciliation, audit."
+    },
+    {
+      "id": "EVT-003",
+      "name": "Ticket inspection",
+      "parentId": "PRJ-001",
+      "description": "Conditional ticket validation and boarding capability."
+    }
+  ],
+  "features": [
+    {
+      "id": "FEAT-101",
+      "name": "Journey discovery and booking hold",
+      "parentId": "EVT-001",
+      "storyIds": ["US-P-01", "US-P-02", "US-P-03", "US-P-10", "US-P-11", "US-P-13"]
+    },
+    {
+      "id": "FEAT-102",
+      "name": "Account and traveller management",
+      "parentId": "EVT-001",
+      "storyIds": ["US-P-04", "US-P-05", "US-P-06", "US-P-07", "US-P-08", "US-P-09"]
+    },
+    {
+      "id": "FEAT-103",
+      "name": "Booking creation and hold",
+      "parentId": "EVT-001",
+      "storyIds": ["US-P-10", "US-P-11", "US-P-12", "US-P-13"]
+    },
+    {
+      "id": "FEAT-104",
+      "name": "Payment",
+      "parentId": "EVT-001",
+      "storyIds": ["US-P-14", "US-P-15", "US-P-16", "US-P-17"]
+    },
+    {
+      "id": "FEAT-105",
+      "name": "Ticket issuance and retrieval",
+      "parentId": "EVT-001",
+      "storyIds": ["US-P-18", "US-P-19", "US-P-20", "US-P-21"]
+    },
+    {
+      "id": "FEAT-106",
+      "name": "Cancellation and refund",
+      "parentId": "EVT-001",
+      "storyIds": ["US-P-22", "US-P-23", "US-P-24", "US-P-25", "US-P-26"]
+    },
+    {
+      "id": "FEAT-107",
+      "name": "Profile and notifications",
+      "parentId": "EVT-001",
+      "storyIds": ["US-P-27", "US-P-28", "US-P-29", "US-P-30"]
+    },
+    {
+      "id": "FEAT-201",
+      "name": "Catalogue management",
+      "parentId": "EVT-002",
+      "storyIds": ["US-A-01", "US-A-02", "US-A-03", "US-A-04"]
+    },
+    {
+      "id": "FEAT-202",
+      "name": "Booking and refund administration",
+      "parentId": "EVT-002",
+      "storyIds": ["US-A-05", "US-A-06", "US-A-07", "US-A-08"]
+    },
+    {
+      "id": "FEAT-203",
+      "name": "User, role, and policy management",
+      "parentId": "EVT-002",
+      "storyIds": ["US-A-09", "US-A-10", "US-A-11", "US-A-12", "US-A-13"]
+    },
+    {
+      "id": "FEAT-204",
+      "name": "Reporting, reconciliation, and audit",
+      "parentId": "EVT-002",
+      "storyIds": ["US-A-14", "US-A-15", "US-A-16", "US-A-17"]
+    },
+    {
+      "id": "FEAT-301",
+      "name": "Ticket validation",
+      "parentId": "EVT-003",
+      "storyIds": ["US-T-01", "US-T-02", "US-T-03", "US-T-04"]
+    },
+    {
+      "id": "FEAT-302",
+      "name": "Boarding and invalid ticket handling",
+      "parentId": "EVT-003",
+      "storyIds": ["US-T-05", "US-T-06", "US-T-07"]
+    }
+  ],
+  "userStories": [
+    {
+      "id": "US-P-01",
+      "title": "Search for journeys",
+      "description": "As a passenger, I want to search for trains between two stations on a given date, so that I can see which services are available before I commit to a journey.",
+      "parentFeatureId": "FEAT-101",
+      "priority": "P2",
+      "dependencies": ["DQ-02"],
+      "effort": "M",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-P-01.1 Given two valid stations and a date with one service, when the passenger searches, then exactly that service is returned with every field required by FR-03.",
+        "AC-P-01.2 Given a service with two seats left in the selected class, when the passenger searches, then availability shows two and matches the inventory source within CP-07 (AC-01).",
+        "AC-P-01.3 Given a fully sold-out service, when the passenger searches, then the service appears marked unavailable and cannot be selected (AC-02).",
+        "AC-P-01.4 Given the inventory source is unreachable, when the passenger searches, then no stale availability is presented as live and a retry is offered (F1)."
+      ],
+      "relatedUseCases": ["UC-P-01"]
+    },
+    {
+      "id": "US-P-02",
+      "title": "Sort and filter results",
+      "description": "As a passenger, I want to sort and filter results by departure time, duration, fare, and class, so that I can choose the option that fits my schedule and budget.",
+      "parentFeatureId": "FEAT-101",
+      "priority": "P2",
+      "dependencies": ["FR-03"],
+      "effort": "S",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-P-02.1 Given a result set, when the passenger sorts or filters, then the reported availability reflects the filtered set and remains authoritative (FR-03)."
+      ],
+      "relatedUseCases": ["UC-P-01"]
+    },
+    {
+      "id": "US-P-03",
+      "title": "Full stop list and fare breakdown",
+      "description": "As a passenger, I want to see the full stop list and fare breakdown for a service, so that I understand what I am buying and when I will arrive.",
+      "parentFeatureId": "FEAT-101",
+      "priority": "P2",
+      "dependencies": ["FR-07"],
+      "effort": "M",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-P-03.1 Given a selected service, when the passenger opens it, then the stop list and per-class fare breakdown are shown (FR-07).",
+        "AC-P-03.2 Given a fare with components, when the passenger reviews it, then the breakdown sums to the server-computed total (FR-17, TST-03)."
+      ],
+      "relatedUseCases": ["UC-P-01"]
+    },
+    {
+      "id": "US-P-04",
+      "title": "Guest booking",
+      "description": "As a first-time passenger, I want to complete a booking without creating an account, so that I am not forced to register for a one-off trip.",
+      "parentFeatureId": "FEAT-102",
+      "priority": "Pending",
+      "dependencies": ["DQ-16"],
+      "effort": "M",
+      "status": "Blocked",
+      "acceptanceCriteria": [
+        "AC-P-02.1 Given DQ-16 permits guest booking, when a guest completes a booking, then a ticket is issued and retrievable with reference plus purchase contact detail, and no account is created afterwards (FR-08, FR-44, AC-12)."
+      ],
+      "relatedUseCases": ["UC-P-02"]
+    },
+    {
+      "id": "US-P-05",
+      "title": "Returning passenger sign-in",
+      "description": "As a returning passenger, I want to sign in and see my past and upcoming bookings, so that I can retrieve tickets and rebook quickly.",
+      "parentFeatureId": "FEAT-102",
+      "priority": "Pending",
+      "dependencies": ["DQ-16"],
+      "effort": "M",
+      "status": "Blocked",
+      "acceptanceCriteria": [
+        "AC-P-02.2 Given a registered passenger, when they sign in, then they see only their own bookings and cross-account access is denied server-side (FR-75, AC-17)."
+      ],
+      "relatedUseCases": ["UC-P-02"]
+    },
+    {
+      "id": "US-P-06",
+      "title": "Password reset",
+      "description": "As a passenger, I want to reset my password by email, so that I can regain access without contacting support.",
+      "parentFeatureId": "FEAT-102",
+      "priority": "P2",
+      "dependencies": ["FR-10", "FR-11"],
+      "effort": "S",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-P-02.3 Given a reset request, when it is submitted, then the response is indistinguishable for known and unknown addresses (FR-11).",
+        "AC-P-02.4 Given an incomplete traveller record, when the passenger continues, then the booking does not advance and the missing field is identified (FR-13)."
+      ],
+      "relatedUseCases": ["UC-P-02"]
+    },
+    {
+      "id": "US-P-07",
+      "title": "Traveller details",
+      "description": "As a passenger, I want to record each traveller's details, so that the ticket is issued in the correct name.",
+      "parentFeatureId": "FEAT-102",
+      "priority": "P2",
+      "dependencies": ["FR-13"],
+      "effort": "M",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-P-02.4 Given an incomplete traveller record, when the passenger continues, then the booking does not advance and the missing field is identified (FR-13)."
+      ],
+      "relatedUseCases": ["UC-P-02"]
+    },
+    {
+      "id": "US-P-08",
+      "title": "Book for family members",
+      "description": "As a passenger, I want to book for family members who are travelling without me, so that one payment covers the group.",
+      "parentFeatureId": "FEAT-102",
+      "priority": "Pending",
+      "dependencies": ["FR-15", "CP-03"],
+      "effort": "L",
+      "status": "Conditional",
+      "acceptanceCriteria": [
+        "AC-P-02.2 Given a booking for others, when it is created, then purchaser and travellers are distinct parties (FR-15)."
+      ],
+      "relatedUseCases": ["UC-P-02"]
+    },
+    {
+      "id": "US-P-09",
+      "title": "Identity verification",
+      "description": "As a passenger whose identity must be verified, I want to submit my document once, so that I do not repeat it for every booking.",
+      "parentFeatureId": "FEAT-102",
+      "priority": "Pending",
+      "dependencies": ["DQ-17"],
+      "effort": "L",
+      "status": "Blocked",
+      "acceptanceCriteria": [
+        "AC-P-02.4 Given a pending identity verification, when the policy permits, then the booking advances; otherwise it holds (DQ-17)."
+      ],
+      "relatedUseCases": ["UC-P-02"]
+    },
+    {
+      "id": "US-P-10",
+      "title": "Hold seats while paying",
+      "description": "As a passenger, I want to reserve my selected seats for a short period while I pay, so that another buyer cannot take them mid-checkout.",
+      "parentFeatureId": "FEAT-103",
+      "priority": "Pending",
+      "dependencies": ["FR-19", "FR-20", "CP-01"],
+      "effort": "L",
+      "status": "Conditional",
+      "acceptanceCriteria": [
+        "AC-P-03.1 Given one remaining unit and two simultaneous attempts, when both reach payment, then exactly one hold exists and the other is refused (AC-04, NFR-06).",
+        "AC-P-03.3 Given a hold created at T, when CP-01 elapses without payment, then the hold is released and the unit becomes available (AC-05, FR-20)."
+      ],
+      "relatedUseCases": ["UC-P-03"]
+    },
+    {
+      "id": "US-P-11",
+      "title": "See the total before paying",
+      "description": "As a passenger, I want to see the total price before paying, so that there are no surprises at the payment page.",
+      "parentFeatureId": "FEAT-103",
+      "priority": "P0",
+      "dependencies": ["FR-17", "FR-23"],
+      "effort": "M",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-P-03.2 Given a tampered client-side total, when the booking is created, then the server-computed total is used and the tampered value is discarded (AC-03, FR-17).",
+        "AC-P-03.4 Given the same booking request submitted twice, when both arrive, then one booking reference exists and both responses point to it (FR-23)."
+      ],
+      "relatedUseCases": ["UC-P-03"]
+    },
+    {
+      "id": "US-P-12",
+      "title": "Add several passengers to one booking",
+      "description": "As a passenger, I want to add several passengers to one booking, so that my group travels together on one payment.",
+      "parentFeatureId": "FEAT-103",
+      "priority": "Pending",
+      "dependencies": ["FR-15", "CP-03"],
+      "effort": "L",
+      "status": "Conditional",
+      "acceptanceCriteria": [
+        "AC-P-03.3 Given a hold created at T, when CP-01 elapses without payment, then the hold is released and the unit becomes available (AC-05, FR-20)."
+      ],
+      "relatedUseCases": ["UC-P-03"]
+    },
+    {
+      "id": "US-P-13",
+      "title": "Clear booking reference",
+      "description": "As a passenger, I want a clear booking reference, so that I can quote it to support or at the station.",
+      "parentFeatureId": "FEAT-103",
+      "priority": "P2",
+      "dependencies": ["FR-21", "FR-23"],
+      "effort": "S",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-P-03.4 Given a booking request submitted twice, when both arrive, then one booking reference exists and both responses point to it (FR-23)."
+      ],
+      "relatedUseCases": ["UC-P-03"]
+    },
+    {
+      "id": "US-P-14",
+      "title": "Pay through the gateway",
+      "description": "As a passenger, I want to pay with my preferred instrument on a secure gateway page, so that I do not share card details with the booking site.",
+      "parentFeatureId": "FEAT-104",
+      "priority": "P0",
+      "dependencies": ["FR-27", "FR-28", "DQ-12"],
+      "effort": "L",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-P-04.1 Given a verified successful capture, when validation completes, then the booking is Confirmed and exactly one ticket per passenger is issued (AC-11).",
+        "AC-P-04.2 Given a browser return without server-to-server success, when the passenger lands on the site, then no ticket is issued and the status states confirmation is in progress (AC-06)."
+      ],
+      "relatedUseCases": ["UC-P-04"]
+    },
+    {
+      "id": "US-P-15",
+      "title": "Immediate payment success knowledge",
+      "description": "As a passenger, I want to know immediately whether my payment succeeded, so that I am not left unsure whether I have a ticket.",
+      "parentFeatureId": "FEAT-104",
+      "priority": "P0",
+      "dependencies": ["FR-31", "FR-32"],
+      "effort": "M",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-P-04.2 Given a browser return without server-to-server success, when the passenger lands on the site, then no ticket is issued and the status states confirmation is in progress (AC-06).",
+        "AC-P-04.4 Given the same success notification delivered three times, when all are processed, then one ticket and one payment record exist (AC-07)."
+      ],
+      "relatedUseCases": ["UC-P-04"]
+    },
+    {
+      "id": "US-P-16",
+      "title": "Retry failed payment without re-entering details",
+      "description": "As a passenger whose payment failed, I want to retry without re-entering my details, so that a transient failure does not cost me the seats.",
+      "parentFeatureId": "FEAT-104",
+      "priority": "P0",
+      "dependencies": ["FR-33", "FR-24"],
+      "effort": "M",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-P-04.3 Given a failed attempt, when the passenger retries, then traveller details are preserved and a new transaction reference is used (AC-09).",
+        "AC-P-04.4 Given the same success notification delivered three times, when all are processed, then one ticket and one payment record exist (AC-07)."
+      ],
+      "relatedUseCases": ["UC-P-04"]
+    },
+    {
+      "id": "US-P-17",
+      "title": "Duplicate capture refund",
+      "description": "As a passenger who was charged twice, I want the duplicate amount returned automatically, so that I am not out of pocket.",
+      "parentFeatureId": "FEAT-104",
+      "priority": "Pending",
+      "dependencies": ["FR-35", "DQ-13"],
+      "effort": "M",
+      "status": "Conditional",
+      "acceptanceCriteria": [
+        "AC-P-04.1 Given a verified successful capture, when validation completes, then the booking is Confirmed and exactly one ticket per passenger is issued (AC-11).",
+        "Given a duplicate capture, when it is detected, then the surplus is refunded (AC-10, FR-35)."
+      ],
+      "relatedUseCases": ["UC-P-04"]
+    },
+    {
+      "id": "US-P-18",
+      "title": "Ticket by email",
+      "description": "As a passenger, I want my ticket by email immediately after payment, so that I can travel without collecting anything.",
+      "parentFeatureId": "FEAT-105",
+      "priority": "P0",
+      "dependencies": ["FR-40", "FR-54", "DQ-21"],
+      "effort": "L",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-P-05.1 Given a Confirmed booking, when the passenger retrieves the ticket, then every field in FR-42 is present and the verification code resolves (AC-11).",
+        "AC-P-05.2 Given a hard-bounced confirmation email, when the passenger retrieves with reference and contact detail, then the ticket is shown and downloadable (AC-12)."
+      ],
+      "relatedUseCases": ["UC-P-05"]
+    },
+    {
+      "id": "US-P-19",
+      "title": "Download ticket later",
+      "description": "As a passenger, I want to download my ticket again later, so that a lost or deleted email does not stop my journey.",
+      "parentFeatureId": "FEAT-105",
+      "priority": "P2",
+      "dependencies": ["FR-44"],
+      "effort": "S",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-P-05.2 Given a hard-bounced confirmation email, when the passenger retrieves with reference and contact detail, then the ticket is shown and downloadable (AC-12)."
+      ],
+      "relatedUseCases": ["UC-P-05"]
+    },
+    {
+      "id": "US-P-20",
+      "title": "Ticket checkable at boarding",
+      "description": "As a passenger, I want my ticket to be checkable at boarding, so that staff can confirm it is genuine.",
+      "parentFeatureId": "FEAT-105",
+      "priority": "Pending",
+      "dependencies": ["DQ-07", "FR-43"],
+      "effort": "L",
+      "status": "Blocked",
+      "acceptanceCriteria": [
+        "AC-P-05.1 Given a Confirmed ticket, when the passenger retrieves it, then the verification code resolves (AC-11)."
+      ],
+      "relatedUseCases": ["UC-P-05"]
+    },
+    {
+      "id": "US-P-21",
+      "title": "Re-send ticket",
+      "description": "As a passenger, I want to re-send the ticket to myself, so that I can recover it on another device.",
+      "parentFeatureId": "FEAT-105",
+      "priority": "P2",
+      "dependencies": ["FR-45"],
+      "effort": "S",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-P-05.2 Given a confirmation not received, when the passenger triggers a resend, then it is subject to rate limits (FR-45)."
+      ],
+      "relatedUseCases": ["UC-P-05"]
+    },
+    {
+      "id": "US-P-22",
+      "title": "Cancellation information",
+      "description": "As a passenger, I want to see whether my booking can be cancelled and what I would get back, so that I can decide with full information.",
+      "parentFeatureId": "FEAT-106",
+      "priority": "Pending",
+      "dependencies": ["FR-46", "FR-47", "AC-15"],
+      "effort": "M",
+      "status": "Blocked",
+      "acceptanceCriteria": [
+        "AC-P-06.1 Given an eligible booking, when cancellation is requested, then the rule and refund amount are shown before confirmation and no refund exceeds the captured amount (AC-15)."
+      ],
+      "relatedUseCases": ["UC-P-06"]
+    },
+    {
+      "id": "US-P-23",
+      "title": "Refund to original instrument",
+      "description": "As a passenger, I want to cancel and receive the refund to my original instrument, so that I do not have to chase the money.",
+      "parentFeatureId": "FEAT-106",
+      "priority": "Pending",
+      "dependencies": ["FR-48", "FR-51", "DQ-13"],
+      "effort": "L",
+      "status": "Blocked",
+      "acceptanceCriteria": [
+        "AC-P-06.2 Given a partially cancelled booking, when one passenger is cancelled, then the remaining passengers keep valid tickets and the booking is Partially Refunded (FR-49).",
+        "AC-P-06.3 Given refunds totalling the captured amount, when another refund is attempted, then it is rejected and existing records are unchanged (AC-16)."
+      ],
+      "relatedUseCases": ["UC-P-06"]
+    },
+    {
+      "id": "US-P-24",
+      "title": "Partial group cancellation",
+      "description": "As a passenger travelling in a group, I want to cancel only some travellers, so that the rest can still travel.",
+      "parentFeatureId": "FEAT-106",
+      "priority": "Pending",
+      "dependencies": ["FR-49", "DQ-08"],
+      "effort": "L",
+      "status": "Blocked",
+      "acceptanceCriteria": [
+        "AC-P-06.2 Given a partially cancelled booking, when one passenger is cancelled, then the remaining passengers keep valid tickets and the booking is Partially Refunded (FR-49)."
+      ],
+      "relatedUseCases": ["UC-P-06"]
+    },
+    {
+      "id": "US-P-25",
+      "title": "Railway-initiated remedy",
+      "description": "As a passenger whose train was cancelled by the railway, I want the applicable remedy applied automatically, so that I do not have to claim it.",
+      "parentFeatureId": "FEAT-106",
+      "priority": "Pending",
+      "dependencies": ["FR-50", "DQ-08"],
+      "effort": "M",
+      "status": "Blocked",
+      "acceptanceCriteria": [
+        "AC-P-06.3 Given refunds totalling the captured amount, when another refund is attempted, then it is rejected (AC-16)."
+      ],
+      "relatedUseCases": ["UC-P-06"]
+    },
+    {
+      "id": "US-P-26",
+      "title": "Refund status tracking",
+      "description": "As a passenger, I want to track my refund status, so that I know when to expect the money.",
+      "parentFeatureId": "FEAT-106",
+      "priority": "P2",
+      "dependencies": ["FR-51"],
+      "effort": "S",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-P-06.3 Given refunds totalling the captured amount, when another refund is attempted, then it is rejected and existing records are unchanged (AC-16)."
+      ],
+      "relatedUseCases": ["UC-P-06"]
+    },
+    {
+      "id": "US-P-27",
+      "title": "Update contact details",
+      "description": "As a passenger, I want to update my contact details, so that my tickets reach me.",
+      "parentFeatureId": "FEAT-107",
+      "priority": "P2",
+      "dependencies": ["FR-12"],
+      "effort": "M",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-P-07.1 Given an email change, when the new address is not confirmed, then the old address remains the delivery address (FR-12)."
+      ],
+      "relatedUseCases": ["UC-P-07"]
+    },
+    {
+      "id": "US-P-28",
+      "title": "Confirm new email address",
+      "description": "As a passenger, I want to confirm a new email address before it is used, so that a typo does not cost me my ticket.",
+      "parentFeatureId": "FEAT-107",
+      "priority": "P2",
+      "dependencies": ["FR-12"],
+      "effort": "S",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-P-07.1 Given an email change, when the new address is not confirmed, then the old address remains the delivery address (FR-12)."
+      ],
+      "relatedUseCases": ["UC-P-07"]
+    },
+    {
+      "id": "US-P-29",
+      "title": "Booking and refund notifications",
+      "description": "As a passenger, I want the booking confirmation and any refund outcome by email, so that I have a record without logging in.",
+      "parentFeatureId": "FEAT-107",
+      "priority": "P1",
+      "dependencies": ["FR-54", "FR-56", "DQ-20"],
+      "effort": "M",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-P-07.2 Given the email provider is down, when a booking is confirmed, then the booking succeeds, the send is queued, and the failure is visible to the operator (AC-13)."
+      ],
+      "relatedUseCases": ["UC-P-07"]
+    },
+    {
+      "id": "US-P-30",
+      "title": "Re-send missing confirmation",
+      "description": "As a passenger, I want to resend a missing confirmation, so that I can recover without contacting support.",
+      "parentFeatureId": "FEAT-107",
+      "priority": "P2",
+      "dependencies": ["FR-45"],
+      "effort": "S",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-P-07.2 Given a confirmation not received, when the passenger triggers a resend, then it is subject to rate limits (FR-45)."
+      ],
+      "relatedUseCases": ["UC-P-07"]
+    },
+    {
+      "id": "US-A-01",
+      "title": "Maintain catalogue",
+      "description": "As an admin, I want to maintain stations, routes, and services, so that passengers can search and book the correct journeys.",
+      "parentFeatureId": "FEAT-201",
+      "priority": "Pending",
+      "dependencies": ["DQ-23"],
+      "effort": "L",
+      "status": "Blocked",
+      "acceptanceCriteria": [
+        "AC-A-01.3 Given any fare change, when the audit trail is queried, then author, time, previous value, and new value are present (AC-18)."
+      ],
+      "relatedUseCases": ["UC-A-01"]
+    },
+    {
+      "id": "US-A-02",
+      "title": "Set fares",
+      "description": "As an admin, I want to set fares per service and class, so that the amount charged matches the approved tariff.",
+      "parentFeatureId": "FEAT-201",
+      "priority": "Pending",
+      "dependencies": ["FR-63", "DQ-23"],
+      "effort": "L",
+      "status": "Blocked",
+      "acceptanceCriteria": [
+        "AC-A-01.1 Given a fare change effective tomorrow, when a booking is made today, then the old fare applies and the booking records the fare version in force (NFR-26, AC-21).",
+        "AC-A-01.2 Given a quota above capacity, when it is saved, then the change is rejected (FR-64)."
+      ],
+      "relatedUseCases": ["UC-A-01"]
+    },
+    {
+      "id": "US-A-03",
+      "title": "Fare change audit",
+      "description": "As an admin, I want every fare change recorded with author and previous value, so that a disputed price can be explained.",
+      "parentFeatureId": "FEAT-201",
+      "priority": "Pending",
+      "dependencies": ["FR-68", "AC-18"],
+      "effort": "M",
+      "status": "Blocked",
+      "acceptanceCriteria": [
+        "AC-A-01.3 Given any fare change, when the audit trail is queried, then author, time, previous value, and new value are present (AC-18)."
+      ],
+      "relatedUseCases": ["UC-A-01"]
+    },
+    {
+      "id": "US-A-04",
+      "title": "Allocate quotas",
+      "description": "As an admin, I want to allocate quotas without exceeding capacity, so that inventory cannot be oversold by configuration.",
+      "parentFeatureId": "FEAT-201",
+      "priority": "Pending",
+      "dependencies": ["FR-64", "DQ-10", "DQ-23"],
+      "effort": "L",
+      "status": "Conditional",
+      "acceptanceCriteria": [
+        "AC-A-01.2 Given a quota above capacity, when it is saved, then the change is rejected (FR-64)."
+      ],
+      "relatedUseCases": ["UC-A-01"]
+    },
+    {
+      "id": "US-A-05",
+      "title": "Booking history",
+      "description": "As an admin, I want to find any booking and see its full history, so that I can answer a passenger or investigate a problem.",
+      "parentFeatureId": "FEAT-202",
+      "priority": "P1",
+      "dependencies": ["FR-61"],
+      "effort": "M",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-A-02.1 Given a booking in Payment Pending, when an authorised user repairs it, then a reason is required and the history distinguishes the repair from system transitions (AC-22)."
+      ],
+      "relatedUseCases": ["UC-A-02"]
+    },
+    {
+      "id": "US-A-06",
+      "title": "Manual refund",
+      "description": "As an admin, I want to issue a refund manually with a recorded reason, so that exceptions can be resolved when automation fails.",
+      "parentFeatureId": "FEAT-202",
+      "priority": "Pending",
+      "dependencies": ["FR-65", "FR-52", "DQ-13"],
+      "effort": "L",
+      "status": "Blocked",
+      "acceptanceCriteria": [
+        "AC-A-02.2 Given a manual refund, when it is saved, then it appears in the refund ledger and counts toward the captured-amount ceiling (FR-52)."
+      ],
+      "relatedUseCases": ["UC-A-02"]
+    },
+    {
+      "id": "US-A-07",
+      "title": "Controlled repair",
+      "description": "As an admin, I want to perform a controlled repair on a stuck booking, so that a passenger is not left in limbo.",
+      "parentFeatureId": "FEAT-202",
+      "priority": "P1",
+      "dependencies": ["FR-73", "FR-38"],
+      "effort": "M",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-A-02.1 Given a booking in Payment Pending, when an authorised user repairs it, then a reason is required and the actor is recorded (AC-22)."
+      ],
+      "relatedUseCases": ["UC-A-02"]
+    },
+    {
+      "id": "US-A-08",
+      "title": "Repair attribution",
+      "description": "As an admin, I want repairs and refunds attributed to me with a reason, so that the action is defensible in an audit.",
+      "parentFeatureId": "FEAT-202",
+      "priority": "P1",
+      "dependencies": ["FR-68", "FR-73"],
+      "effort": "M",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-A-02.1 Given a repair, when it is applied, then it is recorded separately from system transitions and attributes the actor (FR-68, AC-22).",
+        "AC-A-02.2 Given a manual refund, when it is saved, then it appears in the ledger and counts toward the ceiling (FR-52)."
+      ],
+      "relatedUseCases": ["UC-A-02"]
+    },
+    {
+      "id": "US-A-09",
+      "title": "Assign a role",
+      "description": "As an admin, I want to assign one of the three roles to a user, so that access matches responsibility.",
+      "parentFeatureId": "FEAT-203",
+      "priority": "P1",
+      "dependencies": ["FR-76", "FR-79"],
+      "effort": "M",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-A-03.1 Given a role assignment, when it is saved, then only Passenger, Operator, or Admin is accepted and the change is audited (FR-76, FR-79)."
+      ],
+      "relatedUseCases": ["UC-A-03"]
+    },
+    {
+      "id": "US-A-10",
+      "title": "Remove access",
+      "description": "As an admin, I want to remove access promptly, so that a departing staff member cannot act on bookings.",
+      "parentFeatureId": "FEAT-203",
+      "priority": "P1",
+      "dependencies": ["FR-78"],
+      "effort": "S",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-A-03.3 Given access is revoked, when the user next acts, then the session is no longer valid (FR-78)."
+      ],
+      "relatedUseCases": ["UC-A-03"]
+    },
+    {
+      "id": "US-A-11",
+      "title": "Change policy parameters",
+      "description": "As an admin, I want to change policy parameters such as hold duration and purchase limits, so that operations can adapt without a deployment.",
+      "parentFeatureId": "FEAT-203",
+      "priority": "Pending",
+      "dependencies": ["FR-70", "AC-21", "CP-01", "CP-02", "CP-03"],
+      "effort": "L",
+      "status": "Conditional",
+      "acceptanceCriteria": [
+        "AC-A-03.2 Given a parameter change effective today, when a new booking is created, then the new value applies and the booking records it (AC-21)."
+      ],
+      "relatedUseCases": ["UC-A-03"]
+    },
+    {
+      "id": "US-A-12",
+      "title": "Audit parameter changes",
+      "description": "As an admin, I want every parameter change effective-dated and audited, so that past bookings remain explainable.",
+      "parentFeatureId": "FEAT-203",
+      "priority": "P2",
+      "dependencies": ["FR-70", "AC-21"],
+      "effort": "M",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-A-03.2 Given a parameter change effective today, when a new booking is created, then the new value applies and the booking records it (AC-21)."
+      ],
+      "relatedUseCases": ["UC-A-03"]
+    },
+    {
+      "id": "US-A-13",
+      "title": "Refuse fourth role",
+      "description": "As an admin, I want the system to refuse a fourth role, so that the agreed access model cannot drift.",
+      "parentFeatureId": "FEAT-203",
+      "priority": "P1",
+      "dependencies": ["FR-79", "D11"],
+      "effort": "M",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-A-03.1 Given a role assignment, when it is saved, then only Passenger, Operator, or Admin is accepted and the change is audited (FR-76, FR-79)."
+      ],
+      "relatedUseCases": ["UC-A-03"]
+    },
+    {
+      "id": "US-A-14",
+      "title": "Sales and occupancy reports",
+      "description": "As an admin, I want sales, refund, and occupancy reports for a date range, so that I can report performance.",
+      "parentFeatureId": "FEAT-204",
+      "priority": "P2",
+      "dependencies": ["FR-66"],
+      "effort": "L",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-A-04.1 Given a period with bookings and refunds, when the reconciliation report runs, then every verified payment and refund is matched or listed as an exception (AC-14)."
+      ],
+      "relatedUseCases": ["UC-A-04"]
+    },
+    {
+      "id": "US-A-15",
+      "title": "Settlement matching",
+      "description": "As an admin, I want to match gateway settlements to bookings, so that I can prove revenue and find discrepancies.",
+      "parentFeatureId": "FEAT-204",
+      "priority": "P2",
+      "dependencies": ["FR-67", "DQ-14", "AC-14"],
+      "effort": "L",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-A-04.1 Given a period with bookings and refunds, when the reconciliation report runs, then every verified payment and refund is matched or listed as an exception (AC-14).",
+        "AC-A-04.2 Given a mismatched settlement, when the report is produced, then the difference is shown and no source record is altered."
+      ],
+      "relatedUseCases": ["UC-A-04"]
+    },
+    {
+      "id": "US-A-16",
+      "title": "Unmatched payments list",
+      "description": "As an admin, I want a list of unmatched payments with reasons, so that I can resolve exceptions systematically.",
+      "parentFeatureId": "FEAT-204",
+      "priority": "P2",
+      "dependencies": ["FR-67"],
+      "effort": "M",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-A-04.1 Given a period with bookings and refunds, when the reconciliation report runs, then every verified payment and refund is matched or listed as an exception (AC-14)."
+      ],
+      "relatedUseCases": ["UC-A-04"]
+    },
+    {
+      "id": "US-A-17",
+      "title": "Immutable audit",
+      "description": "As an admin, I want an immutable audit trail, so that I can defend any decision to an auditor.",
+      "parentFeatureId": "FEAT-204",
+      "priority": "P1",
+      "dependencies": ["FR-68", "FR-69", "AC-18"],
+      "effort": "L",
+      "status": "Ready",
+      "acceptanceCriteria": [
+        "AC-A-04.3 Given any audit query, when results are returned, then entries cannot be edited or deleted by any role (AC-18).",
+        "AC-A-04.2 Given a mismatched settlement, when the report is produced, then the difference is shown and no source record is altered."
+      ],
+      "relatedUseCases": ["UC-A-04"]
+    },
+    {
+      "id": "US-T-01",
+      "title": "Scan or enter verification code",
+      "description": "As a ticket inspector, I want to scan or enter a ticket's verification code, so that I can confirm it is genuine without trusting the printed document.",
+      "parentFeatureId": "FEAT-301",
+      "priority": "Pending",
+      "dependencies": ["FR-41", "FR-43", "DQ-07", "RQ-01"],
+      "effort": "L",
+      "status": "Blocked",
+      "acceptanceCriteria": [
+        "AC-T-01.1 Given a Confirmed ticket, when the code is validated, then the response includes booking reference, passenger name, service, travel date, class, and a valid result (FR-42, FR-43).",
+        "AC-T-01.2 Given a forged or altered code, when it is validated, then the result is invalid and no booking data is returned.",
+        "AC-T-01.3 Given a Cancelled booking, when its code is validated, then the result states the booking is not valid for travel."
+      ],
+      "relatedUseCases": ["UC-T-01"]
+    },
+    {
+      "id": "US-T-02",
+      "title": "See ticket details",
+      "description": "As a ticket inspector, I want to see the journey, class, and passenger name on a valid ticket, so that I can check the person is on the right train.",
+      "parentFeatureId": "FEAT-301",
+      "priority": "Pending",
+      "dependencies": ["FR-42", "RQ-04"],
+      "effort": "M",
+      "status": "Blocked",
+      "acceptanceCriteria": [
+        "AC-T-01.1 Given a Confirmed ticket, when the code is validated, then the response includes booking reference, passenger name, service, travel date, class, and a valid result (FR-42, FR-43)."
+      ],
+      "relatedUseCases": ["UC-T-01"]
+    },
+    {
+      "id": "US-T-03",
+      "title": "Clear invalid result with reason",
+      "description": "As a ticket inspector, I want a clear invalid result with a reason, so that I can act without guessing.",
+      "parentFeatureId": "FEAT-301",
+      "priority": "Pending",
+      "dependencies": ["FR-43", "DQ-07"],
+      "effort": "S",
+      "status": "Blocked",
+      "acceptanceCriteria": [
+        "AC-T-01.2 Given a forged or altered code, when it is validated, then the result is invalid and no booking data is returned."
+      ],
+      "relatedUseCases": ["UC-T-01"]
+    },
+    {
+      "id": "US-T-04",
+      "title": "Work when network is down",
+      "description": "As a ticket inspector, I want to work when the network is down, so that boarding is not delayed by connectivity.",
+      "parentFeatureId": "FEAT-301",
+      "priority": "Pending",
+      "dependencies": ["RQ-06"],
+      "effort": "M",
+      "status": "Blocked",
+      "acceptanceCriteria": [
+        "AC-T-01.3 Given a Cancelled booking, when its code is validated, then the result states the booking is not valid for travel."
+      ],
+      "relatedUseCases": ["UC-T-01"]
+    },
+    {
+      "id": "US-T-05",
+      "title": "Record boarding",
+      "description": "As a ticket inspector, I want to record that a ticket has been used, so that the same ticket cannot be reused on another journey.",
+      "parentFeatureId": "FEAT-302",
+      "priority": "Pending",
+      "dependencies": ["RQ-03", "FR-43"],
+      "effort": "M",
+      "status": "Blocked",
+      "acceptanceCriteria": [
+        "AC-T-02.1 Given a validated ticket, when boarding is recorded, then one boarding event exists with time, service, and inspector, and a repeat attempt creates no second event.",
+        "AC-T-02.2 Given an already-used ticket, when it is validated again, then it shows as used with the first boarding details."
+      ],
+      "relatedUseCases": ["UC-T-02"]
+    },
+    {
+      "id": "US-T-06",
+      "title": "Flag suspected ticket",
+      "description": "As a ticket inspector, I want to flag a suspected invalid or duplicated ticket with a note, so that the case can be reviewed later.",
+      "parentFeatureId": "FEAT-302",
+      "priority": "Pending",
+      "dependencies": ["RQ-03", "RQ-07"],
+      "effort": "S",
+      "status": "Blocked",
+      "acceptanceCriteria": [
+        "AC-T-02.3 Given a flag without a note, when it is submitted, then it is rejected."
+      ],
+      "relatedUseCases": ["UC-T-02"]
+    },
+    {
+      "id": "US-T-07",
+      "title": "Manifest counts",
+      "description": "As a ticket inspector, I want to see how many passengers on my service have boarded, so that I can reconcile the manifest.",
+      "parentFeatureId": "FEAT-302",
+      "priority": "Pending",
+      "dependencies": ["RQ-05", "FR-43"],
+      "effort": "M",
+      "status": "Blocked",
+      "acceptanceCriteria": [
+        "AC-T-02.1 Given a validated ticket, when boarding is recorded, then one boarding event exists with time, service, and inspector, and a repeat attempt creates no second event."
+      ],
+      "relatedUseCases": ["UC-T-02"]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "TASK-US-P-01",
+      "title": "Implement journey search backend",
+      "description": "Backend implementation of the journey search use case: station validation, inventory query, result mapping to the API contract.",
+      "parentId": "US-P-01",
+      "priority": "P2",
+      "dependencies": ["DQ-02", "FR-01 to FR-07"],
+      "effort": "M",
+      "status": "Planned",
+      "type": "Backend"
+    },
+    {
+      "id": "TASK-US-P-02",
+      "title": "Implement result sorting and filtering",
+      "description": "Backend support for sorting and filtering result sets while preserving authoritative availability.",
+      "parentId": "US-P-02",
+      "priority": "P2",
+      "dependencies": ["FR-03"],
+      "effort": "S",
+      "status": "Planned",
+      "type": "Backend"
+    },
+    {
+      "id": "TASK-US-P-03",
+      "title": "Implement fare breakdown computation",
+      "description": "Backend computation of fare components and their sum equal to the server-computed total.",
+      "parentId": "US-P-03",
+      "priority": "P2",
+      "dependencies": ["FR-07", "FR-17", "TST-03"],
+      "effort": "M",
+      "status": "Planned",
+      "type": "Backend"
+    },
+    {
+      "id": "TASK-US-P-10",
+      "title": "Implement seat hold and release",
+      "description": "Backend implementation of hold creation, takeover, and expiry release.",
+      "parentId": "US-P-10",
+      "priority": "Pending",
+      "dependencies": ["FR-19", "FR-20", "CP-01"],
+      "effort": "L",
+      "status": "Conditional",
+      "type": "Backend"
+    },
+    {
+      "id": "TASK-US-P-11",
+      "title": "Implement booking hold and server-computed total",
+      "description": "Backend implementation of booking hold, server-computed total, and idempotency of booking creation.",
+      "parentId": "US-P-11",
+      "priority": "P0",
+      "dependencies": ["FR-17", "FR-19", "FR-23", "AC-03", "AC-04", "AC-05"],
+      "effort": "L",
+      "status": "Planned",
+      "type": "Backend"
+    },
+    {
+      "id": "TASK-US-P-14",
+      "title": "Implement payment gateway integration",
+      "description": "Integration implementation: SSLCommerz session creation, server-to-server validation, redirect handling, and fail-closed behaviour.",
+      "parentId": "US-P-14",
+      "priority": "P0",
+      "dependencies": ["FR-27", "FR-28", "DQ-12", "AC-06", "AC-19"],
+      "effort": "L",
+      "status": "Planned",
+      "type": "Integration"
+    },
+    {
+      "id": "TASK-US-P-17",
+      "title": "Implement duplicate capture refund",
+      "description": "Backend implementation of duplicate capture detection and refund ceiling.",
+      "parentId": "US-P-17",
+      "priority": "Pending",
+      "dependencies": ["FR-35", "AC-10", "DQ-13"],
+      "effort": "M",
+      "status": "Conditional",
+      "type": "Backend"
+    },
+    {
+      "id": "TASK-US-P-18",
+      "title": "Implement ticket issuance and email delivery",
+      "description": "Backend implementation of ticket issuance, verification code, and transactional email enqueue; integration with email provider.",
+      "parentId": "US-P-18",
+      "priority": "P0",
+      "dependencies": ["FR-40", "FR-42", "FR-54", "DQ-21", "AC-11", "AC-12"],
+      "effort": "L",
+      "status": "Planned",
+      "type": "Integration"
+    },
+    {
+      "id": "TASK-US-P-22",
+      "title": "Implement cancellation and refund backend",
+      "description": "Backend implementation of cancellation eligibility, refund computation, and bounded refund execution.",
+      "parentId": "US-P-22",
+      "priority": "Pending",
+      "dependencies": ["FR-46", "FR-47", "FR-52", "AC-15", "AC-16"],
+      "effort": "L",
+      "status": "Blocked",
+      "type": "Backend"
+    },
+    {
+      "id": "TASK-US-A-05",
+      "title": "Implement booking history query",
+      "description": "Backend implementation of booking lookup by reference, email, or phone with full history.",
+      "parentId": "US-A-05",
+      "priority": "P1",
+      "dependencies": ["FR-61", "AC-22"],
+      "effort": "M",
+      "status": "Ready",
+      "type": "Backend"
+    },
+    {
+      "id": "TASK-US-A-06",
+      "title": "Implement manual refund",
+      "description": "Backend implementation of manual refund with mandatory reason and captured-amount ceiling.",
+      "parentId": "US-A-06",
+      "priority": "Pending",
+      "dependencies": ["FR-65", "FR-52", "DQ-13", "AC-A-02.2"],
+      "effort": "L",
+      "status": "Blocked",
+      "type": "Backend"
+    },
+    {
+      "id": "TASK-US-A-07",
+      "title": "Implement controlled repair",
+      "description": "Backend implementation of controlled repair with mandatory reason and no confirm-without-verified-payment override.",
+      "parentId": "US-A-07",
+      "priority": "P1",
+      "dependencies": ["FR-73", "FR-38", "AC-A-02.1"],
+      "effort": "M",
+      "status": "Ready",
+      "type": "Backend"
+    },
+    {
+      "id": "TASK-US-A-09",
+      "title": "Implement role assignment enforcement",
+      "description": "Backend implementation of role assignment, revocation, and fourth-role refusal.",
+      "parentId": "US-A-09",
+      "priority": "P1",
+      "dependencies": ["FR-76", "FR-79", "AC-A-03.1"],
+      "effort": "M",
+      "status": "Ready",
+      "type": "Backend"
+    },
+    {
+      "id": "TASK-US-A-14",
+      "title": "Implement reconciliation and reporting",
+      "description": "Backend implementation of settlement matching, unmatched items, reports, and immutable audit reads.",
+      "parentId": "US-A-14",
+      "priority": "P2",
+      "dependencies": ["FR-66", "FR-67", "FR-69", "AC-14", "AC-18"],
+      "effort": "L",
+      "status": "Ready",
+      "type": "Backend"
+    },
+    {
+      "id": "TASK-US-T-01",
+      "title": "Implement ticket validation backend",
+      "description": "Backend implementation of ticket verification code resolution and result mapping.",
+      "parentId": "US-T-01",
+      "priority": "Pending",
+      "dependencies": ["FR-41", "FR-43", "DQ-07", "RQ-01", "AC-T-01.1", "AC-T-01.2", "AC-T-01.3"],
+      "effort": "L",
+      "status": "Blocked",
+      "type": "Backend"
+    },
+    {
+      "id": "TASK-US-T-05",
+      "title": "Implement boarding record backend",
+      "description": "Backend implementation of boarding event recording, idempotency, and manifest update.",
+      "parentId": "US-T-05",
+      "priority": "Pending",
+      "dependencies": ["RQ-03", "FR-43", "AC-T-02.1", "AC-T-02.2"],
+      "effort": "M",
+      "status": "Blocked",
+      "type": "Backend"
+    }
+  ],
+  "subtasks": [
+    {
+      "id": "TASK-US-P-11-1",
+      "title": "Add hold persistence with unique seat-leg key",
+      "description": "Add reservation document keyed by service, seat, and segment.",
+      "parentId": "TASK-US-P-11",
+      "storyId": "US-P-11",
+      "status": "Planned"
+    },
+    {
+      "id": "TASK-US-P-11-2",
+      "title": "Add server-computed total guard",
+      "description": "Reject client-supplied totals and compute server-side.",
+      "parentId": "TASK-US-P-11",
+      "storyId": "US-P-11",
+      "status": "Planned"
+    },
+    {
+      "id": "TASK-US-P-11-3",
+      "title": "Add booking idempotency",
+      "description": "Enforce one booking per idempotency key.",
+      "parentId": "TASK-US-P-11",
+      "storyId": "US-P-11",
+      "status": "Planned"
+    },
+    {
+      "id": "TASK-US-P-14-1",
+      "title": "Add gateway client adapter",
+      "description": "Typed SSLCommerz client with retries.",
+      "parentId": "TASK-US-P-14",
+      "storyId": "US-P-14",
+      "status": "Planned"
+    },
+    {
+      "id": "TASK-US-P-14-2",
+      "title": "Add server-to-server validation on confirm",
+      "description": "Never rely on the browser return.",
+      "parentId": "TASK-US-P-14",
+      "storyId": "US-P-14",
+      "status": "Planned"
+    },
+    {
+      "id": "TASK-US-P-14-3",
+      "title": "Add fail-closed error handling",
+      "description": "No confirmation without verification (NFR-20).",
+      "parentId": "TASK-US-P-14",
+      "storyId": "US-P-14",
+      "status": "Planned"
+    },
+    {
+      "id": "TASK-US-P-18-1",
+      "title": "Add ticket document with code hash",
+      "description": "One ticket per passenger after verified payment.",
+      "parentId": "TASK-US-P-18",
+      "storyId": "US-P-18",
+      "status": "Planned"
+    },
+    {
+      "id": "TASK-US-P-18-2",
+      "title": "Add email outbox enqueue",
+      "description": "Transactional outbox pattern (FR-56).",
+      "parentId": "TASK-US-P-18",
+      "storyId": "US-P-18",
+      "status": "Planned"
+    },
+    {
+      "id": "TASK-US-P-18-3",
+      "title": "Add retrieval path for guests",
+      "description": "Reference plus contact detail (FR-44).",
+      "parentId": "TASK-US-P-18",
+      "storyId": "US-P-18",
+      "status": "Planned"
+    }
+  ],
+  "metadata": {
+    "sourceDocuments": [
+      "01-project-discovery.md",
+      "02-requirements.md",
+      "03-user-stories.md",
+      "04-business-rules.md",
+      "05-workflows-and-edge-cases.md",
+      "06-ux-design.md",
+      "07-system-architecture.md",
+      "08-database-design.md",
+      "09-api-specification.md",
+      "10-security-and-payment.md",
+      "11-testing-strategy.md",
+      "12-implementation-roadmap.md"
+    ],
+    "generatedFor": "Railway Ticket Booking System",
+    "generatedOn": "2026-11-30",
+    "note": "Machine-readable mirror of the approved product backlog structure. Story and task fields follow the approved planning documents; statuses follow the engineering project management rules."
+  }
+}

@@ -23,8 +23,9 @@
 | Payments | SSLCommerz |
 | Validation | Zod |
 
-This decision closes D3 and the monolith-versus-services part of D4 in
-`01-project-discovery.md`. Hosting and cloud provider remain open.
+This decision closes D3. The monolith-versus-services part of D4 was closed by **AD-01** and is
+now **superseded by AD-13** (2026-11-30): the backend runs as separate services per bounded context
+instead of a modular monolith. Hosting and cloud provider remain open.
 
 **Data access.** The official MongoDB Node.js driver is used directly, wrapped by repository
 adapters — one adapter per aggregate. There is no ODM: no Mongoose, no schema classes, no
@@ -45,7 +46,7 @@ Explicitly rejected as overengineering for this product and team size:
 
 | Not doing | Why |
 |---|---|
-| Microservices | One product, one team, one database. Distribution adds failure modes without a scaling need. |
+| Microservices | **Superseded by AD-13** (2026-11-30): one deployable per bounded context is now the accepted backend shape; what remains rejected is uncontrolled sprawl, distributed-monolith coupling, and broker-based choreography while the outbox suffices. |
 | Message broker (Kafka, RabbitMQ) | The only asynchronous boundaries are payment and email; a database-backed outbox covers both. |
 | Event sourcing / CQRS | Audit is a requirement; full event sourcing is not. An append-only audit collection satisfies it. |
 | Redis | Sessions, rate limits, and job leases fit in MongoDB at this scale. Add only on measured need. |
@@ -61,7 +62,7 @@ Explicitly rejected as overengineering for this product and team size:
 | A seat must never be sold twice (NFR-06) | Inventory writes are transactional and guarded by unique constraints. |
 | A ticket exists only after verified payment (FR-30, FR-40) | Payment confirmation is a state machine driven by server-to-server validation, never by a browser return. |
 | Gateway and email are external and asynchronous | Outbox pattern, idempotency keys, reconciliation job. |
-| Small operating team | One backend deployable, one frontend deployable, no separate worker service. |
+| Small operating team | One frontend deployable and one deployable per bounded context; scheduled work runs as lease-taking jobs inside the owning service. |
 | Bursty demand | Stateless web tier, horizontal scaling, no in-memory state that matters. |
 | Financial traceability | Append-only audit and refund ledger, immutable payment records. |
 | Passenger PII | Minimisation, redaction in logs, strict authorisation at the service layer. |
@@ -70,9 +71,9 @@ Explicitly rejected as overengineering for this product and team size:
 
 ## 1. Principles
 
-1. **Modular monolith.** One Express application composed of modules with explicit
-   boundaries. Modules are separated by code structure and dependency rules, not by network
-   calls.
+1. **Service boundaries are real.** The backend is split into separate services, one per bounded
+   context, each with its own Express deployable, HTTP surface, and data ownership. Modules are
+   used inside a service only as layered organisation, never to simulate network boundaries.
 2. **Server is authoritative.** Prices, availability, eligibility, and payment state are
    computed server-side. The browser is a renderer, never a source of truth.
 3. **Every external trigger is replay-safe.** Gateway notifications, email webhooks, and
@@ -82,6 +83,8 @@ Explicitly rejected as overengineering for this product and team size:
 5. **Audit by default.** Every state transition that affects money, inventory, or access is
    recorded with actor, time, and before/after values.
 6. **Boundaries before patterns.** Add a pattern only when a named requirement demands it.
+7. **Contracts between services are explicit.** The shared contracts package is also the
+   inter-service contract; it is versioned and additive like public APIs (§6.2).
 
 ---
 
@@ -89,16 +92,28 @@ Explicitly rejected as overengineering for this product and team size:
 
 ```mermaid
 flowchart LR
-    P["Passenger<br/>(browser)"] --> WEB["Next.js Web App"]
-    S["Admin / Operator<br/>(browser)"] --> WEB
-    WEB -->|"HTTPS /api/v1"| API["Express API"]
-    API --> DB[("MongoDB Atlas<br/>replica set")]
-    API -->|"create checkout, validate, refund"| GW["SSLCommerz"]
-    GW -.->|"IPN / webhook"| API
-    API -->|"send transactional email"| MAIL["Email provider"]
-    MAIL -.->|"bounce / complaint webhook"| API
-    API --> JOBS["In-process worker<br/>(holds, reconciliation, outbox)"]
-    JOBS --> DB
+    P["Passenger / Admin / Operator<br/>(browser)"] --> WEB["Next.js Web App"]
+    WEB -->|"HTTPS /api/v1"| GW["API Gateway / Reverse Proxy"]
+    GW -->|"/api/v1/auth"| AUTH["Auth Service"]
+    GW -->|"/api/v1/catalog"| CAT["Catalog Service"]
+    GW -->|"/api/v1/bookings"| BKG["Booking and Inventory Service"]
+    GW -->|"/api/v1/payments"| PAY["Payment Service"]
+    GW -->|"/api/v1/ticketing"| TCK["Ticketing Service"]
+    GW -->|"/api/v1/notification"| NOTIF["Notification Service"]
+    GW -->|"/api/v1/ops"| OPS["Ops Service"]
+    AUTH --> DB[("MongoDB Atlas<br/>replica set")]
+    CAT --> DB
+    BKG --> DB
+    PAY --> DB
+    TCK --> DB
+    NOTIF --> DB
+    OPS --> DB
+    BKG -->|"create checkout, validate, refund"| SSL["SSLCommerz"]
+    SSL -.->|"IPN / webhook"| BKG
+    BKG -->|"send transactional email"| NOTIF
+    NOTIF --> MAIL["Email provider"]
+    MAIL -.->|"bounce / complaint webhook"| NOTIF
+    OPS -->|"lease-based scheduled jobs"| DB
 ```
 
 ### 2.1 Containers
@@ -106,9 +121,15 @@ flowchart LR
 | Container | Responsibility | State |
 |---|---|---|
 | Next.js web app | Rendering, routing, forms, session-cookie carriage, client-side validation mirror | No durable state |
-| Express API | All business logic, authorisation, persistence, integrations | Stateless (sessions in Mongo) |
-| MongoDB Atlas | Source of truth for catalogue, inventory, bookings, payments, audit | Durable, managed |
-| Worker (same process as API) | Hold expiry, payment reconciliation, email dispatch, settlement matching | Leased jobs in Mongo |
+| API gateway / reverse proxy | TLS termination and routing of `/api/v1/<context>` to the owning service | Stateless |
+| Auth service | Identity, credentials, sessions, verification and reset tokens | Stateless (sessions in Mongo) |
+| Catalog service | Stations, routes, services, stop times, coaches, seats, fare versions | Stateless |
+| Booking and Inventory service | Bookings, seat-leg occupancy, holds, ticket-issuance trigger | Stateless |
+| Payment service | Payment attempts, gateway mapping, refunds | Stateless |
+| Ticketing service | Tickets, verification codes | Stateless |
+| Notification service | Outbox, templates, delivery events, suppression | Leased jobs in Mongo |
+| Ops service | Admin console, reporting, reconciliation views, append-only audit | Read models plus append-only audit |
+| MongoDB Atlas | Source of truth for each service's bounded context | Durable, managed |
 | SSLCommerz | Payment capture, instrument handling, settlement | External |
 | Email provider | Delivery and delivery events | External |
 
@@ -150,7 +171,8 @@ flowchart LR
 - Owns every domain rule and every write.
 - Owns authentication, session issuance, and role checks.
 - Owns all integrations and their retries.
-- Exposes a versioned JSON API and nothing else. No server-rendered HTML, no templates.
+- Exposes a versioned JSON API per context and nothing else. No server-rendered HTML, no
+  templates. Inter-service calls use the same versioned surface.
 
 ### 3.4 Why two deployables rather than Next.js API routes only
 
@@ -162,8 +184,9 @@ flowchart LR
 | Independent scaling | Yes | No |
 | Operational cost | Two processes | One process |
 
-**Trade-off accepted:** two deployables and a proxy hop, in exchange for a testable domain
-core and a worker that is not tied to the web runtime.
+**Trade-off accepted:** a separate Express deployable and a proxy hop, in exchange for a testable
+domain core and a worker that is not tied to the web runtime. Under **AD-13** the comparison is made
+per bounded context, not once for the whole platform.
 
 ---
 
@@ -179,7 +202,7 @@ flowchart TB
         UI --> BFF
     end
 
-    subgraph API["Express API"]
+    subgraph API["Express service"]
         R["Interface layer<br/>routes, controllers, Zod schemas"]
         A["Application layer<br/>use cases, transactions, authorisation"]
         D["Domain layer<br/>entities, rules, state machines"]
@@ -220,6 +243,13 @@ The domain never imports Express, the MongoDB driver, or an SDK.
 | `admin` | Catalogue and fare administration, parameters | Admin use cases |
 | `reporting` | Sales, occupancy, reconciliation reports | Read-only projections |
 | `audit` | Append-only audit entries | `record` |
+
+**Service mapping (AD-13).** Each module maps to one deployable service behind the gateway:
+`auth` → Auth Service, `catalog` → Catalog Service, `inventory` + `booking` → Booking and
+Inventory Service, `payment` → Payment Service, `ticketing` → Ticketing Service, `notification` →
+Notification Service, `admin` + `reporting` + `audit` → Ops Service. Cross-module calls become
+synchronous service-to-service calls over the internal network, still through the called module's
+application service (§4.3).
 
 ### 4.3 Boundary rules
 
@@ -312,14 +342,20 @@ matters because Admin can change roles and remove access (FR-76, FR-78).
 
 ### 6.1 Topology and origin
 
-Single public origin. A reverse proxy routes `/` to Next.js and `/api/*` to Express.
+Single public origin. A reverse proxy routes `/` to Next.js and `/api/v1/<context>` to the owning service.
 
 ```mermaid
 flowchart LR
     B["Browser"] -->|"https://app.example"| RP["Reverse proxy / TLS"]
     RP -->|"/"| N["Next.js"]
-    RP -->|"/api/*"| E["Express API"]
-    N -->|"internal http"| E
+    RP -->|"/api/v1/auth"| S1["Auth Service"]
+    RP -->|"/api/v1/catalog"| S2["Catalog Service"]
+    RP -->|"/api/v1/bookings"| S3["Booking and Inventory Service"]
+    RP -->|"/api/v1/payments"| S4["Payment Service"]
+    RP -->|"/api/v1/ticketing"| S5["Ticketing Service"]
+    RP -->|"/api/v1/notification"| S6["Notification Service"]
+    RP -->|"/api/v1/ops"| S7["Ops Service"]
+    N -->|"internal http"| S3
 ```
 
 **Why same origin:** no CORS preflight, no third-party-cookie problems, one CSP, and the
@@ -371,7 +407,7 @@ sequenceDiagram
     autonumber
     participant P as Passenger
     participant W as Next.js
-    participant A as Express API
+    participant A as Booking and Inventory Service
     participant DB as MongoDB
 
     P->>W: Select service, class, passengers
@@ -491,7 +527,7 @@ sequenceDiagram
     autonumber
     participant P as Passenger
     participant W as Next.js
-    participant A as Express API
+    participant A as Payment Service
     participant G as SSLCommerz
     participant DB as MongoDB
 
@@ -719,11 +755,17 @@ Staging must never point at production credentials. Production must never use th
 
 ### 12.2 Process model
 
-- Two Next.js processes or a managed Next host.
-- Two or more Express instances behind the proxy.
-- The worker runs inside each Express instance but holds a **lease** in MongoDB so only one
-  instance executes scheduled jobs at a time. On lease loss, another instance takes over.
+- One Next.js process or a managed Next host.
+- One Express deployable per bounded context (Auth, Catalog, Booking and Inventory, Payment,
+  Ticketing, Notification, Ops), each scaled independently behind the proxy.
+- Scheduled work (hold expiry, reconciliation, outbox sweep) runs as **lease-taking jobs** inside
+  the owning service; only one instance executes at a time, and on lease loss another instance
+  takes over.
 - No sticky sessions required: sessions live in MongoDB.
+
+Per **AD-13**, the backend is not a monolithic Express application: the modular monolith (AD-01)
+was superseded on 2026-11-30 by separate services per bounded context, each with its own deployable
+and HTTP surface.
 
 ### 12.3 Configuration and secrets
 
@@ -795,7 +837,7 @@ Sharding is explicitly out of scope until measured need; it complicates transact
 
 | ID | Decision | Alternative rejected | Why | Cost accepted |
 |---|---|---|---|---|
-| AD-01 | Modular monolith | Microservices | One team, one database, no independent scaling need | Modules must be policed by code review, not the network |
+| AD-01 | Modular monolith (superseded by **AD-13**, 2026-11-30) | Microservices | One team, one database, no independent scaling need | Modules must be policed by code review, not the network |
 | AD-02 | Separate Express API | Next.js API routes only | Testable domain, natural worker home, independent scaling | Two deployables and a proxy hop |
 | AD-03 | Opaque session cookies via **Better Auth** database-session strategy | JWT | Immediate revocation and true logout | Session store and a database read per request |
 | AD-04 | MongoDB Atlas with seat-leg documents | Relational row locking | Unique index gives a hard guarantee; managed replica set | Joins, validation, and migrations are manual |
@@ -807,6 +849,7 @@ Sharding is explicitly out of scope until measured need; it complicates transact
 | AD-10 | No cache for availability | Cache for speed | A stale "available" causes failed checkouts | Higher read load, mitigated by indexes |
 | AD-11 | Official MongoDB driver, no ODM | Mongoose | Explicit queries, visible transaction boundaries, no hidden hooks or middleware | More boilerplate; two validation layers (Zod and collection validators) to keep aligned |
 | AD-12 | Atlas as managed database | Self-hosted replica set | Backups, failover, and monitoring are provided; small team | Vendor dependency, tier cost, less control of maintenance windows |
+| AD-13 | Separate services: one deployable per bounded context | Modular monolith | Backend split on 2026-11-30; product owner decision — no monolithic backend, service boundaries become real deployable boundaries | Cross-context calls, data ownership, and orchestration complexity cost; the booking service retains orchestration of inventory, payment, and ticketing |
 
 ---
 
@@ -833,3 +876,4 @@ Sharding is explicitly out of scope until measured need; it complicates transact
 |---|---|---|---|
 | 0.1 | 2026-11-29 | Initial architecture for the approved stack: modular monolith, Next.js + Express, MongoDB, session auth, SSLCommerz, outbox email, deployment model, 10 recorded decisions | Architecture |
 | 0.2 | 2026-11-29 | Data access changed to the official MongoDB Node.js driver with repository adapters — no ODM/Mongoose. MongoDB Atlas adopted as the managed database: replica set, network access, least-privilege users, PITR backups, monitoring, maintenance. Added §7.6 and AD-11/AD-12; updated diagrams, security, deployment, and backups | Architecture |
+| 0.3 | 2026-11-30 | Backend architecture revised: modular monolith (AD-01) superseded by separate services per bounded context (AD-13). Context diagram, containers, module-to-service mapping, API gateway topology, deployment model, principles, and decisions updated. Better Auth decision (AD-03) unchanged | Architecture |

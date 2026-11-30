@@ -216,7 +216,7 @@ Critical decisions blocking completion of planning and early milestones:
 
 ## 4. Final architecture review verdict
 
-- **Architecture:** coherent; modular monolith with approved stack is consistent across documents.
+- **Architecture:** coherent; separate services per bounded context with the approved stack is consistent across documents. The modular monolith (AD-01) was superseded by AD-13 on 2026-11-30.
 - **Critical path:** M1 → M2 → M3 → M4 → M5 → M6 (M7 conditional).
 - **Highest risk areas:** payment confirmation (FR-30/36, IPN, validation), inventory concurrency (FR-19/NFR-06), refund ceiling, audit immutability, secret handling.
 - **Planning complete only when:** critical decisions (RQ-01, DQ-07, DQ-08, DQ-10, DQ-13, DQ-15, DQ-16, DQ-23, DQ-26) are resolved by the business owner and the pending security confirmations with SSLCommerz are answered.

@@ -612,7 +612,7 @@ These hold for any correct implementation and can be used to evaluate later desi
 | D1 | Email is an outbound channel | **Decided** (from brief) |
 | D2 | SSLCommerz is the payment gateway | **Decided** (from brief) |
 | D3 | Language/runtime, framework, database | **Decided** — see D12 |
-| D4 | Monolith vs services, hosting, cloud provider | **Partially decided** — modular monolith chosen (D12); hosting and cloud provider still deferred |
+| D4 | Monolith vs services, hosting, cloud provider | **Decided** — separate services per bounded context adopted (AD-13, superseding the modular monolith, 2026-11-30); hosting and cloud provider still deferred |
 | D5 | Seat allocation algorithm, hold duration | Deferred — needs Q2/Q3/Q5 |
 | D6 | Email provider selection | Deferred — needs Q14 |
 | D7 | Checkout mode, instrument coverage | Deferred — needs Q6/Q7 |
