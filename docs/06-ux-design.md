@@ -1,8 +1,8 @@
 # 06 — UX Design
 
 **Project:** Railway Ticket Booking System (working title)
-**Document status:** Draft for review — version 0.1
-**Date:** 2026-11-29
+**Document status:** Draft for review — version 0.2
+**Date:** 2026-11-30
 **Prepared by:** Senior Product Designer / Frontend Architect
 **Inputs:** `01-project-discovery.md` rev 1.2, `02-requirements.md` v0.3, `03-user-stories.md` v0.1, `04-business-rules.md` v0.1, `05-workflows-and-edge-cases.md` v0.1, `07-system-architecture.md` v0.2
 
@@ -25,8 +25,10 @@ In scope: navigation for every role, the page and route register, page responsib
 journeys, form fields and validation, UI states, responsive behaviour, accessibility, and
 low-fidelity wireframes.
 
-Not in scope: visual design (colour, type, imagery), component code, design-tool files, and
-business policy. Where a screen depends on a policy value, the value is referenced as a
+Not in scope: visual design (colour, type, imagery) beyond the design tokens, component code,
+design-tool files, and business policy. The component library mapping — which shadcn/ui components
+the design adopts, and which states use composed product components — is fixed in §10.4 and is not
+assumed here. Where a screen depends on a policy value, the value is referenced as a
 parameter (CP-xx) or an open decision (DQ-xx, RQ-xx) and is **not** assumed here.
 
 ### 0.3 Status legend
@@ -1549,6 +1551,75 @@ Wireframes show structure, hierarchy, and state placement. They are not visual d
 The back office shows the internal state **and** the passenger label, so a support
 conversation and the screen agree.
 
+### 10.4 Component library (shadcn/ui)
+
+The interface is built on **shadcn/ui** (latest stable release) with its underlying **Radix
+primitives** and **Tailwind CSS** design tokens. The product does not maintain a private component
+package; screens compose shadcn components and a small set of product-specific components built on
+the same tokens.
+
+**Design decision:** the component library is **shadcn/ui**. Status **F** — consistent with the
+approved frontend direction and the fastest path to a coherent, accessible component base without a
+bespoke kit.
+
+| Choice | Decision | Status |
+|---|---|---|
+| Library | shadcn/ui components + Radix primitives + Tailwind design tokens | F |
+| Product-specific components | Allowed; must be built from the design tokens and pass through the accessibility patterns in §8 | F |
+| Version pinning | Pin the shadcn/ui major version and Tailwind version at implementation planning; never mix major versions | F |
+
+#### 10.4.1 Adoption map — design component to shadcn/ui component
+
+| Design component (from §10.1) | shadcn/ui component | State coverage | Notes |
+|---|---|---|---|
+| Journey search bar | `Command` + `Input` | Idle, loading, empty, success | `Command` (cmdk) powers the station quick-pick; the compact passenger-desktop layout is custom, composed from these primitives |
+| Service card | `Card` + `Badge` | Available, sold out, cancelled | Sold out and cancelled are content states within one card; never a different component |
+| Class selector | `RadioGroup` + `Card` | Available, unavailable, fare missing | Options carry fare and availability; fare-missing classes are omitted per the P-03 state matrix |
+| Fare breakdown | `Card` + tabular layout | Compact, full | Money right-aligned with tabular figures; identical numbers on fare, review, and ticket screens |
+| Booking state badge | `Badge` | All ten states | Text plus colour; passenger label from §6.3, never the internal state alone |
+| Ticket card | `Card` | Screen, print | Code rendered as text; print variant via print stylesheet |
+| Data table (back office) | `Table` | Standard, compact, card-on-mobile | Column priority from §7.4 |
+| Exception tile | `Card` | Count, oldest, error | Links to a filtered list |
+| Confirmation dialog | `AlertDialog` | Standard, typed | §6.6 destructive and irreversible actions |
+| Empty state | Custom (Card + tokens) | First-use, no-results, filtered-out | No shadcn primitive exists; composed per §6.2 |
+| Error panel | Custom (Card, Badge, Alert) | Inline, page, blocking | Always includes a next action; §6.4 |
+
+Components considered and deliberately not used: `Dialog`, `DropdownMenu`, `Tabs`, `Toast`,
+`Skeleton`, `Progress`, and chart components. Where a screen needs one of these, the product
+component is composed from shadcn tokens/primitives; nothing is hand-rolled outside that boundary.
+
+#### 10.4.2 Product-specific components built on shadcn primitives and tokens
+
+| Product component | Built from | Behaviour enforced |
+|---|---|---|
+| Seat map | Design tokens + custom map renderer | §7.3, §8.6; tap/click and keyboard selection, scroll and zoom containment, list-view alternative |
+| Hold timer / countdown | Design tokens + custom | §6.5, §8.7; absolute expiry time, warning threshold, no silent expiry |
+| Step indicator | Design tokens + custom | §6.2, §8.3; text plus position, not colour alone |
+| Ticket code presentation | Design tokens + custom | §8.8; code as text, offline-friendly, screen and print |
+| Audit entry | Design tokens + custom | §6.2; compact and expanded views |
+
+#### 10.4.3 Composition rules
+
+1. **Accessibility first:** Radix primitives own focus management and ARIA state; custom wrappers
+   must not override ARIA or focus behaviour, and must still meet WCAG 2.1 AA (§8).
+2. **States stay expressible:** shadcn variants express only what the primitive supports. Complex
+   states (held, expired, partially refunded, sold out) are composed around shadcn primitives
+   (Card, Badge) while preserving text-plus-non-colour cues (§8.5).
+3. **Responsiveness is the screen's responsibility:** shadcn components are not automatically
+   responsive; every adapted layout follows §7 surface adaptation.
+4. **Money and time:** tabular figures for times/money (§10.2), currency always shown, absolute
+   expiry times.
+5. **Motion:** no decorative motion on the booking path; transitions, where used, come from design
+   tokens.
+
+#### 10.4.4 Deferred decisions
+
+- Dark mode: deferred; the token set is light-first for v1.
+- Icon set: shadcn defaults acceptable for v1; icons must stay paired with text for seat states
+  (§8.5).
+- Chart components for back-office reports: no component assumed until M6; a chart primitive will
+  be evaluated then.
+
 ---
 
 ## 11. Traceability
@@ -1653,3 +1724,4 @@ These are reversible design choices, recorded so they can be challenged in revie
 | Version | Date | Change | Author |
 |---|---|---|---|
 | 0.1 | 2026-11-29 | Initial UX structure: navigation for three roles plus conditional inspection, 44 pages and routes, page responsibilities, 8 journeys, 19 forms, state model, responsive and accessibility specifications, 12 wireframes, 11 design decisions, 20 open UX questions | Product Design |
+| 0.2 | 2026-11-30 | Added §10.4 Component library: adoption map of design components to shadcn/ui components, product-specific components, composition rules, deferred items; scope note clarified | Product Design |
