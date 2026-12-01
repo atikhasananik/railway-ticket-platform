@@ -1,8 +1,10 @@
 import type { Request, Response } from "express";
+import trainService from './train.service.ts'
 
 
 export const getAllTrains = async (req:Request,res:Response) => {
-  res.send({data:[11,22,33]})
+    const trains = await trainService.loadAllTrain()
+  res.send({data:trains})
 }
 
 
