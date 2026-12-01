@@ -1,5 +1,5 @@
-
 import { ObjectId } from "mongodb";
+import { db } from "../../config/db.ts";
 
 export type TrainStatus = "active" | "retired";
 
@@ -26,7 +26,9 @@ export interface ITrain {
   operatorName: string;
   defaultComposition?: IDefaultComposition[];
   status: TrainStatus;
-  createdAt:string;
-  updatedAt:string;
+  createdAt: string;
+  updatedAt: string;
   schemaVersion: number;
 }
+
+export const trainCollaction = db.collection<ITrain>("trains");
