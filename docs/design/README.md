@@ -10,6 +10,7 @@ It is documentation only; no application code lives here.
 | `design-system.md` | Visual foundations: brand, colour, typography, spacing, elevation, components, data display, accessibility, tokens | Draft v0.1 |
 | `screen-specification.md` | High-fidelity screen-by-screen layouts for passenger, Admin, Operator, and conditional inspection surfaces, including states and responsive behaviour | Draft v0.1 |
 | `google-stitch-prompt-pack.md` | Prescriptive Google Stitch prompts, mode details, consistency locks, repair prompts, and review checklist | Draft v0.1 |
+| `stitch-prompts-detailed.md` | Expanded, copy-paste Stitch prompts for every screen after the completed home page | Draft v0.1 |
 | `application-design-prompts.md` | Product, architecture, database, API, security, payment, testing, and delivery design prompts | Draft v0.2 |
 
 ## Design order

@@ -1,92 +1,89 @@
 # AGENTS.md
 
 ## Repository shape
+- Two independent apps plus the docs baseline. There is no root `package.json`, workspace, lockfile,
+  CI, or task runner: run npm inside `backend/` or `frontend/web/`.
+- `frontend/web` is its own git repository embedded in the root repo as a gitlink (there is no
+  `.gitmodules`). Root commits do not capture frontend file changes — commit frontend work from
+  inside `frontend/web`.
+- `docs/agile/development-instructions.md` is loaded for every session via `opencode.json`; follow it.
+- The root `README.md` still calls this a docs-only repo. It is not: `backend/` and `frontend/web/`
+  contain working code.
 
-- Documentation-only planning repo for a Railway Ticket Booking System. There is no application
-  code, `package.json`, lockfile, CI, lint config, or test suite yet. Do not run or invent
-  `npm`/`pnpm`/`test` commands, and never claim tests pass.
-- All work lives in `docs/`. `docs/product-backlog.json` is the only non-Markdown artifact.
-- Documents are drafts under change control, not a frozen spec. Do not add requirements or change
-  scope without explicit approval (`docs/roadmap.md` §2).
+## Commands
+Backend (`cd backend`):
+- `npm run dev` — tsx watch; hardcoded port 5000
+- `npm run typecheck` — the reliable check
+- `npm run build` is broken (references a missing `tsconfig.build.json`)
+- `npm test` is a placeholder that exits 1; no test runner is installed
 
-## Source of truth
+Frontend (`cd frontend/web`):
+- `npm run dev`, `npm run build`, `npm run lint` (ESLint flat config), `npm run typecheck`
+- `npm run format` — Prettier: no semicolons, double quotes, 80 columns, Tailwind class sorting
+- No test suite exists
 
-- `docs/01`–`12` are the numbered design baseline, in order: discovery, requirements, user
-  stories, business rules, workflows, UX, architecture, database, API, security/payments,
-  testing, implementation roadmap.
-- `docs/03-user-stories.md` is the original combined stories + use-cases document.
-  `docs/user-stories.md` and `docs/use-cases.md` are detailed parallel expansions. They reuse the
-  same `US-*` / `UC-*` IDs; keep them consistent rather than renumbering.
-- `docs/product-backlog.md` is derived from the baseline. `docs/product-backlog.json` is its
-  machine-readable mirror. Change both together and keep the registry counts exact: 1 project,
-  3 epics, 13 features, 54 stories, 16 tasks, 9 subtasks.
-- Delivery documents are derived, not new sources: `12-implementation-roadmap.md` is the
-  architecture review + M1–M7 roadmap; `roadmap.md` is the execution sequence (MS-0…MS-7);
-  `milestones.md`, `sprint-plan.md`, `project-timeline.md`, and
-  `estimation-and-dependencies.md` derive from those.
-- Edit the owning design document first, then propagate to derived documents. `roadmap.md` §1
-  lists the intended source-of-truth order.
+Both apps currently typecheck clean. Never claim tests pass — there are none.
 
-## Architecture decisions that are easy to get wrong
+## Backend (`backend/`)
+- Express 5 + MongoDB native driver (no ODM) + TypeScript 7 ESM. Relative imports must keep the
+  `.ts` extension (`rewriteRelativeImportExtensions`; `erasableSyntaxOnly`, `verbatimModuleSyntax`).
+- Modules live in `src/modules/<name>/` as model/service/controller/routes; mount routers in
+  `src/routes/index.ts` under `/api/v1`.
+- `src/app.ts` has no `express.json()`, CORS (the `cors` dependency is installed but unused), or error
+  middleware — add them when adding JSON or browser-facing routes.
+- Env: `backend/.env` (gitignored; no `.env.example`) provides `MONGODB_URI`; database name is
+  hardcoded `railwayDb`. Zod, Better Auth, and SSLCommerz are approved but not implemented yet.
 
-- Approved stack (`07-system-architecture.md` §0.1): Next.js + TypeScript; Node.js + Express +
-  TypeScript; MongoDB Atlas with the official Node.js driver (no Mongoose/ODM); Zod; Better Auth
-  email/password with database sessions (no JWT); SSLCommerz; database-backed outbox for email.
-- **AD-13 (2026-11-30) supersedes AD-01**: the backend is one deployable per bounded context
-  behind an API gateway (`auth`, `catalog`, booking/inventory, payment, ticketing, notification,
-  ops), not a modular monolith. `07` §0.1/§1/§2.1/§4.2/§12 and the AD table are authoritative.
-- Parts of the set have not caught up. `08` and `09` were written against `07` v0.2 and still use
-  single-API wording; `07` retains residual "two deployables"/"two Node processes" text. Do not
-  copy those phrases or reintroduce the monolith when editing.
-- Also rejected by design: broker-based choreography (Kafka/RabbitMQ), event sourcing/CQRS,
-  Redis, GraphQL, Kubernetes, multi-region active-active, and Mongoose. The AD-13 split is
-  bounded-context services only, not uncontrolled microservice sprawl.
-- Sessions are opaque database sessions, not JWTs. Data access is the official driver through
-  repository adapters; do not introduce an ODM.
+## Frontend (`frontend/web/`)
+- Next.js 16.4.6 App Router, React 19, Tailwind v4 (CSS-first tokens in `app/globals.css`, no
+  `tailwind.config`), shadcn `base-nova` built on Base UI (`@base-ui/react`) — not Radix. `cn` is
+  re-exported from the `cn` package in `lib/utils.ts`.
+- Read `frontend/web/AGENTS.md` and the relevant `node_modules/next/dist/docs/` guide before coding;
+  Next 16 differs from older training data. That AGENTS block is regenerated by `next dev` — keep it.
+- Still the shadcn starter: Geist fonts, neutral tokens, dark-mode toggle. The approved design is
+  light-only with Newsreader / Plus Jakarta Sans / JetBrains Mono and the railway palette; those
+  tokens are not applied yet. Do not build dark-mode UI.
+- Design reference pack: `frontend/web/designReference/stitch_railway_booking_system_stitch_pack/`.
+  Authority stays `docs/design/design-system.md` and `screen-specification.md`.
+- No API proxy yet (`next.config.ts` is empty); add a server-side proxy before calling the backend.
 
-## Domain invariants to preserve
+## Docs and design baseline (`docs/`)
+- Numbered baseline: `requirements/01`–`02`, `architecture/07` + `12`, `database/08`, `api/09`,
+  `agile/03`–`06` + `10`–`11`. Delivery docs are in `docs/agile/`, design package in `docs/design/`,
+  decision log `docs/agile/decision-log.md`.
+- `agile/03-user-stories.md` is the original combined stories + use-cases document;
+  `agile/user-stories.md` and `agile/use-cases.md` are parallel expansions reusing the same
+  `US-*` / `UC-*` IDs — keep them consistent, never renumber.
+- `docs/agile/product-backlog.md` is mirrored by `product-backlog.json`; change both together and
+  keep the counts exact: 1 project, 3 epics, 13 features, 54 stories, 16 tasks, 9 subtasks.
+- Edit the owning design document first, then derived documents. IDs are stable and sequential
+  (`AC-nn`, `TS-nn`, `TST-nn`, `US-*`, `UC-*`); continue existing ranges.
+- Requirements use B/P/X (baselined / parameterised / blocked); stories and backlog items use
+  Ready/Conditional/Blocked. Never mark blocked or unverified work Ready/Done. Numbered docs carry
+  change-control tables — add a row when editing.
 
-- Never invent policy values. Open decisions are `DQ-01…DQ-30` and `RQ-01…RQ-10`; configurable
-  values are `CP-01…CP-18`. Reference them and keep work Blocked/Conditional — do not fill in
-  hold TTL, refund percentages, guest booking, retention, or similar.
-- Exactly three role holders: Admin, Passenger, Operator (`D11`, `FR-79`). Ticket Inspector is
-  not a fourth role; all inspector behaviour is blocked on `RQ-01`.
-- Money is integer minor units plus a currency code (BDT), never a float. The server computes
-  fares and totals; client-supplied money is not trusted.
-- Availability is server-authoritative. The unique index is the concurrency guarantee;
-  read-then-write checks are only an optimisation. Seats are occupied per journey segment
-  (`seatLegs`), not per whole seat. A hold is a booking in `Held`; there is no separate holds
-  collection.
-- A ticket exists only after server-validated payment. Fail closed: never confirm from a browser
-  redirect, and make duplicate/replayed IPN handling idempotent.
-- API conventions (`09` §0.4–0.6): `/api/v1`, session cookie (no bearer tokens), Zod at the
-  boundary, RFC 7807 `application/problem+json`, `Idempotency-Key` on booking creation, payment
-  initiation, ticket re-send, and manual refund, cursor pagination, and no internal Mongo
-  `ObjectId` in public payloads.
+## Domain invariants
+- Exactly three role holders: Admin, Passenger, Operator. Ticket Inspector is not a fourth role;
+  inspection behaviour is blocked on `RQ-01`.
+- Never invent policy values. Open decisions are `DQ-01…DQ-30` and `RQ-01…RQ-10`; configurable values
+  are `CP-01…CP-18`. Keep such work Blocked/Conditional.
+- Money is integer minor units plus BDT; the server computes fares and totals. Never trust
+  client-supplied prices, roles, payment status, or booking status.
+- Availability is server-authoritative. The unique index is the concurrency guarantee; read-then-write
+  checks are only an optimisation. Seats are occupied per journey segment (`seatLegs`), not per whole
+  seat. A hold is a booking in `Held`; there is no separate holds collection.
+- Tickets exist only after server-verified payment. Fail closed: never confirm from a browser redirect,
+  and make duplicate/replayed IPNs idempotent.
+- API: `/api/v1`, database session cookie (no JWT/bearer), Zod at the boundary, RFC 7807
+  `application/problem+json`, `Idempotency-Key` on booking creation, payment initiation, ticket
+  re-send, and manual refund, cursor pagination, no Mongo `ObjectId` in public payloads.
 
-## Editing conventions
-
-- IDs are stable and sequential. Continue existing ranges rather than inventing new schemes.
-  `AC-nn` are SRS criteria in `02`; `AC-P/A/T-nn.n` are per-story criteria in `03`/`user-stories`.
-  `TS-nn` are concurrency scenarios in `04`; `TST-nn` are test cases in `11`.
-- Status vocabulary is meaningful: requirements use B/P/X (baselined/parameterised/blocked);
-  stories and backlog items use Ready/Conditional/Blocked. Do not mark blocked or unverified work
-  Ready/Done.
-- `docs/02`–`12` end with a Change control table. Add a row with version, date, change, and
-  author when editing one. `01-project-discovery.md` has only a revision header and decision log.
-  Header metadata is unreliable (`07` says "version 0.1" while its log ends at 0.3); trust the
-  change-control table where it exists.
-- Maintain traceability across `FR → AC → US → UC → TST`. A behaviour change usually requires
-  updates in multiple documents plus the backlog mirror.
-- Known inconsistencies exist; verify before extending them. `09` §17 example payloads expose
-  `_id` despite §0.4 banning `ObjectId`; `NFR-34` (in `roadmap.md`/`milestones.md`) and `TS-16`
-  (in `12`) have no definition in `02`/`04`.
-
-## Where to look
-
-- Stack, service boundaries, AD decisions: `docs/07-system-architecture.md` §0.1, §4.2, §14.
-- API rules and error taxonomy: `docs/09-api-specification.md` §0.4–0.6.
-- Database collections, indexes, invariants: `docs/08-database-design.md` §0.4–0.5 and §4–5.
-- Test scenario catalogue: `docs/11-testing-strategy.md` (`TST-01…TST-35`).
-- UI routes, pages, forms: `docs/06-ux-design.md` §2 and §5.
-- Backlog rules and item fields: `docs/product-backlog.md` §0.4 and `product-backlog.json`.
+## Architecture constraints
+- AD-13 supersedes AD-01: the backend is one deployable per bounded context behind an API gateway
+  (auth, catalog, booking/inventory, payment, ticketing, notification, ops), not a modular monolith.
+  Still rejected: broker choreography (Kafka/RabbitMQ), event sourcing/CQRS, Redis, GraphQL,
+  Kubernetes, multi-region active-active, and Mongoose.
+- `07-system-architecture.md` still contains residual "two deployables" and "modular monolith" wording;
+  do not copy it. `07` §0.1/§1/§2.1/§4.2/§12 is authoritative.
+- Known inconsistencies: `09` §17 examples expose `_id` despite §0.4 banning `ObjectId`; `NFR-34`
+  (in `agile/roadmap.md`, `12`) and `TS-16` (in `12`) have no definition in `02`/`04`.
