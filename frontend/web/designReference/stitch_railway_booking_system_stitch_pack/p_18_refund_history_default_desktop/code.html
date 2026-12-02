@@ -1,0 +1,318 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>P-18 Refund history — default — desktop</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#065F46',
+        'on-primary': '#FFFFFF',
+        'primary-dark': '#044735',
+        'on-primary-dark': '#FFFFFF',
+        'navy': '#0F1F33',
+        'on-navy': '#FFFFFF',
+        'amber': '#C6922C',
+        'on-amber': '#141C24',
+        'background': '#FAF9F6',
+        'on-background': '#141C24',
+        'surface': '#FFFFFF',
+        'on-surface': '#141C24',
+        'surface-subtle': '#F2F0EB',
+        'on-surface-subtle': '#141C24',
+        'muted': '#525E6B',
+        'border': '#E5E2DC',
+        'success': '#05603A',
+        'on-success': '#FFFFFF',
+        'success-surface': '#ECFDF3',
+        'on-success-surface': '#05603A',
+        'warning-surface': '#FEF9E7',
+        'on-warning-surface': '#854D0E',
+        'danger': '#B42318',
+        'on-danger': '#FFFFFF',
+        'danger-surface': '#FEF3F2',
+        'on-danger-surface': '#B42318',
+        'info': '#175CD3',
+        'on-info': '#FFFFFF',
+        'info-surface': '#EFF8FF',
+        'on-info-surface': '#175CD3',
+        'scrim': '#0B1624',
+        'on-scrim': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'gutter-2xl': '32px',
+        'section': '56px',
+        'section-lg': '72px',
+      },
+      fontFamily: {
+        'display': ['"Newsreader"', 'sans-serif'],
+        'headline': ['"Newsreader"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+        'bengali': ['"Noto Sans Bengali"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.6px', fontWeight: '500' }],
+        'display-lg-mobile': ['34px', { lineHeight: '42px', letterSpacing: '-0.3px', fontWeight: '500' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.4px', fontWeight: '500' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '500' }],
+        'headline-md': ['30px', { lineHeight: '38px', letterSpacing: '-0.3px', fontWeight: '500' }],
+        'headline-sm': ['22px', { lineHeight: '30px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.15px', fontWeight: '500' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'bengali-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Noto+Sans+Bengali:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-on-background font-body min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Public Header (72px) -->
+  <header class="bg-surface border-b border-border sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-gutter-2xl min-h-[72px] flex items-center justify-between gap-gutter-xl">
+      <div class="flex items-center gap-gutter-2xl">
+        <a href="#" class="flex items-center gap-gutter-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded">
+          <span class="w-9 h-9 rounded bg-primary text-on-primary flex items-center justify-center"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">train</span></span>
+          <div class="flex flex-col leading-none"><span class="font-headline text-[20px] font-medium text-navy tracking-tight">RAILWAY</span><span class="font-label text-[11px] text-muted tracking-wider uppercase">Bangladesh</span></div>
+        </a>
+        <nav aria-label="Primary" class="hidden md:flex items-center gap-gutter-xl">
+          <a href="#" class="font-label text-label-lg text-on-surface hover:text-primary transition-colors duration-state-change" data-design-text-token="label-lg">Search</a>
+          <a href="#" class="font-label text-label-lg text-primary" data-design-text-token="label-lg">My bookings</a>
+          <a href="#" class="font-label text-label-lg text-on-surface hover:text-primary transition-colors duration-state-change" data-design-text-token="label-lg">About</a>
+          <a href="#" class="font-label text-label-lg text-on-surface hover:text-primary transition-colors duration-state-change" data-design-text-token="label-lg">Help</a>
+        </nav>
+      </div>
+      <a href="#" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center min-h-[44px] px-5 rounded bg-surface text-on-surface border border-border hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change">
+        <span class="font-label text-label-lg" data-design-text-token="label-lg">Rahim Uddin</span>
+      </a>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl mx-auto w-full px-gutter-2xl py-gutter-2xl">
+    <div class="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-gutter-2xl items-start">
+
+      <!-- Left Account Sidebar -->
+      <aside aria-label="Account navigation" class="bg-surface border border-border rounded-lg p-gutter-md flex flex-col gap-1">
+        <a href="#" class="flex items-center gap-gutter-md min-h-[44px] px-3 rounded font-label text-label-lg text-on-surface hover:bg-surface-subtle">
+          <span class="material-symbols-outlined text-[20px] text-muted" aria-hidden="true">dashboard</span>
+          <span>Overview</span>
+        </a>
+        <a href="#" class="flex items-center gap-gutter-md min-h-[44px] px-3 rounded font-label text-label-lg text-on-surface hover:bg-surface-subtle">
+          <span class="material-symbols-outlined text-[20px] text-muted" aria-hidden="true">confirmation_number</span>
+          <span>My bookings</span>
+        </a>
+        <a href="#" aria-current="page" class="flex items-center gap-gutter-md min-h-[44px] px-3 rounded font-label text-label-lg bg-success-surface text-on-success-surface">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">currency_exchange</span>
+          <span>Refunds</span>
+        </a>
+        <a href="#" class="flex items-center gap-gutter-md min-h-[44px] px-3 rounded font-label text-label-lg text-on-surface hover:bg-surface-subtle">
+          <span class="material-symbols-outlined text-[20px] text-muted" aria-hidden="true">notifications</span>
+          <span>Notifications</span>
+        </a>
+        <a href="#" class="flex items-center gap-gutter-md min-h-[44px] px-3 rounded font-label text-label-lg text-on-surface hover:bg-surface-subtle">
+          <span class="material-symbols-outlined text-[20px] text-muted" aria-hidden="true">person</span>
+          <span>Profile</span>
+        </a>
+        <a href="#" class="flex items-center gap-gutter-md min-h-[44px] px-3 rounded font-label text-label-lg text-on-surface hover:bg-surface-subtle">
+          <span class="material-symbols-outlined text-[20px] text-muted" aria-hidden="true">shield</span>
+          <span>Security</span>
+        </a>
+        <div class="border-t border-border my-gutter-sm"></div>
+        <a href="#" class="flex items-center gap-gutter-md min-h-[44px] px-3 rounded font-label text-label-lg text-muted hover:text-on-surface hover:bg-surface-subtle">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">logout</span>
+          <span>Sign out</span>
+        </a>
+      </aside>
+
+      <!-- Main Column -->
+      <div class="flex flex-col gap-gutter-xl">
+
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-gutter-lg">
+          <div class="flex flex-col gap-1">
+            <h1 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">Refunds</h1>
+            <p class="font-body text-body-md text-muted">Track refunds for your bookings.</p>
+          </div>
+
+          <div class="flex items-center gap-gutter-md">
+            <select aria-label="Filter by state" class="min-h-[44px] px-3 rounded border border-border bg-surface text-on-surface font-label text-label-lg">
+              <option selected>All states</option>
+              <option>Requested</option>
+              <option>Approved</option>
+              <option>Processing</option>
+              <option>Completed</option>
+              <option>Failed</option>
+            </select>
+            <select aria-label="Filter by date range" class="min-h-[44px] px-3 rounded border border-border bg-surface text-on-surface font-label text-label-lg">
+              <option selected>Last 30 days</option>
+              <option>Last 90 days</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Refunds Table -->
+        <div class="bg-surface border border-border rounded-lg overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-border bg-background font-label text-label-sm text-muted">
+                <th class="py-3 px-4 font-semibold">Refund reference</th>
+                <th class="py-3 px-4 font-semibold">Booking</th>
+                <th class="py-3 px-4 font-semibold">Route</th>
+                <th class="py-3 px-4 font-semibold text-right">Amount</th>
+                <th class="py-3 px-4 font-semibold">State</th>
+                <th class="py-3 px-4 font-semibold">Requested</th>
+                <th class="py-3 px-4 font-semibold">Updated</th>
+                <th class="py-3 px-4 font-semibold text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border font-label text-label-md">
+              <tr class="h-[56px]">
+                <td class="px-4 font-mono text-mono-md text-on-surface">RFD-8K2M-01</td>
+                <td class="px-4 font-mono text-mono-md text-muted">RM-7K4Q2R</td>
+                <td class="px-4 text-on-surface">Dhaka → Rajshahi</td>
+                <td class="px-4 text-right font-semibold text-on-surface tabular-nums">৳2,000</td>
+                <td class="px-4"><span class="inline-flex items-center gap-1.5 h-[24px] px-2.5 rounded-full bg-info-surface text-on-info-surface font-label text-label-sm">Processing</span></td>
+                <td class="px-4 text-muted tabular-nums">28 Nov 2026</td>
+                <td class="px-4 text-muted tabular-nums">29 Nov 2026</td>
+                <td class="px-4 text-right"><a href="#" class="font-label text-label-lg text-primary hover:text-primary-dark">View booking</a></td>
+              </tr>
+              <tr class="h-[56px]">
+                <td class="px-4 font-mono text-mono-md text-on-surface">RFD-8K2M-02</td>
+                <td class="px-4 font-mono text-mono-md text-muted">RM-7K4Q2S</td>
+                <td class="px-4 text-on-surface">Dhaka → Sylhet</td>
+                <td class="px-4 text-right font-semibold text-on-surface tabular-nums">৳1,250</td>
+                <td class="px-4"><span class="inline-flex items-center gap-1.5 h-[24px] px-2.5 rounded-full bg-warning-surface text-on-warning-surface font-label text-label-sm">Requested</span></td>
+                <td class="px-4 text-muted tabular-nums">30 Nov 2026</td>
+                <td class="px-4 text-muted tabular-nums">30 Nov 2026</td>
+                <td class="px-4 text-right"><a href="#" class="font-label text-label-lg text-primary hover:text-primary-dark">View booking</a></td>
+              </tr>
+              <tr class="h-[56px]">
+                <td class="px-4 font-mono text-mono-md text-on-surface">RFD-8K2M-03</td>
+                <td class="px-4 font-mono text-mono-md text-muted">RM-7K4Q2T</td>
+                <td class="px-4 text-on-surface">Dhaka → Khulna</td>
+                <td class="px-4 text-right font-semibold text-on-surface tabular-nums">৳900</td>
+                <td class="px-4"><span class="inline-flex items-center gap-1.5 h-[24px] px-2.5 rounded-full bg-success-surface text-on-success-surface font-label text-label-sm">Completed</span></td>
+                <td class="px-4 text-muted tabular-nums">20 Nov 2026</td>
+                <td class="px-4 text-muted tabular-nums">24 Nov 2026</td>
+                <td class="px-4 text-right"><a href="#" class="font-label text-label-lg text-primary hover:text-primary-dark">View booking</a></td>
+              </tr>
+              <tr class="h-[56px]">
+                <td class="px-4 font-mono text-mono-md text-on-surface">RFD-8K2M-04</td>
+                <td class="px-4 font-mono text-mono-md text-muted">RM-7K4Q2U</td>
+                <td class="px-4 text-on-surface">Dhaka → Rangpur</td>
+                <td class="px-4 text-right font-semibold text-on-surface tabular-nums">৳1,100</td>
+                <td class="px-4"><span class="inline-flex items-center gap-1.5 h-[24px] px-2.5 rounded-full bg-danger-surface text-on-danger-surface font-label text-label-sm">Failed</span></td>
+                <td class="px-4 text-muted tabular-nums">18 Nov 2026</td>
+                <td class="px-4 text-muted tabular-nums">19 Nov 2026</td>
+                <td class="px-4 text-right"><a href="#" class="font-label text-label-lg text-primary hover:text-primary-dark">Get help</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="font-label text-label-sm text-muted flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">info</span>
+          A refund is complete only after the gateway confirms it.
+        </p>
+
+      </div>
+    </div>
+  </main>
+
+    <!-- Editorial Footer -->
+  <footer class="bg-navy text-on-navy border-t border-surface/10">
+    <div class="max-w-7xl mx-auto px-gutter-2xl py-section-lg grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.3fr] gap-gutter-2xl">
+      <div class="flex flex-col gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="w-8 h-8 rounded bg-primary text-on-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">train</span>
+          </span>
+          <span class="font-headline text-[20px] font-medium text-on-navy tracking-tight">RAILWAY</span>
+        </div>
+        <p class="font-label text-label-md text-on-navy/80 max-w-xs">Official intercity rail ticketing for Bangladesh. Transparent fares, verified seats, and digital boarding.</p>
+        <div class="flex flex-col gap-1 font-label text-label-sm text-on-navy/75 pt-1">
+          <span>Kamalapur Railway Station, Dhaka 1000</span>
+          <span>support@railway.gov.bd · +880 2-9564139</span>
+        </div>
+      </div>
+      <div class="flex flex-col gap-gutter-sm">
+        <span class="font-label text-label-lg text-on-navy pb-1">Travel</span>
+        <a href="#" class="font-label text-label-md text-on-navy/80 hover:text-on-navy">Search trains</a>
+        <a href="#" class="font-label text-label-md text-on-navy/80 hover:text-on-navy">Popular corridors</a>
+        <a href="#" class="font-label text-label-md text-on-navy/80 hover:text-on-navy">Travel classes</a>
+        <a href="#" class="font-label text-label-md text-on-navy/80 hover:text-on-navy">About Bangladesh Railway</a>
+      </div>
+      <div class="flex flex-col gap-gutter-sm">
+        <span class="font-label text-label-lg text-on-navy pb-1">Manage &amp; Support</span>
+        <a href="#" class="font-label text-label-md text-on-navy/80 hover:text-on-navy">My bookings</a>
+        <a href="#" class="font-label text-label-md text-on-navy/80 hover:text-on-navy">Guest booking lookup</a>
+        <a href="#" class="font-label text-label-md text-on-navy/80 hover:text-on-navy">Cancellation &amp; refunds</a>
+        <a href="#" class="font-label text-label-md text-on-navy/80 hover:text-on-navy">Help Centre</a>
+      </div>
+      <div class="flex flex-col gap-gutter-md">
+        <span class="font-label text-label-lg text-on-navy">Schedule &amp; Service Alerts</span>
+        <p class="font-label text-label-sm text-on-navy/80">Receive seasonal timetable releases and Eid special train notices.</p>
+        <form class="flex gap-2">
+          <input type="email" aria-label="Email for schedule alerts" placeholder="you@example.com" class="min-h-[44px] flex-1 min-w-0 px-3 rounded bg-surface/10 border border-surface/20 text-on-navy placeholder:text-on-navy/60 font-label text-label-md focus:outline-none focus-visible:ring-2 focus-visible:ring-amber">
+          <button type="button" class="min-h-[44px] px-4 rounded bg-primary hover:bg-primary-dark text-on-primary font-label text-label-lg shrink-0">Subscribe</button>
+        </form>
+      </div>
+    </div>
+    <div class="border-t border-surface/15">
+      <div class="max-w-7xl mx-auto px-gutter-2xl py-gutter-lg flex flex-col sm:flex-row items-center justify-between gap-gutter-md font-label text-label-sm text-on-navy/75">
+        <span>© 2026 Bangladesh Railway. All rights reserved.</span>
+        <div class="flex items-center gap-gutter-xl">
+          <a href="#" class="hover:text-on-navy">Privacy Policy</a>
+          <a href="#" class="hover:text-on-navy">Terms of Service</a>
+          <a href="#" class="hover:text-on-navy">Accessibility</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+
+
+</body></html>

@@ -1,0 +1,296 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>P-04 Seat selection — default — desktop</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#065F46',
+        'on-primary': '#FFFFFF',
+        'primary-dark': '#044735',
+        'on-primary-dark': '#FFFFFF',
+        'navy': '#0F1F33',
+        'on-navy': '#FFFFFF',
+        'amber': '#C6922C',
+        'on-amber': '#141C24',
+        'background': '#FAF9F6',
+        'on-background': '#141C24',
+        'surface': '#FFFFFF',
+        'on-surface': '#141C24',
+        'surface-subtle': '#F2F0EB',
+        'on-surface-subtle': '#141C24',
+        'muted': '#525E6B',
+        'border': '#E5E2DC',
+        'success': '#05603A',
+        'on-success': '#FFFFFF',
+        'success-surface': '#ECFDF3',
+        'on-success-surface': '#05603A',
+        'warning-surface': '#FEF9E7',
+        'on-warning-surface': '#854D0E',
+        'danger': '#B42318',
+        'on-danger': '#FFFFFF',
+        'danger-surface': '#FEF3F2',
+        'on-danger-surface': '#B42318',
+        'info': '#175CD3',
+        'on-info': '#FFFFFF',
+        'info-surface': '#EFF8FF',
+        'on-info-surface': '#175CD3',
+        'scrim': '#0B1624',
+        'on-scrim': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'gutter-2xl': '32px',
+        'section': '56px',
+        'section-lg': '72px',
+      },
+      fontFamily: {
+        'display': ['"Newsreader"', 'sans-serif'],
+        'headline': ['"Newsreader"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+        'bengali': ['"Noto Sans Bengali"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.6px', fontWeight: '500' }],
+        'display-lg-mobile': ['34px', { lineHeight: '42px', letterSpacing: '-0.3px', fontWeight: '500' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.4px', fontWeight: '500' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '500' }],
+        'headline-md': ['30px', { lineHeight: '38px', letterSpacing: '-0.3px', fontWeight: '500' }],
+        'headline-sm': ['22px', { lineHeight: '30px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.15px', fontWeight: '500' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'bengali-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Noto+Sans+Bengali:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-on-background font-body min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Minimal Checkout Header -->
+  <header class="bg-surface border-b border-border sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-gutter-2xl min-h-[72px] flex items-center justify-between gap-gutter-xl">
+      <a href="#" class="flex items-center gap-gutter-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded">
+        <span class="material-symbols-outlined text-primary text-[28px]" aria-hidden="true">train</span>
+        <span class="font-title text-title-md text-navy tracking-tight" data-design-text-token="title-md">RAILWAY</span>
+      </a>
+
+      <!-- Stepper (4 steps) -->
+      <nav aria-label="Checkout progress" class="hidden md:flex items-center gap-gutter-md">
+        <span class="inline-flex items-center gap-1.5 font-label text-label-md text-on-success-surface">
+          <span class="w-6 h-6 rounded-full bg-success-surface text-on-success-surface flex items-center justify-center text-label-sm">1</span>
+          Journey
+        </span>
+        <span class="w-6 h-px bg-border" aria-hidden="true"></span>
+        <span class="inline-flex items-center gap-1.5 font-label text-label-lg text-primary" aria-current="step">
+          <span class="w-6 h-6 rounded-full bg-primary text-on-primary flex items-center justify-center text-label-sm tabular-nums">2</span>
+          Seats
+        </span>
+        <span class="w-6 h-px bg-border" aria-hidden="true"></span>
+        <span class="inline-flex items-center gap-1.5 font-label text-label-md text-muted">
+          <span class="w-6 h-6 rounded-full bg-surface-subtle text-on-surface flex items-center justify-center text-label-sm tabular-nums">3</span>
+          Passengers
+        </span>
+        <span class="w-6 h-px bg-border" aria-hidden="true"></span>
+        <span class="inline-flex items-center gap-1.5 font-label text-label-md text-muted">
+          <span class="w-6 h-6 rounded-full bg-surface-subtle text-on-surface flex items-center justify-center text-label-sm tabular-nums">4</span>
+          Review
+        </span>
+      </nav>
+
+      <a href="#" class="font-label text-label-lg text-primary hover:text-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded">Need help?</a>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl mx-auto w-full px-gutter-2xl py-gutter-2xl">
+    <div class="flex flex-col gap-gutter-xl">
+
+      <!-- Page Heading -->
+      <div class="flex flex-col gap-1">
+        <span class="font-label text-label-sm text-muted tabular-nums">Step 2 of 4 · Subarna Express 701 · AC Chair</span>
+        <h1 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">Choose your seats</h1>
+      </div>
+
+      <!-- Segment Notice -->
+      <div class="bg-info-surface text-on-info-surface border border-border rounded-md px-gutter-xl py-gutter-md flex items-center gap-gutter-md">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">info</span>
+        <span class="font-label text-label-md">Showing seats for Dhaka → Chattogram only. Seats are shown for your journey segment only.</span>
+      </div>
+
+      <!-- Two Columns: Seat Map 1fr, Sticky Summary 360px -->
+      <div class="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-gutter-2xl items-start">
+
+        <!-- Left: Coach Tabs, Legend, Seat Map -->
+        <div class="flex flex-col gap-gutter-lg">
+
+          <!-- Coach Tabs -->
+          <div class="flex items-center gap-gutter-sm" role="tablist" aria-label="Select coach">
+            <button type="button" role="tab" aria-selected="true" class="min-h-[44px] px-5 rounded bg-primary text-on-primary font-label text-label-lg">Coach C</button>
+            <button type="button" role="tab" aria-selected="false" class="min-h-[44px] px-5 rounded bg-surface text-on-surface border border-border hover:bg-surface-subtle font-label text-label-lg">Coach D</button>
+            <button type="button" role="tab" aria-selected="false" class="min-h-[44px] px-5 rounded bg-surface text-on-surface border border-border hover:bg-surface-subtle font-label text-label-lg">Coach E</button>
+          </div>
+
+          <!-- Legend Row -->
+          <div class="bg-surface border border-border rounded-md px-gutter-xl py-gutter-md flex flex-wrap items-center gap-gutter-xl">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded border border-border bg-surface inline-flex items-center justify-center font-mono text-label-sm text-on-surface">A1</span>
+              <span class="font-label text-label-sm text-on-surface">Available</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded bg-primary text-on-primary inline-flex items-center justify-center"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">check</span></span>
+              <span class="font-label text-label-sm text-on-surface">Selected</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded border border-amber bg-warning-surface text-on-warning-surface inline-flex items-center justify-center"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">schedule</span></span>
+              <span class="font-label text-label-sm text-on-surface">On hold</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded border border-border bg-surface-subtle text-on-surface inline-flex items-center justify-center"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">close</span></span>
+              <span class="font-label text-label-sm text-on-surface">Booked</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded border border-border bg-surface-subtle text-on-surface inline-flex items-center justify-center"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">block</span></span>
+              <span class="font-label text-label-sm text-on-surface">Unavailable</span>
+            </div>
+          </div>
+
+          <!-- Seat Map Card (2+2 with centre aisle, 40px seats) -->
+          <section class="bg-surface border border-border rounded-lg p-gutter-xl flex flex-col gap-gutter-xl">
+            <div class="flex items-center justify-between text-muted font-label text-label-sm border-b border-border pb-gutter-md">
+              <span class="inline-flex items-center gap-1"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">window</span> Window</span>
+              <span>Centre aisle</span>
+              <span class="inline-flex items-center gap-1">Window <span class="material-symbols-outlined text-[16px]" aria-hidden="true">window</span></span>
+            </div>
+
+            <div class="flex flex-col gap-gutter-md max-w-md mx-auto w-full">
+              <!-- Row A -->
+              <div class="grid grid-cols-[40px_40px_1fr_40px_40px] gap-gutter-md items-center">
+                <button type="button" aria-label="Seat A1 Window Available" class="w-10 h-10 rounded border border-border bg-surface hover:border-primary font-mono text-mono-md text-on-surface flex items-center justify-center">A1</button>
+                <button type="button" aria-label="Seat A2 Aisle Available" class="w-10 h-10 rounded border border-border bg-surface hover:border-primary font-mono text-mono-md text-on-surface flex items-center justify-center">A2</button>
+                <span class="text-center font-label text-label-sm text-muted">Row A</span>
+                <button type="button" aria-label="Seat A3 Aisle Available" class="w-10 h-10 rounded border border-border bg-surface hover:border-primary font-mono text-mono-md text-on-surface flex items-center justify-center">A3</button>
+                <button type="button" disabled aria-label="Seat A4 Window Booked" class="w-10 h-10 rounded border border-border bg-surface-subtle text-on-surface flex items-center justify-center cursor-not-allowed"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span></button>
+              </div>
+
+              <!-- Row B -->
+              <div class="grid grid-cols-[40px_40px_1fr_40px_40px] gap-gutter-md items-center">
+                <button type="button" aria-label="Seat B1 Window Available" class="w-10 h-10 rounded border border-border bg-surface hover:border-primary font-mono text-mono-md text-on-surface flex items-center justify-center">B1</button>
+                <button type="button" aria-label="Seat B2 Aisle Available" class="w-10 h-10 rounded border border-border bg-surface hover:border-primary font-mono text-mono-md text-on-surface flex items-center justify-center">B2</button>
+                <span class="text-center font-label text-label-sm text-muted">Row B</span>
+                <button type="button" disabled aria-label="Seat B3 Aisle On hold" class="w-10 h-10 rounded border border-amber bg-warning-surface text-on-warning-surface flex items-center justify-center cursor-not-allowed"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">schedule</span></button>
+                <button type="button" aria-label="Seat B4 Window Available" class="w-10 h-10 rounded border border-border bg-surface hover:border-primary font-mono text-mono-md text-on-surface flex items-center justify-center">B4</button>
+              </div>
+
+              <!-- Row C -->
+              <div class="grid grid-cols-[40px_40px_1fr_40px_40px] gap-gutter-md items-center">
+                <button type="button" aria-pressed="true" aria-label="Seat C1 Window Selected" class="w-10 h-10 rounded bg-primary text-on-primary flex items-center justify-center gap-0.5 font-mono text-label-sm"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">check</span></button>
+                <button type="button" aria-pressed="true" aria-label="Seat C2 Aisle Selected" class="w-10 h-10 rounded bg-primary text-on-primary flex items-center justify-center gap-0.5 font-mono text-label-sm"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">check</span></button>
+                <span class="text-center font-label text-label-sm text-on-surface font-semibold">Row C</span>
+                <button type="button" aria-label="Seat C3 Aisle Available" class="w-10 h-10 rounded border border-border bg-surface hover:border-primary font-mono text-mono-md text-on-surface flex items-center justify-center">C3</button>
+                <button type="button" aria-label="Seat C4 Window Available" class="w-10 h-10 rounded border border-border bg-surface hover:border-primary font-mono text-mono-md text-on-surface flex items-center justify-center">C4</button>
+              </div>
+
+              <!-- Row D -->
+              <div class="grid grid-cols-[40px_40px_1fr_40px_40px] gap-gutter-md items-center">
+                <button type="button" aria-label="Seat D1 Window Available" class="w-10 h-10 rounded border border-border bg-surface hover:border-primary font-mono text-mono-md text-on-surface flex items-center justify-center">D1</button>
+                <button type="button" disabled aria-label="Seat D2 Aisle Unavailable" class="w-10 h-10 rounded border border-border bg-surface-subtle text-on-surface flex items-center justify-center cursor-not-allowed"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">block</span></button>
+                <span class="text-center font-label text-label-sm text-muted">Row D</span>
+                <button type="button" aria-label="Seat D3 Aisle Available" class="w-10 h-10 rounded border border-border bg-surface hover:border-primary font-mono text-mono-md text-on-surface flex items-center justify-center">D3</button>
+                <button type="button" aria-label="Seat D4 Window Available" class="w-10 h-10 rounded border border-border bg-surface hover:border-primary font-mono text-mono-md text-on-surface flex items-center justify-center">D4</button>
+              </div>
+            </div>
+
+            <div class="pt-gutter-md border-t border-border flex items-center justify-between gap-gutter-md">
+              <!-- COMPONENT: button-secondary -->
+              <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded bg-surface text-on-surface border border-border hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change">
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">Let us choose seats for you</span>
+              </button>
+              <span class="font-label text-label-sm text-muted">Selected: C1, C2</span>
+            </div>
+          </section>
+        </div>
+
+        <!-- Right Sticky Summary (360px) -->
+        <aside aria-label="Your selection" class="lg:sticky lg:top-24 bg-surface border border-border rounded-lg p-gutter-xl shadow-sm flex flex-col gap-gutter-lg">
+          <div class="flex items-center justify-between border-b border-border pb-gutter-md">
+            <h2 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Your selection</h2>
+            <span class="font-label text-label-sm text-on-success-surface bg-success-surface px-2.5 py-1 rounded-full tabular-nums">2 of 2 seats selected</span>
+          </div>
+
+          <div class="flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between font-label text-label-md">
+              <span class="text-on-surface">Seat C1 · Window</span>
+              <span class="text-on-surface font-semibold tabular-nums">৳1,250</span>
+            </div>
+            <div class="flex items-center justify-between font-label text-label-md">
+              <span class="text-on-surface">Seat C2 · Aisle</span>
+              <span class="text-on-surface font-semibold tabular-nums">৳1,250</span>
+            </div>
+          </div>
+
+          <div class="border-t border-border pt-gutter-md flex items-center justify-between">
+            <span class="font-title text-title-md text-on-surface">Total</span>
+            <span class="font-headline text-headline-sm text-on-surface tabular-nums">৳2,500</span>
+          </div>
+
+          <!-- COMPONENT: button-primary -->
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center min-h-[44px] px-5 rounded bg-primary text-on-primary hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 transition-colors duration-state-change">
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Continue</span>
+          </button>
+
+          <div class="text-center">
+            <a href="#" class="font-label text-label-md text-primary hover:text-primary-dark underline">Choose from list</a>
+          </div>
+        </aside>
+
+      </div>
+    </div>
+  </main>
+
+
+
+</body></html>

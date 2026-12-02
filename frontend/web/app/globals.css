@@ -1,0 +1,255 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * Light-only product. The class-based dark variant is kept so the `dark:`
+ * utilities shipped by shadcn stay inert instead of following the OS setting.
+ */
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  /* shadcn semantic aliases */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Railway palette — designReference/stitch_railway_booking_system_stitch_pack */
+  --color-surface: #ffffff;
+  --color-on-surface: #141c24;
+  --color-on-background: #141c24;
+  --color-surface-subtle: #f2f0eb;
+  --color-on-surface-subtle: #141c24;
+  --color-primary-dark: #044735;
+  --color-on-primary: #ffffff;
+  --color-navy: #0f1f33;
+  --color-on-navy: #ffffff;
+  --color-amber: #c6922c;
+  --color-on-amber: #141c24;
+  --color-scrim: #0b1624;
+  --color-on-scrim: #ffffff;
+  --color-success-surface: #ecfdf3;
+  --color-on-success-surface: #05603a;
+  --color-warning-surface: #fef9e7;
+  --color-on-warning-surface: #854d0e;
+  --color-danger-surface: #fef3f2;
+  --color-on-danger-surface: #b42318;
+  --color-info-surface: #eff8ff;
+  --color-on-info-surface: #175cd3;
+
+  /* Typography — Newsreader / Plus Jakarta Sans / JetBrains Mono / Noto Sans Bengali */
+  --font-display: var(--font-newsreader);
+  --font-headline: var(--font-newsreader);
+  --font-title: var(--font-jakarta);
+  --font-body: var(--font-jakarta);
+  --font-label: var(--font-jakarta);
+  --font-sans: var(--font-jakarta);
+  --font-mono: var(--font-jetbrains);
+  --font-bengali: var(--font-noto-bengali);
+}
+
+@theme {
+  /* Spacing scale from the design pack */
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 12px;
+  --spacing-gutter-lg: 16px;
+  --spacing-gutter-xl: 24px;
+  --spacing-gutter-2xl: 32px;
+  --spacing-section: 56px;
+  --spacing-section-lg: 72px;
+
+  /* Radius — 4 · 8 control · 12 card · 16 panel · 24 ticket */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+  --radius-3xl: 32px;
+  --radius-4xl: 40px;
+
+  /* Type scale from the design pack */
+  --text-display-lg: 48px;
+  --text-display-lg--line-height: 56px;
+  --text-display-lg--letter-spacing: -0.6px;
+  --text-display-lg--font-weight: 500;
+
+  --text-display-lg-mobile: 34px;
+  --text-display-lg-mobile--line-height: 42px;
+  --text-display-lg-mobile--letter-spacing: -0.3px;
+  --text-display-lg-mobile--font-weight: 500;
+
+  --text-headline-lg: 36px;
+  --text-headline-lg--line-height: 44px;
+  --text-headline-lg--letter-spacing: -0.4px;
+  --text-headline-lg--font-weight: 500;
+
+  --text-headline-lg-mobile: 28px;
+  --text-headline-lg-mobile--line-height: 36px;
+  --text-headline-lg-mobile--letter-spacing: -0.25px;
+  --text-headline-lg-mobile--font-weight: 500;
+
+  --text-headline-md: 30px;
+  --text-headline-md--line-height: 38px;
+  --text-headline-md--letter-spacing: -0.3px;
+  --text-headline-md--font-weight: 500;
+
+  --text-headline-sm: 22px;
+  --text-headline-sm--line-height: 30px;
+  --text-headline-sm--letter-spacing: -0.15px;
+  --text-headline-sm--font-weight: 600;
+
+  --text-title-md: 18px;
+  --text-title-md--line-height: 26px;
+  --text-title-md--font-weight: 600;
+
+  --text-body-md: 16px;
+  --text-body-md--line-height: 26px;
+  --text-body-md--font-weight: 400;
+
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 20px;
+  --text-label-lg--font-weight: 600;
+
+  --text-label-md: 14px;
+  --text-label-md--line-height: 20px;
+  --text-label-md--font-weight: 400;
+
+  --text-label-sm: 12px;
+  --text-label-sm--line-height: 16px;
+  --text-label-sm--letter-spacing: 0.15px;
+  --text-label-sm--font-weight: 500;
+
+  --text-mono-md: 14px;
+  --text-mono-md--line-height: 20px;
+  --text-mono-md--font-weight: 500;
+
+  --text-bengali-md: 16px;
+  --text-bengali-md--line-height: 24px;
+  --text-bengali-md--font-weight: 400;
+
+  /* Elevation */
+  --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --shadow-sm:
+    0 1px 3px rgba(16, 24, 40, 0.1), 0 1px 2px rgba(16, 24, 40, 0.06);
+  --shadow-md:
+    0 4px 8px -2px rgba(16, 24, 40, 0.1), 0 2px 4px -2px rgba(16, 24, 40, 0.06);
+  --shadow-lg:
+    0 12px 16px -4px rgba(16, 24, 40, 0.08),
+    0 4px 6px -2px rgba(16, 24, 40, 0.03);
+
+  /* Motion */
+  --ease-surface-enter: cubic-bezier(0.2, 0, 0, 1);
+  --ease-surface-exit: cubic-bezier(0.3, 0, 1, 1);
+}
+
+:root {
+  --background: #faf9f6;
+  --foreground: #141c24;
+  --card: #ffffff;
+  --card-foreground: #141c24;
+  --popover: #ffffff;
+  --popover-foreground: #141c24;
+  --primary: #065f46;
+  --primary-foreground: #ffffff;
+  --secondary: #f2f0eb;
+  --secondary-foreground: #141c24;
+  --muted: #f2f0eb;
+  --muted-foreground: #525e6b;
+  --accent: #f2f0eb;
+  --accent-foreground: #141c24;
+  --destructive: #b42318;
+  --border: #e5e2dc;
+  --input: #e5e2dc;
+  --ring: #065f46;
+  --chart-1: #065f46;
+  --chart-2: #0f1f33;
+  --chart-3: #c6922c;
+  --chart-4: #175cd3;
+  --chart-5: #0e9384;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #141c24;
+  --sidebar-primary: #065f46;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f2f0eb;
+  --sidebar-accent-foreground: #141c24;
+  --sidebar-border: #e5e2dc;
+  --sidebar-ring: #065f46;
+  --radius: 8px;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    @apply font-body;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
+  body {
+    @apply bg-background font-body text-foreground antialiased;
+  }
+}
+
+/*
+ * Motion wrappers server-render their hidden entrance state. If scripting is
+ * unavailable, reveal the resting state so no content is ever lost.
+ */
+@media (scripting: none) {
+  [data-motion] {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    clip-path: none !important;
+  }
+
+  /* The route line is drawn by Motion; show the full track without it. */
+  [data-route-line] line {
+    stroke-dasharray: none !important;
+  }
+
+  [data-route-line] .route-dot {
+    display: none;
+  }
+
+  /* FAQ panels stay mounted for height animation; reveal them without JS. */
+  [data-faq-panel] {
+    height: auto !important;
+    opacity: 1 !important;
+  }
+}
