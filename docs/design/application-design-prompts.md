@@ -1,15 +1,20 @@
 # Application Design Prompts — Railway Ticket Booking System
 
-**Document status:** Draft for review — version 0.1
-**Date:** 2026-11-30
+**Document status:** Draft for review — version 0.2
+**Date:** 2026-12-02
 **Author:** Senior Technical Documentation Engineer
-**Inputs:** `docs/requirements/`, `docs/architecture/`, `docs/database/`, `docs/api/`, `docs/agile/`, `docs/06-ux-design.md`
+**Inputs:** `docs/requirements/`, `docs/architecture/`, `docs/database/`, `docs/api/`, `docs/agile/`, `docs/agile/06-ux-design.md`
 
 ---
 
 ## Purpose
 
 This file contains step-by-step prompts for designing the Railway Ticket Booking System application. Each prompt is grounded in the approved planning documentation and is intended for use by design-phase agents or humans during the implementation design phase. No prompt should introduce new requirements or business rules; open decisions (`DQ-*`, `RQ-*`, `CP-*`) should be resolved or explicitly marked as parameters.
+
+**Visual design:** this file covers product, architecture, data, API, security, payment, testing, and
+delivery design prompts. The high-fidelity visual system and screen designs live in
+`docs/design/design-system.md`, `docs/design/screen-specification.md`, and
+`docs/design/google-stitch-prompt-pack.md`.
 
 ## Prompt 1 — Product and requirements design
 
@@ -74,7 +79,7 @@ Design the REST API from docs/api/09-api-specification.md and docs/architecture/
 You are the security reviewer and backend developer for the Railway Ticket Booking System.
 
 Design authentication and authorization from docs/architecture/07-system-architecture.md (Better Auth, database
-sessions, RBAC with Admin/Passenger/Operator) and docs/10-security-and-payment.md.
+sessions, RBAC with Admin/Passenger/Operator) and docs/agile/10-security-and-payment.md.
 
 - Better Auth email/password with database sessions; no JWT.
 - Protect every restricted API with authentication and authorization.
@@ -174,7 +179,16 @@ CONSISTENCY DESIGN:
 
 ## How to use these prompts
 
-1. Feed prompts 1–10 in order to design-phase agents or a single architect-led workflow.
+1. Feed prompts 1–11 in order to design-phase agents or a single architect-led workflow.
 2. Append context from the approved source-of-truth documents listed in each prompt.
 3. For any prompt touching policy (cancellation, refunds, quotas), resolve via `DQ-*`/`CP-*` or mark as pending.
 4. Use the final cross-cutting prompt to consolidate.
+
+---
+
+## Change control
+
+| Version | Date | Change | Author |
+|---|---|---|---|
+| 0.1 | 2026-11-30 | Initial step-by-step application design prompts | Senior Technical Documentation Engineer |
+| 0.2 | 2026-12-02 | Fixed relocated document paths; cross-linked the visual design system, screen specification, and Stitch prompt pack | Senior Product Designer / Design Systems Architect |
