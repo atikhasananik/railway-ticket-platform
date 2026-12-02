@@ -11,6 +11,7 @@ import {
 import { motion, useReducedMotion } from "motion/react"
 
 import { easing } from "@/lib/motion/tokens"
+import { Button } from "@/components/ui/button"
 
 const fieldClass =
   "min-h-[44px] w-full rounded-md border border-border bg-surface py-0 pr-3 font-body text-body-md text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
@@ -68,25 +69,30 @@ export function SearchCard() {
           </label>
 
           <div className="hidden justify-center lg:flex">
-            <motion.button
-              type="button"
-              onClick={swapStations}
-              aria-label="Swap origin and destination"
+            <motion.span
               whileTap={reduce ? undefined : { scale: 0.92 }}
-              className="inline-flex size-11 items-center justify-center rounded-full border border-border bg-surface text-on-surface transition-colors duration-150 hover:bg-surface-subtle focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              className="inline-flex"
             >
-              <motion.span
-                className="inline-flex"
-                animate={{ rotate: reduce ? 0 : swaps * 180 }}
-                transition={
-                  reduce
-                    ? { duration: 0 }
-                    : { duration: 0.3, ease: easing.settle }
-                }
+              <Button
+                type="button"
+                variant="outline"
+                aria-label="Swap origin and destination"
+                onClick={swapStations}
+                className="size-11 rounded-full p-0"
               >
-                <ArrowLeftRight className="size-5" aria-hidden="true" />
-              </motion.span>
-            </motion.button>
+                <motion.span
+                  className="inline-flex"
+                  animate={{ rotate: reduce ? 0 : swaps * 180 }}
+                  transition={
+                    reduce
+                      ? { duration: 0 }
+                      : { duration: 0.3, ease: easing.settle }
+                  }
+                >
+                  <ArrowLeftRight className="size-5" aria-hidden="true" />
+                </motion.span>
+              </Button>
+            </motion.span>
           </div>
 
           <label className="flex flex-col gap-2">
@@ -138,14 +144,18 @@ export function SearchCard() {
           </label>
 
           <div>
-            <motion.button
-              type="submit"
+            <motion.div
               whileTap={reduce ? undefined : { scale: 0.98 }}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md bg-primary px-5 font-label text-label-lg text-on-primary transition-colors duration-150 hover:bg-primary-dark focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:outline-none"
+              className="w-full"
             >
-              <Search className="size-5" aria-hidden="true" />
-              Search trains
-            </motion.button>
+              <Button
+                type="submit"
+                className="h-11 w-full gap-2 rounded-md bg-primary px-5 font-label text-label-lg text-on-primary hover:bg-primary-dark focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:outline-none"
+              >
+                <Search className="size-5" aria-hidden="true" />
+                Search trains
+              </Button>
+            </motion.div>
           </div>
         </form>
       </motion.div>
