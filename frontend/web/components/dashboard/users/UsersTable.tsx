@@ -14,7 +14,7 @@ import { RoleBadge, StatusBadge } from "@/components/dashboard/users/UserBadges"
 import { UserAttributeMenu } from "@/components/dashboard/users/UserAttributeMenu"
 import { USER_ROLE_OPTIONS, USER_STATUS_ACTION_OPTIONS } from "@/config/users"
 import { getInitials } from "@/lib/initials"
-import { formatDate, formatDateTime } from "@/lib/users/format"
+import { formatDate, formatDateTime } from "@/lib/format"
 import {
   isAssignableUserStatus,
   isUserRole,

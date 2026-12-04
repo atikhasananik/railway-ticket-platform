@@ -11,7 +11,7 @@ import {
 
 export const router = Router();
 
-router.use("/train", trainRouter);
+router.use("/trains", trainRouter);
 router.use("/availability", availabilityRouter);
 router.use("/payments", paymentsRouter);
 router.use("/auth", authRouter);

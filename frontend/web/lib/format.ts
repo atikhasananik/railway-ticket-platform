@@ -15,19 +15,19 @@ const dateTimeFormatter = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 })
 
-function toDate(value: string | null): Date | null {
+function toDate(value: string | Date | null): Date | null {
   if (!value) return null
-  const date = new Date(value)
+  const date = value instanceof Date ? value : new Date(value)
   return Number.isNaN(date.getTime()) ? null : date
 }
 
 /** Fixed UTC output keeps server and client markup identical. */
-export function formatDate(value: string | null): string {
+export function formatDate(value: string | Date | null): string {
   const date = toDate(value)
   return date ? dateFormatter.format(date) : "—"
 }
 
-export function formatDateTime(value: string | null): string {
+export function formatDateTime(value: string | Date | null): string {
   const date = toDate(value)
   return date ? `${dateTimeFormatter.format(date)} UTC` : "Never"
 }

@@ -1,0 +1,104 @@
+"use client"
+
+import { Plus, ShieldCheck } from "lucide-react"
+import { useState } from "react"
+import { useRouter } from "next/navigation"
+
+import { TrainForm } from "@/components/dashboard/trains/TrainForm"
+import {
+  TrainsEmptyState,
+  TrainsErrorState,
+} from "@/components/dashboard/trains/TrainsStates"
+import { TrainsTable } from "@/components/dashboard/trains/TrainsTable"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import type { Train, TrainsError } from "@/lib/trains/types"
+
+type TrainsViewProps = {
+  initialTrains: Train[]
+  initialError: TrainsError | null
+}
+
+/**
+ * P-46 train catalogue. The server component supplies the authorised first
+ * load; inserting a train prepends it to the local list from there.
+ */
+export function TrainsView({ initialTrains, initialError }: TrainsViewProps) {
+  const router = useRouter()
+  const [trains, setTrains] = useState<Train[]>(initialTrains)
+  const [error] = useState<TrainsError | null>(initialError)
+  const [adding, setAdding] = useState(false)
+
+  function handleCreated(train: Train) {
+    setTrains((current) => [train, ...current])
+  }
+
+  function retry() {
+    router.refresh()
+  }
+
+  return (
+    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="font-headline text-headline-lg-mobile text-foreground sm:text-headline-lg">
+              Trains
+            </h1>
+            <Badge
+              variant="outline"
+              className="gap-1 border-primary/20 bg-primary/5 font-label text-label-sm text-primary"
+            >
+              <ShieldCheck aria-hidden="true" />
+              Admin only
+            </Badge>
+          </div>
+          <p className="mt-1 max-w-2xl font-body text-body-md text-muted-foreground">
+            Physical train identities and their default coach composition. New
+            trains start as Active.
+          </p>
+        </div>
+      </div>
+
+      <Card className="gap-0 py-0">
+        <CardHeader className="border-b border-border px-0 py-0">
+          <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <p
+              aria-live="polite"
+              className="font-label text-label-sm text-muted-foreground"
+            >
+              {error
+                ? "Unavailable"
+                : trains.length === 0
+                  ? "No trains"
+                  : `${trains.length} ${trains.length === 1 ? "train" : "trains"}`}
+            </p>
+            <Button onClick={() => setAdding(true)}>
+              <Plus aria-hidden="true" />
+              Add train
+            </Button>
+          </div>
+        </CardHeader>
+
+        <CardContent className="p-0">
+          {error ? (
+            <TrainsErrorState error={error} onRetry={retry} />
+          ) : trains.length === 0 ? (
+            <TrainsEmptyState filtered={false} />
+          ) : (
+            <TrainsTable trains={trains} />
+          )}
+        </CardContent>
+      </Card>
+
+      {adding ? (
+        <TrainForm
+          open
+          onClose={() => setAdding(false)}
+          onCreated={handleCreated}
+        />
+      ) : null}
+    </div>
+  )
+}

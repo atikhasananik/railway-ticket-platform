@@ -1,9 +1,7 @@
-import { fromNodeHeaders } from "better-auth/node";
 import type { NextFunction, Request, Response } from "express";
-import type { ZodIssue } from "zod";
 
-import { sendProblem } from "../../lib/problem.ts";
-import { auth } from "../auth/auth.service.ts";
+import { sendProblem, sendValidationProblem } from "../../lib/problem.ts";
+import { requireAdmin } from "../../lib/require-admin.ts";
 import {
   assignRoleSchema,
   assignStatusSchema,
@@ -14,38 +12,6 @@ import usersService from "./users.service.ts";
 /** Express types a route parameter as `string | string[]`. */
 function param(value: string | string[]): string {
   return Array.isArray(value) ? (value[0] ?? "") : value;
-}
-
-/** Returns the signed-in Admin, or sends 401/403 and returns null. */
-async function requireAdmin(request: Request, response: Response) {
-  const session = await auth.api.getSession({
-    headers: fromNodeHeaders(request.headers),
-  });
-
-  if (!session) {
-    sendProblem(response, 401, "authentication_failed", "Sign in required");
-    return null;
-  }
-
-  if (session.user.role !== "Admin") {
-    sendProblem(response, 403, "forbidden", "Admin access required");
-    return null;
-  }
-
-  return { id: session.user.id, role: session.user.role };
-}
-
-function sendValidationProblem(
-  response: Response,
-  issues: ZodIssue[],
-  field = "body",
-): void {
-  sendProblem(response, 400, "validation_failed", "Check the request", {
-    errors: issues.map((issue) => ({
-      field: issue.path.join(".") || field,
-      message: issue.message,
-    })),
-  });
 }
 
 function sendMutationFailure(

@@ -369,19 +369,33 @@ Every error body uses `application/problem+json`:
 
 ## 5. Trains module
 
-### 5.1 GET /api/v1/trains/{number}
+### 5.1 GET /api/v1/trains
 
 | Attribute | Value |
 |---|---|
-| Method and URL | `GET /api/v1/trains/{number}` |
-| Purpose | Fetch train identity and default composition |
-| Authentication | Public |
-| Required role and permissions | None |
-| Request parameters | Path: `number` (train number) |
-| Response | `200` `{ "train": { … } }` |
-| Status codes | `200`, `404` |
-| Validation rules | Unique train number |
-| Possible error responses | `not_found` |
+| Method and URL | `GET /api/v1/trains` |
+| Purpose | List train identities and default compositions for the catalogue (P-46) |
+| Authentication | Admin |
+| Required role and permissions | Admin |
+| Request parameters | None |
+| Response | `200` `{ "data": [ … ] }` |
+| Status codes | `200`, `401`, `403` |
+| Validation rules | None |
+| Possible error responses | `authentication_failed`, `authorisation_denied` |
+
+### 5.2 POST /api/v1/trains
+
+| Attribute | Value |
+|---|---|
+| Method and URL | `POST /api/v1/trains` |
+| Purpose | Insert a new train into the catalogue (P-46 insert form) |
+| Authentication | Admin |
+| Required role and permissions | Admin |
+| Request parameters | Body: `number` (1–6 characters), `name`, `operatorName` |
+| Response | `201` `{ "data": { … } }` — the created train, with `status: "active"`, empty `defaultComposition`, and `schemaVersion: 1` |
+| Status codes | `201`, `400`, `401`, `403`, `409` |
+| Validation rules | Train number unique; name and operator name required |
+| Possible error responses | `validation_failed`, `conflict`, `authentication_failed`, `authorisation_denied` |
 
 ---
 
@@ -1010,7 +1024,8 @@ the booking lifecycle lives in **Bookings** and **Payments**.
 | GET | `/api/v1/users/me/bookings` | Users | Own bookings |
 | GET | `/api/v1/stations` | Stations | List |
 | GET | `/api/v1/stations/{code}` | Stations | Detail |
-| GET | `/api/v1/trains/{number}` | Trains | Detail |
+| GET | `/api/v1/trains` | Trains | List |
+| POST | `/api/v1/trains` | Trains | Create |
 | GET | `/api/v1/routes/{code}` | Routes | Detail |
 | GET | `/api/v1/schedules/{code}` | Schedules | Detail |
 | GET | `/api/v1/services/{serviceId}/coaches` | Coaches and seats | Composition |
@@ -1071,3 +1086,4 @@ the booking lifecycle lives in **Bookings** and **Payments**.
 | 0.1 | 2026-11-29 | Initial API specification: module map, 42 endpoints across 16 modules, error contract, idempotency and pagination conventions, example JSON | Backend Architect |
 | 0.2 | 2026-12-04 | Users module: role assignment moved to `PATCH` with a mandatory audited reason and last-Admin guard; added `PATCH /admin/users/{id}/status` for activate, lock, and disable; renumbered refunds and audit subsections | Backend |
 | 0.3 | 2026-12-04 | Role and status changes no longer require a reason; the confirmation is client-side only and audit entries keep the actor and before/after values | Backend |
+| 0.4 | 2026-12-05 | Trains module: added `GET /api/v1/trains` (Admin list) and `POST /api/v1/trains` (Admin insert) for the P-46 train form; duplicate numbers map to `409 conflict` via the `ux_trains_number` unique index | Backend |

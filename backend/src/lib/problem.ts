@@ -1,4 +1,5 @@
 import type { Response } from "express";
+import type { ZodIssue } from "zod";
 
 export type ProblemFieldError = {
   field: string;
@@ -24,5 +25,19 @@ export function sendProblem(
     instance: response.req.originalUrl,
     code,
     ...(options.errors ? { errors: options.errors } : {}),
+  });
+}
+
+/** Sends a `validation_failed` problem with one entry per Zod issue. */
+export function sendValidationProblem(
+  response: Response,
+  issues: ZodIssue[],
+  fallbackField = "body",
+): void {
+  sendProblem(response, 400, "validation_failed", "Check the request", {
+    errors: issues.map((issue) => ({
+      field: issue.path.join(".") || fallbackField,
+      message: issue.message,
+    })),
   });
 }

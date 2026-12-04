@@ -71,7 +71,7 @@ const stats: {
     label: "Total trains",
     value: "42",
     hint: "Active intercity & mail",
-    href: "/dashboard/admin/catalogue/services",
+    href: "/dashboard/admin/catalogue/trains",
     tone: "neutral",
   },
   {
