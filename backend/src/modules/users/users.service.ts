@@ -1,9 +1,9 @@
 import { ObjectId } from "mongodb";
 
 import { db } from "../../config/db.ts";
-import type { UserRole } from "./users.model.ts";
+import { users, type UserRole } from "./users.model.ts";
 
-const usersCollection = () => db.collection("users");
+const usersCollection = users
 const sessionsCollection = () => db.collection("sessions");
 
 /**
