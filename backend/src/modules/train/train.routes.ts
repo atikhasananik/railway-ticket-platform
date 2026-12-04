@@ -5,3 +5,4 @@ export const trainRouter = Router();
 
 trainRouter.get("/", trainController.listTrains);
 trainRouter.post("/", trainController.createTrain);
+trainRouter.patch("/:number", trainController.updateTrain);

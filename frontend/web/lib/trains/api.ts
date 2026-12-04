@@ -1,4 +1,4 @@
-import type { Train, TrainInput } from "./types"
+import type { Train, TrainInput, TrainUpdate } from "./types"
 
 /**
  * The Express backend. The browser calls it directly; `backend/src/app.ts`
@@ -50,6 +50,37 @@ export async function createTrain(input: TrainInput): Promise<Train> {
   const body = (await response.json()) as { data?: Train }
   if (!body.data) {
     throw new Error("Could not add the train.")
+  }
+
+  return body.data
+}
+
+/** Sends a partial train update to the Express API (09 §5). */
+export async function updateTrain(
+  originalNumber: string,
+  patch: TrainUpdate
+): Promise<Train> {
+  const response = await fetch(
+    `${backendUrl}/api/v1/trains/${encodeURIComponent(originalNumber)}`,
+    {
+      method: "PATCH",
+      headers: {
+        accept: "application/json",
+        "content-type": "application/json",
+      },
+      credentials: "include",
+      body: JSON.stringify(patch),
+      cache: "no-store",
+    }
+  )
+
+  if (!response.ok) {
+    throw new Error(await errorMessage(response, "Could not save the train."))
+  }
+
+  const body = (await response.json()) as { data?: Train }
+  if (!body.data) {
+    throw new Error("Could not save the train.")
   }
 
   return body.data

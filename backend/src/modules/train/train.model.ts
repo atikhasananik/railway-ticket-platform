@@ -54,8 +54,11 @@ export type TrainInput = {
   capacity: number;
 };
 
+/** Input for an Admin train update; every field is optional (partial patch). */
+export type TrainUpdate = Partial<TrainInput>;
+
 /** Body accepted by `POST /api/v1/trains` (admin create, P-46). */
-export const createTrainSchema = z.strictObject({
+const trainFieldsSchema = z.strictObject({
   number: z
     .string()
     .trim()
@@ -94,5 +97,10 @@ export const createTrainSchema = z.strictObject({
   fare: z.number().int().min(0, "Fare must not be negative"),
   capacity: z.number().int().min(1, "Capacity must be at least 1"),
 });
+
+export const createTrainSchema = trainFieldsSchema;
+
+/** Body accepted by `PATCH /api/v1/trains/:number` (admin update; partial). */
+export const updateTrainSchema = trainFieldsSchema.partial();
 
 export const trains = () => db.collection<ITrain>("trains");

@@ -1,8 +1,10 @@
 "use client"
 
 import { Plus, ShieldCheck } from "lucide-react"
+import { useState } from "react"
 import { useRouter } from "next/navigation"
 
+import { TrainEditDialog } from "@/components/dashboard/trains/TrainEditDialog"
 import {
   TrainsEmptyState,
   TrainsErrorState,
@@ -20,10 +22,12 @@ type TrainsViewProps = {
 
 /**
  * P-46 train catalogue. The server component supplies the authorised first
- * load; adding a train navigates to the add-train page and refreshes.
+ * load; adding a train navigates to the add-train page and editing a train
+ * opens the edit dialog. Both refresh after a change.
  */
 export function TrainsView({ initialTrains, initialError }: TrainsViewProps) {
   const router = useRouter()
+  const [editingTrain, setEditingTrain] = useState<Train | null>(null)
   const trains = initialTrains
   const error = initialError
 
@@ -84,10 +88,19 @@ export function TrainsView({ initialTrains, initialError }: TrainsViewProps) {
           ) : trains.length === 0 ? (
             <TrainsEmptyState filtered={false} />
           ) : (
-            <TrainsTable trains={trains} />
+            <TrainsTable trains={trains} onEdit={setEditingTrain} />
           )}
         </CardContent>
       </Card>
+
+      {editingTrain ? (
+        <TrainEditDialog
+          key={editingTrain._id}
+          train={editingTrain}
+          onClose={() => setEditingTrain(null)}
+          onSaved={() => router.refresh()}
+        />
+      ) : null}
     </div>
   )
 }

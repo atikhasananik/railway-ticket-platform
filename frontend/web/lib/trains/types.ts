@@ -39,5 +39,8 @@ export type TrainsError = {
   code?: string
 }
 
+/** Partial patch for `PATCH /api/v1/trains/:number`. */
+export type TrainUpdate = Partial<TrainInput>
+
 export type TrainsLoadResult =
   { trains: Train[]; error: null } | { trains: null; error: TrainsError }
