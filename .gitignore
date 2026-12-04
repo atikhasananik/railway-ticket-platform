@@ -2,3 +2,6 @@ node_modules/
 .env
 .env.*
 !.env.example
+
+# local design reference mockups (kept locally, not tracked)
+frontend/web/designReference/
