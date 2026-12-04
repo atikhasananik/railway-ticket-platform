@@ -1718,7 +1718,7 @@ delivery, fare, configuration value, or role assignment.
 | `entityId` | ObjectId | Y | Id of the affected document |
 | `before` | object | N | Relevant fields before the change |
 | `after` | object | N | Relevant fields after the change |
-| `reason` | string | C | Required for repairs, refunds, delivery retries, role changes, parameter changes |
+| `reason` | string | C | Required for repairs, refunds, delivery retries, and parameter changes |
 | `correlationId` | string | N | Request or job correlation id |
 | `ipHash` | string | N | Hash, never the address |
 | `createdAt` | Date | Y | Event time |
@@ -1731,8 +1731,7 @@ references `outbox._id`.
 
 - Append-only. The application database user has no update or delete privilege on this
   collection; that privilege is the guarantee, not a validator.
-- `reason` is required for repairs, refunds, delivery retries, role changes, and parameter
-  changes, including the destructive actions listed in §6.6 of `06-ux-design.md`.
+- `reason` is required for repairs, refunds, delivery retries, and parameter changes.
 - `before` and `after` contain only the fields relevant to the change, not whole documents,
   to limit PII duplication.
 
@@ -2445,3 +2444,4 @@ keep a per-service composition reference.
 | Version | Date | Change | Author |
 |---|---|---|---|
 | 0.1 | 2026-11-29 | Initial physical model: 20 collections, segment-based seat legs, hold takeover, one active payment attempt, append-only audit, 20 example documents, ER diagrams, 17 recorded decisions | Database Architecture |
+| 0.2 | 2026-12-04 | `auditLogs.reason` no longer required for role and status changes; actor and before/after values are still recorded | Database Architecture |

@@ -263,14 +263,13 @@ export async function listUsers(
 
 /**
  * Updates a user's role and revokes their sessions so the new role takes
- * effect immediately (FR-76). The change is audited with the acting Admin,
- * the previous role, the new role, and the supplied reason.
+ * effect immediately (FR-76). The change is audited with the acting Admin and
+ * the previous and new role.
  */
 export async function updateUserRole(
   userId: string,
   role: UserRole,
   actor: UserMutationActor,
-  reason: string,
 ): Promise<UserMutationResult> {
   const current = await findUserAccess(userId);
   if (!current) return { ok: false, code: "not_found" };
@@ -304,7 +303,6 @@ export async function updateUserRole(
     entityId: current.id,
     before: { role: current.role },
     after: { role },
-    reason,
   });
 
   return { ok: true, user: toUpdatedUser(current.id, role, current.status) };
@@ -318,7 +316,6 @@ export async function updateUserStatus(
   userId: string,
   status: AssignableUserStatus,
   actor: UserMutationActor,
-  reason: string,
 ): Promise<UserMutationResult> {
   const current = await findUserAccess(userId);
   if (!current) return { ok: false, code: "not_found" };
@@ -354,7 +351,6 @@ export async function updateUserStatus(
     entityId: current.id,
     before: { status: current.status },
     after: { status },
-    reason,
   });
 
   return { ok: true, user: toUpdatedUser(current.id, current.role, status) };

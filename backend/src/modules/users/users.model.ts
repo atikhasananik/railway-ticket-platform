@@ -28,23 +28,14 @@ export const assignableUserStatuses = [
 
 export type AssignableUserStatus = (typeof assignableUserStatuses)[number];
 
-/** Every role or status change is audited, so a reason is mandatory (08 §3.19). */
-const changeReason = z
-  .string()
-  .trim()
-  .min(3, "Give a short reason for the change")
-  .max(500, "Reason must be 500 characters or fewer");
-
 /** Body accepted by `PATCH /api/v1/admin/users/:userId/role`. */
 export const assignRoleSchema = z.strictObject({
   role: z.enum(userRoles),
-  reason: changeReason,
 });
 
 /** Body accepted by `PATCH /api/v1/admin/users/:userId/status`. */
 export const assignStatusSchema = z.strictObject({
   status: z.enum(assignableUserStatuses),
-  reason: changeReason,
 });
 
 /**

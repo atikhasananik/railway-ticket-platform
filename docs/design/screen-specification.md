@@ -1264,8 +1264,8 @@ alternative.
 | Table | User, email, role, status, registered, last sign-in, action |
 | Detail | Profile, bookings, sessions, role history |
 | Role assignment | Radio: Passenger, Operator, Admin only |
-| Account actions | Activate, deactivate, or suspend where permitted; each requires a reason and is audited |
-| Guardrails | Reason required; elevation to Admin warns; no self-demotion without another Admin |
+| Account actions | Activate, deactivate, or suspend where permitted; each is audited |
+| Guardrails | Elevation to Admin warns; no self-demotion without another Admin |
 
 ---
 
@@ -1447,3 +1447,4 @@ product backlog and page register are updated.
 | Version | Date | Change | Author |
 |---|---|---|---|
 | 0.1 | 2026-12-02 | Initial high-fidelity screen specification for passenger, Admin, and Operator surfaces; baseline deltas recorded | Senior Product Designer / UI/UX Architect |
+| 0.2 | 2026-12-04 | P-39 role and status changes use a simple confirmation without a reason field | Senior Product Designer / UI/UX Architect |

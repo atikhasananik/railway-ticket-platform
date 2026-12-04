@@ -814,10 +814,10 @@ Every error body uses `application/problem+json`:
 | Purpose | Assign a role to a user (FR-76) |
 | Authentication | Admin |
 | Required role and permissions | Admin |
-| Request parameters | Path: `id` (user id); body: `{ "role": "Operator", "reason": "…" }` |
+| Request parameters | Path: `id` (user id); body: `{ "role": "Operator" }` |
 | Response | `200` `{ "user": { … } }` |
 | Status codes | `200`, `400`, `401`, `403`, `404`, `409` |
-| Validation rules | No fourth role may be assigned (FR-79); a reason is mandatory and the change is audited (FR-68, FR-76); the last usable Admin cannot be demoted (409); the target's sessions are revoked |
+| Validation rules | No fourth role may be assigned (FR-79); the change is audited (FR-68, FR-76); the last usable Admin cannot be demoted (409); the target's sessions are revoked |
 | Possible error responses | `authorisation_denied`, `validation_failed`, `not_found`, `conflict` |
 
 ---
@@ -830,10 +830,10 @@ Every error body uses `application/problem+json`:
 | Purpose | Activate, lock, or disable an account (FR-76) |
 | Authentication | Admin |
 | Required role and permissions | Admin |
-| Request parameters | Path: `id` (user id); body: `{ "status": "locked", "reason": "…" }` |
+| Request parameters | Path: `id` (user id); body: `{ "status": "locked" }` |
 | Response | `200` `{ "user": { … } }` |
 | Status codes | `200`, `400`, `401`, `403`, `404`, `409` |
-| Validation rules | Status is `active`, `locked`, or `disabled`; `pendingVerification` is system-assigned and rejected; a reason is mandatory and the change is audited (FR-68); the last usable Admin cannot be deactivated (409); locked and disabled accounts have their sessions revoked and cannot sign in |
+| Validation rules | Status is `active`, `locked`, or `disabled`; `pendingVerification` is system-assigned and rejected; the change is audited (FR-68); the last usable Admin cannot be deactivated (409); locked and disabled accounts have their sessions revoked and cannot sign in |
 | Possible error responses | `authorisation_denied`, `validation_failed`, `not_found`, `conflict` |
 
 ---
@@ -1070,3 +1070,4 @@ the booking lifecycle lives in **Bookings** and **Payments**.
 |---|---|---|---|
 | 0.1 | 2026-11-29 | Initial API specification: module map, 42 endpoints across 16 modules, error contract, idempotency and pagination conventions, example JSON | Backend Architect |
 | 0.2 | 2026-12-04 | Users module: role assignment moved to `PATCH` with a mandatory audited reason and last-Admin guard; added `PATCH /admin/users/{id}/status` for activate, lock, and disable; renumbered refunds and audit subsections | Backend |
+| 0.3 | 2026-12-04 | Role and status changes no longer require a reason; the confirmation is client-side only and audit entries keep the actor and before/after values | Backend |

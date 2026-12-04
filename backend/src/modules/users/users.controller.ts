@@ -122,7 +122,6 @@ export async function assignRole(
       param(request.params.userId),
       parsed.data.role,
       admin,
-      parsed.data.reason,
     );
 
     if (!result.ok) {
@@ -156,7 +155,6 @@ export async function assignStatus(
       param(request.params.userId),
       parsed.data.status,
       admin,
-      parsed.data.reason,
     );
 
     if (!result.ok) {

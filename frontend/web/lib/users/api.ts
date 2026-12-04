@@ -45,8 +45,7 @@ export async function fetchUsersPage(
 async function updateUser(
   userId: string,
   field: "role" | "status",
-  value: string,
-  reason: string
+  value: string
 ): Promise<UpdatedUser> {
   const response = await fetch(
     `${backendUrl}/api/v1/admin/users/${encodeURIComponent(userId)}/${field}`,
@@ -57,7 +56,7 @@ async function updateUser(
         "content-type": "application/json",
       },
       credentials: "include",
-      body: JSON.stringify({ [field]: value, reason }),
+      body: JSON.stringify({ [field]: value }),
       cache: "no-store",
     }
   )
@@ -70,14 +69,10 @@ async function updateUser(
   return data.user
 }
 
-export function updateUserRole(userId: string, role: UserRole, reason: string) {
-  return updateUser(userId, "role", role, reason)
+export function updateUserRole(userId: string, role: UserRole) {
+  return updateUser(userId, "role", role)
 }
 
-export function updateUserStatus(
-  userId: string,
-  status: AssignableUserStatus,
-  reason: string
-) {
-  return updateUser(userId, "status", status, reason)
+export function updateUserStatus(userId: string, status: AssignableUserStatus) {
+  return updateUser(userId, "status", status)
 }
