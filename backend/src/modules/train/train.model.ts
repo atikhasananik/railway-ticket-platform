@@ -28,6 +28,12 @@ export interface ITrain {
   number: string;
   name: string;
   operatorName: string;
+  origin?: string;
+  destination?: string;
+  departureTime?: string;
+  arrivalTime?: string;
+  fare?: number;
+  capacity?: number;
   defaultComposition?: IDefaultComposition[];
   status: TrainStatus;
   createdAt: Date;
@@ -40,6 +46,12 @@ export type TrainInput = {
   number: string;
   name: string;
   operatorName: string;
+  origin: string;
+  destination: string;
+  departureTime: string;
+  arrivalTime: string;
+  fare: number;
+  capacity: number;
 };
 
 /** Body accepted by `POST /api/v1/trains` (admin create, P-46). */
@@ -59,6 +71,28 @@ export const createTrainSchema = z.strictObject({
     .trim()
     .min(2, "Operator name is required")
     .max(120, "Operator name must be 120 characters or fewer"),
+  origin: z
+    .string()
+    .trim()
+    .min(2, "Origin is required")
+    .max(120, "Origin must be 120 characters or fewer"),
+  destination: z
+    .string()
+    .trim()
+    .min(2, "Destination is required")
+    .max(120, "Destination must be 120 characters or fewer"),
+  departureTime: z
+    .string()
+    .trim()
+    .min(1, "Departure time is required")
+    .max(32, "Departure time must be 32 characters or fewer"),
+  arrivalTime: z
+    .string()
+    .trim()
+    .min(1, "Arrival time is required")
+    .max(32, "Arrival time must be 32 characters or fewer"),
+  fare: z.number().int().min(0, "Fare must not be negative"),
+  capacity: z.number().int().min(1, "Capacity must be at least 1"),
 });
 
 export const trains = () => db.collection<ITrain>("trains");

@@ -6,6 +6,12 @@ export type Train = {
   number: string
   name: string
   operatorName: string
+  origin?: string
+  destination?: string
+  departureTime?: string
+  arrivalTime?: string
+  fare?: number
+  capacity?: number
   status: TrainStatus
   createdAt: string | null
   updatedAt: string | null
@@ -17,6 +23,12 @@ export type TrainInput = {
   number: string
   name: string
   operatorName: string
+  origin: string
+  destination: string
+  departureTime: string
+  arrivalTime: string
+  fare: number
+  capacity: number
 }
 
 /** RFC 7807 data reduced to what the page renders. */

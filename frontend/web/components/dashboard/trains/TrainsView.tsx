@@ -1,10 +1,8 @@
 "use client"
 
 import { Plus, ShieldCheck } from "lucide-react"
-import { useState } from "react"
 import { useRouter } from "next/navigation"
 
-import { TrainForm } from "@/components/dashboard/trains/TrainForm"
 import {
   TrainsEmptyState,
   TrainsErrorState,
@@ -22,17 +20,12 @@ type TrainsViewProps = {
 
 /**
  * P-46 train catalogue. The server component supplies the authorised first
- * load; inserting a train prepends it to the local list from there.
+ * load; adding a train navigates to the add-train page and refreshes.
  */
 export function TrainsView({ initialTrains, initialError }: TrainsViewProps) {
   const router = useRouter()
-  const [trains, setTrains] = useState<Train[]>(initialTrains)
-  const [error] = useState<TrainsError | null>(initialError)
-  const [adding, setAdding] = useState(false)
-
-  function handleCreated(train: Train) {
-    setTrains((current) => [train, ...current])
-  }
+  const trains = initialTrains
+  const error = initialError
 
   function retry() {
     router.refresh()
@@ -74,7 +67,11 @@ export function TrainsView({ initialTrains, initialError }: TrainsViewProps) {
                   ? "No trains"
                   : `${trains.length} ${trains.length === 1 ? "train" : "trains"}`}
             </p>
-            <Button onClick={() => setAdding(true)}>
+            <Button
+              onClick={() =>
+                router.push("/dashboard/admin/catalogue/train-add")
+              }
+            >
               <Plus aria-hidden="true" />
               Add train
             </Button>
@@ -91,14 +88,6 @@ export function TrainsView({ initialTrains, initialError }: TrainsViewProps) {
           )}
         </CardContent>
       </Card>
-
-      {adding ? (
-        <TrainForm
-          open
-          onClose={() => setAdding(false)}
-          onCreated={handleCreated}
-        />
-      ) : null}
     </div>
   )
 }

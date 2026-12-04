@@ -391,10 +391,10 @@ Every error body uses `application/problem+json`:
 | Purpose | Insert a new train into the catalogue (P-46 insert form) |
 | Authentication | Admin |
 | Required role and permissions | Admin |
-| Request parameters | Body: `number` (1–6 characters), `name`, `operatorName` |
+| Request parameters | Body: `number` (1–6 characters), `name`, `operatorName`, `origin`, `destination`, `departureTime`, `arrivalTime`, `fare` (integer BDT ≥ 0), `capacity` (integer ≥ 1) |
 | Response | `201` `{ "data": { … } }` — the created train, with `status: "active"`, empty `defaultComposition`, and `schemaVersion: 1` |
 | Status codes | `201`, `400`, `401`, `403`, `409` |
-| Validation rules | Train number unique; name and operator name required |
+| Validation rules | Train number unique; number, name, operator name, origin, destination, departure time, arrival time, fare, and capacity required |
 | Possible error responses | `validation_failed`, `conflict`, `authentication_failed`, `authorisation_denied` |
 
 ---
@@ -1087,3 +1087,4 @@ the booking lifecycle lives in **Bookings** and **Payments**.
 | 0.2 | 2026-12-04 | Users module: role assignment moved to `PATCH` with a mandatory audited reason and last-Admin guard; added `PATCH /admin/users/{id}/status` for activate, lock, and disable; renumbered refunds and audit subsections | Backend |
 | 0.3 | 2026-12-04 | Role and status changes no longer require a reason; the confirmation is client-side only and audit entries keep the actor and before/after values | Backend |
 | 0.4 | 2026-12-05 | Trains module: added `GET /api/v1/trains` (Admin list) and `POST /api/v1/trains` (Admin insert) for the P-46 train form; duplicate numbers map to `409 conflict` via the `ux_trains_number` unique index | Backend |
+| 0.5 | 2026-12-05 | `POST /api/v1/trains` body expanded with `origin`, `destination`, `departureTime`, `arrivalTime`, `fare` (integer BDT), and `capacity`; the add-train flow is a dedicated page, not a modal | Backend |
