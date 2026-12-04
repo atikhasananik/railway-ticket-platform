@@ -15,10 +15,12 @@ import { UserAttributeMenu } from "@/components/dashboard/users/UserAttributeMen
 import { USER_ROLE_OPTIONS, USER_STATUS_ACTION_OPTIONS } from "@/config/users"
 import { getInitials } from "@/lib/initials"
 import { formatDate, formatDateTime } from "@/lib/users/format"
-import type {
-  AssignableUserStatus,
-  ListedUser,
-  UserRole,
+import {
+  isAssignableUserStatus,
+  isUserRole,
+  type AssignableUserStatus,
+  type ListedUser,
+  type UserRole,
 } from "@/lib/users/types"
 import { cn } from "@/lib/utils"
 
@@ -103,7 +105,9 @@ export function UsersTable({
                   subject={user.name || user.email}
                   value={user.role}
                   options={USER_ROLE_OPTIONS}
-                  onSelect={(role) => onRoleSelect(user, role)}
+                  onSelect={(value) => {
+                    if (isUserRole(value)) onRoleSelect(user, value)
+                  }}
                 >
                   <RoleBadge role={user.role} />
                 </UserAttributeMenu>
@@ -115,7 +119,10 @@ export function UsersTable({
                   subject={user.name || user.email}
                   value={user.status}
                   options={USER_STATUS_ACTION_OPTIONS}
-                  onSelect={(status) => onStatusSelect(user, status)}
+                  onSelect={(value) => {
+                    if (isAssignableUserStatus(value))
+                      onStatusSelect(user, value)
+                  }}
                 >
                   <StatusBadge status={user.status} />
                 </UserAttributeMenu>

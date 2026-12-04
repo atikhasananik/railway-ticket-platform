@@ -14,11 +14,7 @@ import {
 } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
 import { roleLabels, statusLabels } from "@/config/users"
-import {
-  updateUserRole,
-  updateUserStatus,
-  UsersApiError,
-} from "@/lib/users/api"
+import { updateUserRole, updateUserStatus } from "@/lib/users/api"
 import type {
   AssignableUserStatus,
   ListedUser,
@@ -76,12 +72,12 @@ export function UserChangeDialog({
           ? await updateUserRole(change.user.id, change.next, trimmed)
           : await updateUserStatus(change.user.id, change.next, trimmed)
 
-      onConfirmed(response.user)
+      onConfirmed(response)
       onClose()
     } catch (caught) {
       setError(
-        caught instanceof UsersApiError
-          ? caught.detail
+        caught instanceof Error
+          ? caught.message
           : "Could not save the change. Try again."
       )
     } finally {
@@ -120,13 +116,6 @@ export function UserChangeDialog({
             <p className="text-body-sm rounded-lg bg-warning-surface px-3 py-2 font-body text-on-warning-surface">
               Admin access is powerful. This change is recorded in the audit
               trail.
-            </p>
-          ) : null}
-
-          {change.field === "role" ? (
-            <p className="text-body-sm rounded-lg bg-info-surface px-3 py-2 font-body text-on-info-surface">
-              Their sessions are revoked, so the new role applies the next time
-              they sign in.
             </p>
           ) : null}
 

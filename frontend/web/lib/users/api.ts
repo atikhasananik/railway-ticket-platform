@@ -1,126 +1,76 @@
 import { buildUsersQuery } from "./query"
 import type {
   AssignableUserStatus,
+  UpdatedUser,
   UserFilters,
-  UserMutationResponse,
   UserRole,
-  UsersError,
   UsersPage,
 } from "./types"
 
-type ProblemBody = {
-  title?: unknown
-  detail?: unknown
-  code?: unknown
+/** Reads the error message from an RFC 7807 response. */
+async function errorMessage(response: Response, fallback: string) {
+  const body = await response.json().catch(() => null)
+  return typeof body?.detail === "string" ? body.detail : fallback
 }
 
-/**
- * Browser-side error carrying the RFC 7807 fields the page shows. Throwing a
- * typed error keeps the fetch edge (this file) separate from presentation.
- */
-export class UsersApiError extends Error {
-  status: number
-  title: string
-  detail: string
-  code?: string
-
-  constructor(error: UsersError) {
-    super(error.detail)
-    this.name = "UsersApiError"
-    this.status = error.status
-    this.title = error.title
-    this.detail = error.detail
-    this.code = error.code
-  }
-}
-
-async function parseProblem(
-  response: Response,
-  fallback: { title: string; detail: string }
-): Promise<UsersApiError> {
-  const body = (await response.json().catch(() => null)) as ProblemBody | null
-
-  return new UsersApiError({
-    status: response.status,
-    title: typeof body?.title === "string" ? body.title : fallback.title,
-    detail: typeof body?.detail === "string" ? body.detail : fallback.detail,
-    code: typeof body?.code === "string" ? body.code : undefined,
-  })
-}
-
-async function requestJson<T>(
-  input: string,
-  init: RequestInit,
-  fallback: { title: string; detail: string }
-): Promise<T> {
-  const response = await fetch(input, init)
-
-  if (!response.ok) {
-    throw await parseProblem(response, fallback)
-  }
-
-  return (await response.json()) as T
-}
-
-export function fetchUsersPage(
+export async function fetchUsersPage(
   filters: UserFilters,
   cursor?: string
 ): Promise<UsersPage> {
-  return requestJson<UsersPage>(
+  const response = await fetch(
     `/api/v1/admin/users?${buildUsersQuery(filters, cursor)}`,
     {
       headers: { accept: "application/json" },
       cache: "no-store",
-    },
-    {
-      title: "Could not load users",
-      detail: "The user service rejected the request.",
     }
   )
+
+  if (!response.ok) {
+    throw new Error(await errorMessage(response, "Could not load users."))
+  }
+
+  return response.json()
 }
 
-export function updateUserRole(
+/**
+ * Sends a role or status change to the Next proxy, which forwards it to the
+ * Express API. Both endpoints return `{ user }`.
+ */
+async function updateUser(
   userId: string,
-  role: UserRole,
+  field: "role" | "status",
+  value: string,
   reason: string
-): Promise<UserMutationResponse> {
-  return requestJson<UserMutationResponse>(
-    `/api/v1/admin/users/${encodeURIComponent(userId)}/role`,
+): Promise<UpdatedUser> {
+  const response = await fetch(
+    `/api/v1/admin/users/${encodeURIComponent(userId)}/${field}`,
     {
       method: "PATCH",
       headers: {
         accept: "application/json",
         "content-type": "application/json",
       },
-      body: JSON.stringify({ role, reason }),
+      body: JSON.stringify({ [field]: value, reason }),
       cache: "no-store",
-    },
-    {
-      title: "Could not change role",
-      detail: "The role change was rejected.",
     }
   )
+
+  if (!response.ok) {
+    throw new Error(await errorMessage(response, "Could not save the change."))
+  }
+
+  const data = (await response.json()) as { user: UpdatedUser }
+  return data.user
+}
+
+export function updateUserRole(userId: string, role: UserRole, reason: string) {
+  return updateUser(userId, "role", role, reason)
 }
 
 export function updateUserStatus(
   userId: string,
   status: AssignableUserStatus,
   reason: string
-): Promise<UserMutationResponse> {
-  return requestJson<UserMutationResponse>(
-    `/api/v1/admin/users/${encodeURIComponent(userId)}/status`,
-    {
-      method: "PATCH",
-      headers: {
-        accept: "application/json",
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ status, reason }),
-      cache: "no-store",
-    },
-    {
-      title: "Could not change status",
-      detail: "The status change was rejected.",
-    }
-  )
+) {
+  return updateUser(userId, "status", status, reason)
 }

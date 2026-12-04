@@ -18,7 +18,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
-import { fetchUsersPage, UsersApiError } from "@/lib/users/api"
+import { fetchUsersPage } from "@/lib/users/api"
 import {
   emptyUserFilters,
   type AssignableUserStatus,
@@ -45,19 +45,13 @@ function appendUnique(
 }
 
 function toPageError(error: unknown): UsersError {
-  if (error instanceof UsersApiError) {
-    return {
-      status: error.status,
-      title: error.title,
-      detail: error.detail,
-      code: error.code,
-    }
-  }
-
   return {
     status: 0,
     title: "Could not load users",
-    detail: "Check your connection and try again.",
+    detail:
+      error instanceof Error
+        ? error.message
+        : "Check your connection and try again.",
   }
 }
 

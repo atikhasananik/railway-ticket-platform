@@ -41,10 +41,6 @@ export type UpdatedUser = {
   status: UserStatus
 }
 
-export type UserMutationResponse = {
-  user: UpdatedUser
-}
-
 /** RFC 7807 data reduced to what the page renders. */
 export type UsersError = {
   status: number
@@ -72,4 +68,13 @@ export function isUserRole(value: unknown): value is UserRole {
 
 export function isUserStatus(value: unknown): value is UserStatus {
   return typeof value === "string" && userStatuses.includes(value as UserStatus)
+}
+
+export function isAssignableUserStatus(
+  value: unknown
+): value is AssignableUserStatus {
+  return (
+    typeof value === "string" &&
+    assignableUserStatuses.includes(value as AssignableUserStatus)
+  )
 }
