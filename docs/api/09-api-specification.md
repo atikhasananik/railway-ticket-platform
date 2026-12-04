@@ -806,23 +806,39 @@ Every error body uses `application/problem+json`:
 
 ---
 
-### 14.7 POST /api/v1/admin/users/{id}/role
+### 14.7 PATCH /api/v1/admin/users/{id}/role
 
 | Attribute | Value |
 |---|---|
-| Method and URL | `POST /api/v1/admin/users/{id}/role` |
+| Method and URL | `PATCH /api/v1/admin/users/{id}/role` |
 | Purpose | Assign a role to a user (FR-76) |
 | Authentication | Admin |
 | Required role and permissions | Admin |
-| Request parameters | Path: `id` (user id); body: `{ "role": "Operator" }` |
+| Request parameters | Path: `id` (user id); body: `{ "role": "Operator", "reason": "…" }` |
 | Response | `200` `{ "user": { … } }` |
-| Status codes | `200`, `400`, `401`, `403`, `404` |
-| Validation rules | No fourth role may be assigned (FR-79); change audited (FR-68) |
-| Possible error responses | `authorisation_denied`, `validation_failed`, `not_found` |
+| Status codes | `200`, `400`, `401`, `403`, `404`, `409` |
+| Validation rules | No fourth role may be assigned (FR-79); a reason is mandatory and the change is audited (FR-68, FR-76); the last usable Admin cannot be demoted (409); the target's sessions are revoked |
+| Possible error responses | `authorisation_denied`, `validation_failed`, `not_found`, `conflict` |
 
 ---
 
-### 14.8 POST /api/v1/admin/refunds
+### 14.8 PATCH /api/v1/admin/users/{id}/status
+
+| Attribute | Value |
+|---|---|
+| Method and URL | `PATCH /api/v1/admin/users/{id}/status` |
+| Purpose | Activate, lock, or disable an account (FR-76) |
+| Authentication | Admin |
+| Required role and permissions | Admin |
+| Request parameters | Path: `id` (user id); body: `{ "status": "locked", "reason": "…" }` |
+| Response | `200` `{ "user": { … } }` |
+| Status codes | `200`, `400`, `401`, `403`, `404`, `409` |
+| Validation rules | Status is `active`, `locked`, or `disabled`; `pendingVerification` is system-assigned and rejected; a reason is mandatory and the change is audited (FR-68); the last usable Admin cannot be deactivated (409); locked and disabled accounts have their sessions revoked and cannot sign in |
+| Possible error responses | `authorisation_denied`, `validation_failed`, `not_found`, `conflict` |
+
+---
+
+### 14.9 POST /api/v1/admin/refunds
 
 | Attribute | Value |
 |---|---|
@@ -838,7 +854,7 @@ Every error body uses `application/problem+json`:
 
 ---
 
-### 14.9 GET /api/v1/admin/audit
+### 14.10 GET /api/v1/admin/audit
 
 | Attribute | Value |
 |---|---|
@@ -1053,3 +1069,4 @@ the booking lifecycle lives in **Bookings** and **Payments**.
 | Version | Date | Change | Author |
 |---|---|---|---|
 | 0.1 | 2026-11-29 | Initial API specification: module map, 42 endpoints across 16 modules, error contract, idempotency and pagination conventions, example JSON | Backend Architect |
+| 0.2 | 2026-12-04 | Users module: role assignment moved to `PATCH` with a mandatory audited reason and last-Admin guard; added `PATCH /admin/users/{id}/status` for activate, lock, and disable; renumbered refunds and audit subsections | Backend |

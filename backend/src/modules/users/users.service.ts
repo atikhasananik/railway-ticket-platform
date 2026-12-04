@@ -1,10 +1,12 @@
 import { ObjectId, type Document, type Filter } from "mongodb";
 
 import { db } from "../../config/db.ts";
+import { writeAuditEntry } from "../../lib/audit.ts";
 import {
   users,
   userRoles,
   userStatuses,
+  type AssignableUserStatus,
   type UserRole,
   type UserStatus,
 } from "./users.model.ts";
@@ -13,6 +15,7 @@ const usersCollection = users;
 const sessionsCollection = () => db.collection("sessions");
 
 const cursorPattern = /^[A-Za-z0-9_-]+$/;
+const objectIdPattern = /^[a-f0-9]{24}$/i;
 
 /** Position of the last row on a page, encoded as an opaque cursor. */
 export type UserCursor = {
@@ -41,6 +44,28 @@ export type ListedUser = {
   lastLoginAt: string | null;
 };
 
+/** The signed-in Admin performing a role or status change. */
+export type UserMutationActor = {
+  id: string;
+  role: string;
+};
+
+export type UpdatedUser = {
+  id: string;
+  role: UserRole;
+  status: UserStatus;
+};
+
+export type UserMutationResult =
+  | { ok: true; user: UpdatedUser }
+  | { ok: false; code: "not_found" | "last_admin" };
+
+type UserAccess = {
+  id: ObjectId;
+  role: UserRole;
+  status: UserStatus;
+};
+
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -62,6 +87,26 @@ function toIsoString(value: unknown): string | null {
   return null;
 }
 
+function toObjectId(value: string): ObjectId | null {
+  return objectIdPattern.test(value) ? new ObjectId(value) : null;
+}
+
+function toAuditActor(actor: UserMutationActor) {
+  return {
+    type: "user" as const,
+    id: objectIdPattern.test(actor.id) ? new ObjectId(actor.id) : actor.id,
+    role: actor.role,
+  };
+}
+
+function toUpdatedUser(
+  id: ObjectId,
+  role: UserRole,
+  status: UserStatus,
+): UpdatedUser {
+  return { id: id.toHexString(), role, status };
+}
+
 function toListedUser(document: Document): ListedUser {
   const id =
     document._id instanceof ObjectId
@@ -81,6 +126,39 @@ function toListedUser(document: Document): ListedUser {
     createdAt: toIsoString(document.createdAt),
     lastLoginAt: toIsoString(document.lastLoginAt),
   };
+}
+
+async function findUserAccess(userId: string): Promise<UserAccess | null> {
+  const objectId = toObjectId(userId);
+  if (!objectId) return null;
+
+  const document = await usersCollection().findOne(
+    { _id: objectId },
+    { projection: { role: 1, status: 1 } },
+  );
+  if (!document) return null;
+
+  return {
+    id: objectId,
+    role: isRole(document.role) ? document.role : "Passenger",
+    status: isStatus(document.status)
+      ? document.status
+      : "pendingVerification",
+  };
+}
+
+/**
+ * The last usable Admin must never be demoted or deactivated, otherwise no
+ * account can grant roles or manage users (screen P-39 guardrail). A locked
+ * or disabled Admin cannot sign in, so they do not count as cover.
+ */
+async function hasAnotherUsableAdmin(excludeId: ObjectId): Promise<boolean> {
+  const count = await usersCollection().countDocuments({
+    _id: { $ne: excludeId },
+    role: "Admin",
+    status: { $nin: ["locked", "disabled"] },
+  });
+  return count > 0;
 }
 
 export function encodeUserCursor(createdAt: Date, id: ObjectId): string {
@@ -185,24 +263,101 @@ export async function listUsers(
 
 /**
  * Updates a user's role and revokes their sessions so the new role takes
- * effect immediately (FR-76). Returns false when the user does not exist.
+ * effect immediately (FR-76). The change is audited with the acting Admin,
+ * the previous role, the new role, and the supplied reason.
  */
 export async function updateUserRole(
   userId: string,
   role: UserRole,
-): Promise<boolean> {
-  if (!ObjectId.isValid(userId)) return false;
+  actor: UserMutationActor,
+  reason: string,
+): Promise<UserMutationResult> {
+  const current = await findUserAccess(userId);
+  if (!current) return { ok: false, code: "not_found" };
 
-  const objectId = new ObjectId(userId);
-  const result = await usersCollection().updateOne(
-    { _id: objectId },
+  if (current.role === role) {
+    return {
+      ok: true,
+      user: toUpdatedUser(current.id, current.role, current.status),
+    };
+  }
+
+  if (
+    current.role === "Admin" &&
+    role !== "Admin" &&
+    !(await hasAnotherUsableAdmin(current.id))
+  ) {
+    return { ok: false, code: "last_admin" };
+  }
+
+  await usersCollection().updateOne(
+    { _id: current.id },
     { $set: { role, updatedAt: new Date() } },
   );
 
-  if (result.matchedCount === 0) return false;
+  await sessionsCollection().deleteMany({ userId: current.id });
 
-  await sessionsCollection().deleteMany({ userId: objectId });
-  return true;
+  await writeAuditEntry({
+    actor: toAuditActor(actor),
+    action: "user.role_change",
+    entityType: "user",
+    entityId: current.id,
+    before: { role: current.role },
+    after: { role },
+    reason,
+  });
+
+  return { ok: true, user: toUpdatedUser(current.id, role, current.status) };
+}
+
+/**
+ * Updates a user's account status. Locked and disabled accounts are signed
+ * out immediately; reactivation leaves existing sessions untouched.
+ */
+export async function updateUserStatus(
+  userId: string,
+  status: AssignableUserStatus,
+  actor: UserMutationActor,
+  reason: string,
+): Promise<UserMutationResult> {
+  const current = await findUserAccess(userId);
+  if (!current) return { ok: false, code: "not_found" };
+
+  if (current.status === status) {
+    return {
+      ok: true,
+      user: toUpdatedUser(current.id, current.role, current.status),
+    };
+  }
+
+  if (
+    current.role === "Admin" &&
+    status !== "active" &&
+    !(await hasAnotherUsableAdmin(current.id))
+  ) {
+    return { ok: false, code: "last_admin" };
+  }
+
+  await usersCollection().updateOne(
+    { _id: current.id },
+    { $set: { status, updatedAt: new Date() } },
+  );
+
+  if (status !== "active") {
+    await sessionsCollection().deleteMany({ userId: current.id });
+  }
+
+  await writeAuditEntry({
+    actor: toAuditActor(actor),
+    action: "user.status_change",
+    entityType: "user",
+    entityId: current.id,
+    before: { status: current.status },
+    after: { status },
+    reason,
+  });
+
+  return { ok: true, user: toUpdatedUser(current.id, current.role, status) };
 }
 
 export default {
@@ -210,4 +365,5 @@ export default {
   encodeUserCursor,
   listUsers,
   updateUserRole,
+  updateUserStatus,
 };

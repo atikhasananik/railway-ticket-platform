@@ -11,9 +11,15 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { RoleBadge, StatusBadge } from "@/components/dashboard/users/UserBadges"
+import { UserAttributeMenu } from "@/components/dashboard/users/UserAttributeMenu"
+import { USER_ROLE_OPTIONS, USER_STATUS_ACTION_OPTIONS } from "@/config/users"
 import { getInitials } from "@/lib/initials"
 import { formatDate, formatDateTime } from "@/lib/users/format"
-import type { ListedUser } from "@/lib/users/types"
+import type {
+  AssignableUserStatus,
+  ListedUser,
+  UserRole,
+} from "@/lib/users/types"
 import { cn } from "@/lib/utils"
 
 const headClasses =
@@ -22,9 +28,13 @@ const headClasses =
 export function UsersTable({
   users,
   loading,
+  onRoleSelect,
+  onStatusSelect,
 }: {
   users: ListedUser[]
   loading: boolean
+  onRoleSelect: (user: ListedUser, role: UserRole) => void
+  onStatusSelect: (user: ListedUser, status: AssignableUserStatus) => void
 }) {
   return (
     <div
@@ -88,11 +98,27 @@ export function UsersTable({
               </TableCell>
 
               <TableCell>
-                <RoleBadge role={user.role} />
+                <UserAttributeMenu
+                  label="role"
+                  subject={user.name || user.email}
+                  value={user.role}
+                  options={USER_ROLE_OPTIONS}
+                  onSelect={(role) => onRoleSelect(user, role)}
+                >
+                  <RoleBadge role={user.role} />
+                </UserAttributeMenu>
               </TableCell>
 
               <TableCell>
-                <StatusBadge status={user.status} />
+                <UserAttributeMenu
+                  label="status"
+                  subject={user.name || user.email}
+                  value={user.status}
+                  options={USER_STATUS_ACTION_OPTIONS}
+                  onSelect={(status) => onStatusSelect(user, status)}
+                >
+                  <StatusBadge status={user.status} />
+                </UserAttributeMenu>
               </TableCell>
 
               <TableCell className="font-label text-label-md text-muted-foreground">

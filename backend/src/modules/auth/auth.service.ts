@@ -1,9 +1,37 @@
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
-import { betterAuth } from "better-auth";
+import { APIError, betterAuth } from "better-auth";
+import { ObjectId } from "mongodb";
 
 import { client, db } from "../../config/db.ts";
 
 const frontendOrigin = process.env.FRONTEND_ORIGIN ?? "http://localhost:3000";
+
+const objectIdPattern = /^[a-f0-9]{24}$/i;
+
+/**
+ * Blocks sign-in for accounts an Admin has locked or disabled. Sessions are
+ * revoked when the status changes, and this hook stops the account from
+ * obtaining a new session until it is active again.
+ */
+async function rejectInactiveAccount(userId: unknown): Promise<void> {
+  const id = String(userId ?? "");
+  if (!objectIdPattern.test(id)) return;
+
+  const account = await db.collection("users").findOne(
+    { _id: new ObjectId(id) },
+    { projection: { status: 1 } },
+  );
+
+  if (account?.status === "locked" || account?.status === "disabled") {
+    throw new APIError(403, {
+      message:
+        account.status === "locked"
+          ? "This account is locked. Contact an administrator."
+          : "This account is disabled. Contact an administrator.",
+      code: "ACCOUNT_NOT_ACTIVE",
+    });
+  }
+}
 
 /**
  * Better Auth instance for the Railway platform.
@@ -74,6 +102,13 @@ export const auth = betterAuth({
             schemaVersion: 1,
           },
         }),
+      },
+    },
+    session: {
+      create: {
+        before: async (session) => {
+          await rejectInactiveAccount(session.userId);
+        },
       },
     },
   },

@@ -12,6 +12,11 @@ export const userStatuses = [
 
 export type UserStatus = (typeof userStatuses)[number]
 
+/** Statuses an Admin may set; `pendingVerification` is system-owned. */
+export const assignableUserStatuses = ["active", "locked", "disabled"] as const
+
+export type AssignableUserStatus = (typeof assignableUserStatuses)[number]
+
 export type ListedUser = {
   id: string
   name: string
@@ -27,6 +32,17 @@ export type ListedUser = {
 export type UsersPage = {
   users: ListedUser[]
   nextCursor: string | null
+}
+
+/** Fields returned after a role or status change. */
+export type UpdatedUser = {
+  id: string
+  role: UserRole
+  status: UserStatus
+}
+
+export type UserMutationResponse = {
+  user: UpdatedUser
 }
 
 /** RFC 7807 data reduced to what the page renders. */

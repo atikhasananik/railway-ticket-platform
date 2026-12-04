@@ -1,17 +1,27 @@
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { RoleBadge, StatusBadge } from "@/components/dashboard/users/UserBadges"
+import { UserAttributeMenu } from "@/components/dashboard/users/UserAttributeMenu"
+import { USER_ROLE_OPTIONS, USER_STATUS_ACTION_OPTIONS } from "@/config/users"
 import { getInitials } from "@/lib/initials"
 import { formatDate, formatDateTime } from "@/lib/users/format"
-import type { ListedUser } from "@/lib/users/types"
+import type {
+  AssignableUserStatus,
+  ListedUser,
+  UserRole,
+} from "@/lib/users/types"
 import { cn } from "@/lib/utils"
 
 /** Compact directory rows for narrow screens; the table returns at `md`. */
 export function UsersMobileList({
   users,
   loading,
+  onRoleSelect,
+  onStatusSelect,
 }: {
   users: ListedUser[]
   loading: boolean
+  onRoleSelect: (user: ListedUser, role: UserRole) => void
+  onStatusSelect: (user: ListedUser, status: AssignableUserStatus) => void
 }) {
   return (
     <ul
@@ -41,8 +51,24 @@ export function UsersMobileList({
           </div>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pl-11">
-            <RoleBadge role={user.role} />
-            <StatusBadge status={user.status} />
+            <UserAttributeMenu
+              label="role"
+              subject={user.name || user.email}
+              value={user.role}
+              options={USER_ROLE_OPTIONS}
+              onSelect={(role) => onRoleSelect(user, role)}
+            >
+              <RoleBadge role={user.role} />
+            </UserAttributeMenu>
+            <UserAttributeMenu
+              label="status"
+              subject={user.name || user.email}
+              value={user.status}
+              options={USER_STATUS_ACTION_OPTIONS}
+              onSelect={(status) => onStatusSelect(user, status)}
+            >
+              <StatusBadge status={user.status} />
+            </UserAttributeMenu>
             <span className="font-label text-label-sm text-muted-foreground">
               Joined {formatDate(user.createdAt)}
             </span>

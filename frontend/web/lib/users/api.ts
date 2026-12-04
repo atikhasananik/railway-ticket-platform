@@ -1,5 +1,12 @@
 import { buildUsersQuery } from "./query"
-import type { UserFilters, UsersError, UsersPage } from "./types"
+import type {
+  AssignableUserStatus,
+  UserFilters,
+  UserMutationResponse,
+  UserRole,
+  UsersError,
+  UsersPage,
+} from "./types"
 
 type ProblemBody = {
   title?: unknown
@@ -27,32 +34,93 @@ export class UsersApiError extends Error {
   }
 }
 
-export async function fetchUsersPage(
+async function parseProblem(
+  response: Response,
+  fallback: { title: string; detail: string }
+): Promise<UsersApiError> {
+  const body = (await response.json().catch(() => null)) as ProblemBody | null
+
+  return new UsersApiError({
+    status: response.status,
+    title: typeof body?.title === "string" ? body.title : fallback.title,
+    detail: typeof body?.detail === "string" ? body.detail : fallback.detail,
+    code: typeof body?.code === "string" ? body.code : undefined,
+  })
+}
+
+async function requestJson<T>(
+  input: string,
+  init: RequestInit,
+  fallback: { title: string; detail: string }
+): Promise<T> {
+  const response = await fetch(input, init)
+
+  if (!response.ok) {
+    throw await parseProblem(response, fallback)
+  }
+
+  return (await response.json()) as T
+}
+
+export function fetchUsersPage(
   filters: UserFilters,
   cursor?: string
 ): Promise<UsersPage> {
-  const response = await fetch(
+  return requestJson<UsersPage>(
     `/api/v1/admin/users?${buildUsersQuery(filters, cursor)}`,
     {
       headers: { accept: "application/json" },
       cache: "no-store",
+    },
+    {
+      title: "Could not load users",
+      detail: "The user service rejected the request.",
     }
   )
+}
 
-  if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as ProblemBody | null
+export function updateUserRole(
+  userId: string,
+  role: UserRole,
+  reason: string
+): Promise<UserMutationResponse> {
+  return requestJson<UserMutationResponse>(
+    `/api/v1/admin/users/${encodeURIComponent(userId)}/role`,
+    {
+      method: "PATCH",
+      headers: {
+        accept: "application/json",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ role, reason }),
+      cache: "no-store",
+    },
+    {
+      title: "Could not change role",
+      detail: "The role change was rejected.",
+    }
+  )
+}
 
-    throw new UsersApiError({
-      status: response.status,
-      title:
-        typeof body?.title === "string" ? body.title : "Could not load users",
-      detail:
-        typeof body?.detail === "string"
-          ? body.detail
-          : "The user service rejected the request.",
-      code: typeof body?.code === "string" ? body.code : undefined,
-    })
-  }
-
-  return (await response.json()) as UsersPage
+export function updateUserStatus(
+  userId: string,
+  status: AssignableUserStatus,
+  reason: string
+): Promise<UserMutationResponse> {
+  return requestJson<UserMutationResponse>(
+    `/api/v1/admin/users/${encodeURIComponent(userId)}/status`,
+    {
+      method: "PATCH",
+      headers: {
+        accept: "application/json",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ status, reason }),
+      cache: "no-store",
+    },
+    {
+      title: "Could not change status",
+      detail: "The status change was rejected.",
+    }
+  )
 }

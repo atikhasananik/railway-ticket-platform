@@ -11,14 +11,21 @@ import {
 import { UsersMobileList } from "@/components/dashboard/users/UsersMobileList"
 import { UsersTable } from "@/components/dashboard/users/UsersTable"
 import { UsersToolbar } from "@/components/dashboard/users/UsersToolbar"
+import {
+  UserChangeDialog,
+  type UserChange,
+} from "@/components/dashboard/users/UserChangeDialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { fetchUsersPage, UsersApiError } from "@/lib/users/api"
 import {
   emptyUserFilters,
+  type AssignableUserStatus,
   type ListedUser,
+  type UpdatedUser,
   type UserFilters,
+  type UserRole,
   type UsersError,
   type UsersPage,
 } from "@/lib/users/types"
@@ -72,6 +79,7 @@ export function UsersView({
   )
   const [error, setError] = useState<UsersError | null>(initialError)
   const [loading, setLoading] = useState(false)
+  const [change, setChange] = useState<UserChange | null>(null)
   const requestId = useRef(0)
 
   const hasFilters =
@@ -135,6 +143,26 @@ export function UsersView({
     void load(filters, nextCursor, true)
   }
 
+  function selectRole(user: ListedUser, role: UserRole) {
+    if (role === user.role) return
+    setChange({ field: "role", user, next: role })
+  }
+
+  function selectStatus(user: ListedUser, status: AssignableUserStatus) {
+    if (status === user.status) return
+    setChange({ field: "status", user, next: status })
+  }
+
+  function applyUpdate(updated: UpdatedUser) {
+    setUsers((current) =>
+      current.map((user) =>
+        user.id === updated.id
+          ? { ...user, role: updated.role, status: updated.status }
+          : user
+      )
+    )
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -185,10 +213,20 @@ export function UsersView({
           ) : (
             <>
               <div className="hidden md:block">
-                <UsersTable users={users} loading={loading} />
+                <UsersTable
+                  users={users}
+                  loading={loading}
+                  onRoleSelect={selectRole}
+                  onStatusSelect={selectStatus}
+                />
               </div>
               <div className="md:hidden">
-                <UsersMobileList users={users} loading={loading} />
+                <UsersMobileList
+                  users={users}
+                  loading={loading}
+                  onRoleSelect={selectRole}
+                  onStatusSelect={selectStatus}
+                />
               </div>
             </>
           )}
@@ -218,6 +256,15 @@ export function UsersView({
           </div>
         ) : null}
       </Card>
+
+      {change ? (
+        <UserChangeDialog
+          key={`${change.user.id}:${change.field}:${change.next}`}
+          change={change}
+          onClose={() => setChange(null)}
+          onConfirmed={applyUpdate}
+        />
+      ) : null}
     </div>
   )
 }

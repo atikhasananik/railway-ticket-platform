@@ -1,10 +1,58 @@
 import { fromNodeHeaders } from "better-auth/node";
 import type { NextFunction, Request, Response } from "express";
+import type { ZodIssue } from "zod";
 
 import { sendProblem } from "../../lib/problem.ts";
 import { auth } from "../auth/auth.service.ts";
-import { assignRoleSchema, listUsersQuerySchema } from "./users.model.ts";
+import {
+  assignRoleSchema,
+  assignStatusSchema,
+  listUsersQuerySchema,
+} from "./users.model.ts";
 import usersService from "./users.service.ts";
+
+type AdminSession = {
+  userId: string;
+  role: string;
+};
+
+function firstParam(value: string | string[] | undefined): string {
+  return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
+}
+
+function sendValidationProblem(
+  response: Response,
+  issues: ZodIssue[],
+  fallbackField = "body",
+): void {
+  sendProblem(response, 400, "validation_failed", "Check the request", {
+    errors: issues.map((issue) => ({
+      field: issue.path.join(".") || fallbackField,
+      message: issue.message,
+    })),
+  });
+}
+
+function sendMutationFailure(
+  response: Response,
+  code: "not_found" | "last_admin",
+): void {
+  if (code === "last_admin") {
+    sendProblem(
+      response,
+      409,
+      "conflict",
+      "Cannot remove the last Admin",
+      {
+        detail:
+          "Give another account the Admin role before changing this one.",
+      },
+    );
+    return;
+  }
+
+  sendProblem(response, 404, "not_found", "User not found");
+}
 
 /**
  * Resolves the session and enforces the Admin role. Writes the RFC 7807 error
@@ -13,22 +61,25 @@ import usersService from "./users.service.ts";
 async function requireAdmin(
   request: Request,
   response: Response,
-): Promise<boolean> {
+): Promise<AdminSession | null> {
   const session = await auth.api.getSession({
     headers: fromNodeHeaders(request.headers),
   });
 
   if (!session) {
     sendProblem(response, 401, "authentication_failed", "Sign in required");
-    return false;
+    return null;
   }
 
-  if (session.user.role !== "Admin") {
+  const role =
+    typeof session.user.role === "string" ? session.user.role : "Passenger";
+
+  if (role !== "Admin") {
     sendProblem(response, 403, "forbidden", "Admin access required");
-    return false;
+    return null;
   }
 
-  return true;
+  return { userId: session.user.id, role };
 }
 
 /**
@@ -48,12 +99,7 @@ export async function listUsers(
 
     const parsed = listUsersQuerySchema.safeParse(request.query);
     if (!parsed.success) {
-      sendProblem(response, 400, "validation_failed", "Check the filters", {
-        errors: parsed.error.issues.map((issue) => ({
-          field: issue.path.join(".") || "query",
-          message: issue.message,
-        })),
-      });
+      sendValidationProblem(response, parsed.error.issues, "query");
       return;
     }
 
@@ -83,10 +129,10 @@ export async function listUsers(
 }
 
 /**
- * `PATCH /api/v1/users/:userId/role`
+ * `PATCH /api/v1/admin/users/:userId/role`
  *
  * Admin-only. Enforces the three-role invariant server-side and never trusts
- * a role supplied anywhere other than this validated body.
+ * a role supplied anywhere other than this validated body (FR-76, FR-79).
  */
 export async function assignRole(
   request: Request,
@@ -94,31 +140,67 @@ export async function assignRole(
   next: NextFunction,
 ): Promise<void> {
   try {
-    if (!(await requireAdmin(request, response))) return;
+    const admin = await requireAdmin(request, response);
+    if (!admin) return;
 
     const parsed = assignRoleSchema.safeParse(request.body);
     if (!parsed.success) {
-      sendProblem(response, 400, "validation_failed", "Check the role", {
-        errors: parsed.error.issues.map((issue) => ({
-          field: issue.path.join(".") || "body",
-          message: issue.message,
-        })),
-      });
+      sendValidationProblem(response, parsed.error.issues);
       return;
     }
 
-    const rawUserId = request.params.userId;
-    const userId = Array.isArray(rawUserId) ? rawUserId[0] : rawUserId;
-    const updated = await usersService.updateUserRole(userId, parsed.data.role);
+    const result = await usersService.updateUserRole(
+      firstParam(request.params.userId),
+      parsed.data.role,
+      { id: admin.userId, role: admin.role },
+      parsed.data.reason,
+    );
 
-    if (!updated) {
-      sendProblem(response, 404, "not_found", "User not found");
+    if (!result.ok) {
+      sendMutationFailure(response, result.code);
       return;
     }
 
-    response.status(200).json({
-      user: { id: userId, role: parsed.data.role },
-    });
+    response.status(200).json({ user: result.user });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * `PATCH /api/v1/admin/users/:userId/status`
+ *
+ * Admin-only. Locked and disabled accounts are signed out immediately. The
+ * acting Admin, previous status, new status, and reason are audited.
+ */
+export async function assignStatus(
+  request: Request,
+  response: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const admin = await requireAdmin(request, response);
+    if (!admin) return;
+
+    const parsed = assignStatusSchema.safeParse(request.body);
+    if (!parsed.success) {
+      sendValidationProblem(response, parsed.error.issues);
+      return;
+    }
+
+    const result = await usersService.updateUserStatus(
+      firstParam(request.params.userId),
+      parsed.data.status,
+      { id: admin.userId, role: admin.role },
+      parsed.data.reason,
+    );
+
+    if (!result.ok) {
+      sendMutationFailure(response, result.code);
+      return;
+    }
+
+    response.status(200).json({ user: result.user });
   } catch (error) {
     next(error);
   }
@@ -126,5 +208,6 @@ export async function assignRole(
 
 export default {
   assignRole,
+  assignStatus,
   listUsers,
 };
