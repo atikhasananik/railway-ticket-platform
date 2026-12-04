@@ -1,12 +1,15 @@
 import { Router } from "express";
-import { trainRouter } from "../modules/train/train.routes.ts";
+
 import availabilityRouter from "../modules/availability/availability.routes.ts";
+import { authRouter } from "../modules/auth/auth.routes.ts";
 import { paymentsRouter } from "../modules/payments/payments.routes.ts";
+import { trainRouter } from "../modules/train/train.routes.ts";
+import { usersRouter } from "../modules/users/users.routes.ts";
 
+export const router = Router();
 
-export const router = Router()
-
-router.use('/train',trainRouter)
-router.use('/availability',availabilityRouter)
-router.use('/payments',paymentsRouter)
-
+router.use("/train", trainRouter);
+router.use("/availability", availabilityRouter);
+router.use("/payments", paymentsRouter);
+router.use("/auth", authRouter);
+router.use("/users", usersRouter);

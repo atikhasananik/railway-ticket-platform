@@ -110,6 +110,12 @@ export function SiteHeader({ activeHref = "/" }: SiteHeaderProps) {
 
         <div className="flex items-center gap-gutter-md">
           <Link
+            href="/register"
+            className="hidden min-h-[44px] items-center justify-center rounded-md px-2 font-label text-label-lg font-semibold text-primary transition-colors duration-150 hover:text-primary-dark focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none sm:inline-flex"
+          >
+            Sign up
+          </Link>
+          <Link
             href="/login"
             className="hidden min-h-[44px] items-center justify-center rounded-md border border-border bg-surface px-4 font-label text-label-lg text-foreground transition duration-150 hover:bg-surface-subtle focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none active:scale-[0.98] sm:inline-flex"
           >
@@ -124,8 +130,14 @@ export function SiteHeader({ activeHref = "/" }: SiteHeaderProps) {
             Book tickets
           </MagneticLink>
           <Link
-            href="/login"
+            href="/register"
             className="font-label text-label-md font-semibold text-primary transition-opacity duration-150 active:opacity-70 sm:hidden"
+          >
+            Sign up
+          </Link>
+          <Link
+            href="/login"
+            className="font-label text-label-md text-muted-foreground transition-opacity duration-150 active:opacity-70 sm:hidden"
           >
             Sign in
           </Link>
