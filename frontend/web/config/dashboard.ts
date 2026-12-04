@@ -1,0 +1,238 @@
+import type { LucideIcon } from "lucide-react"
+import {
+  BarChart3,
+  Banknote,
+  CalendarClock,
+  CircleHelp,
+  CreditCard,
+  Gauge,
+  History,
+  LayoutDashboard,
+  MapPin,
+  RefreshCcw,
+  Route,
+  Scale,
+  Search,
+  Settings,
+  ShieldCheck,
+  Ticket,
+  TicketCheck,
+  TrainFront,
+  Truck,
+  UserRound,
+  Users,
+} from "lucide-react"
+
+export type DashboardRole = "Admin" | "Operator" | "Passenger"
+
+export type DashboardNavItem = {
+  label: string
+  href: string
+  icon: LucideIcon
+  /** Match only this path; nested routes keep their own item active. */
+  exact?: boolean
+}
+
+export type DashboardNavGroup = {
+  label: string
+  items: DashboardNavItem[]
+}
+
+/**
+ * Back-office navigation. Routes follow the P-24…P-48 page register, moved
+ * under `/dashboard/admin` for the role-aware dashboard shell.
+ */
+const adminNav: DashboardNavGroup[] = [
+  {
+    label: "Overview",
+    items: [
+      {
+        label: "Dashboard",
+        href: "/dashboard/admin",
+        icon: LayoutDashboard,
+        exact: true,
+      },
+    ],
+  },
+  {
+    label: "Operations",
+    items: [
+      { label: "Bookings", href: "/dashboard/admin/bookings", icon: Ticket },
+      {
+        label: "Payments",
+        href: "/dashboard/admin/payments",
+        icon: CreditCard,
+      },
+      { label: "Tickets", href: "/dashboard/admin/tickets", icon: TicketCheck },
+      { label: "Refunds", href: "/dashboard/admin/refunds", icon: RefreshCcw },
+      {
+        label: "Reconciliation",
+        href: "/dashboard/admin/reconciliation",
+        icon: Scale,
+      },
+      { label: "Deliveries", href: "/dashboard/admin/deliveries", icon: Truck },
+    ],
+  },
+  {
+    label: "Catalogue",
+    items: [
+      {
+        label: "Trains",
+        href: "/dashboard/admin/catalogue/trains",
+        icon: TrainFront,
+      },
+      {
+        label: "Stations",
+        href: "/dashboard/admin/catalogue/stations",
+        icon: MapPin,
+      },
+      {
+        label: "Routes",
+        href: "/dashboard/admin/catalogue/routes",
+        icon: Route,
+      },
+      {
+        label: "Services & schedules",
+        href: "/dashboard/admin/catalogue/services",
+        icon: CalendarClock,
+      },
+      { label: "Fares", href: "/dashboard/admin/fares", icon: Banknote },
+      { label: "Quotas", href: "/dashboard/admin/quotas", icon: Gauge },
+    ],
+  },
+  {
+    label: "People",
+    items: [
+      {
+        label: "Users & roles",
+        href: "/dashboard/admin/users",
+        icon: Users,
+      },
+    ],
+  },
+  {
+    label: "System",
+    items: [
+      { label: "Reports", href: "/dashboard/admin/reports", icon: BarChart3 },
+      { label: "Audit trail", href: "/dashboard/admin/audit", icon: History },
+      {
+        label: "Settings",
+        href: "/dashboard/admin/parameters",
+        icon: Settings,
+      },
+    ],
+  },
+]
+
+/**
+ * Operator navigation is the documented subset: operational destinations only,
+ * with no refund queue, catalogue, users, or settings.
+ */
+const operatorNav: DashboardNavGroup[] = [
+  {
+    label: "Overview",
+    items: [
+      {
+        label: "Dashboard",
+        href: "/dashboard/admin",
+        icon: LayoutDashboard,
+        exact: true,
+      },
+    ],
+  },
+  {
+    label: "Operations",
+    items: [
+      { label: "Bookings", href: "/dashboard/admin/bookings", icon: Ticket },
+      { label: "Tickets", href: "/dashboard/admin/tickets", icon: TicketCheck },
+      { label: "Deliveries", href: "/dashboard/admin/deliveries", icon: Truck },
+      {
+        label: "Reconciliation",
+        href: "/dashboard/admin/reconciliation",
+        icon: Scale,
+      },
+    ],
+  },
+  {
+    label: "System",
+    items: [
+      { label: "Reports", href: "/dashboard/admin/reports", icon: BarChart3 },
+      { label: "Audit trail", href: "/dashboard/admin/audit", icon: History },
+    ],
+  },
+]
+
+/**
+ * Passenger navigation points at the documented account pages (P-17…P-21) and
+ * the public search/help routes.
+ */
+const passengerNav: DashboardNavGroup[] = [
+  {
+    label: "Account",
+    items: [
+      {
+        label: "Overview",
+        href: "/account",
+        icon: LayoutDashboard,
+        exact: true,
+      },
+      { label: "My bookings", href: "/account/bookings", icon: Ticket },
+      { label: "Profile", href: "/account/profile", icon: UserRound },
+      { label: "Security", href: "/account/security", icon: ShieldCheck },
+    ],
+  },
+  {
+    label: "Travel",
+    items: [
+      { label: "Search trains", href: "/search", icon: Search },
+      { label: "Help", href: "/help", icon: CircleHelp },
+    ],
+  },
+]
+
+export const dashboardNavByRole: Record<DashboardRole, DashboardNavGroup[]> = {
+  Admin: adminNav,
+  Operator: operatorNav,
+  Passenger: passengerNav,
+}
+
+/** Unknown or missing roles fall back to the least-privileged navigation. */
+export function normalizeDashboardRole(
+  role: string | null | undefined
+): DashboardRole {
+  if (role === "Admin" || role === "Operator") return role
+  return "Passenger"
+}
+
+export function getDashboardNav(role: string | null | undefined) {
+  return dashboardNavByRole[normalizeDashboardRole(role)]
+}
+
+export function getDashboardHome(role: string | null | undefined) {
+  return normalizeDashboardRole(role) === "Passenger"
+    ? "/account"
+    : "/dashboard/admin"
+}
+
+export function isDashboardNavItemActive(
+  pathname: string,
+  item: DashboardNavItem
+) {
+  if (item.exact) return pathname === item.href
+  return pathname === item.href || pathname.startsWith(`${item.href}/`)
+}
+
+/** Resolves the active item and its group for the topbar breadcrumb. */
+export function findDashboardNavItem(
+  pathname: string,
+  nav: DashboardNavGroup[]
+): (DashboardNavItem & { group: string }) | null {
+  for (const group of nav) {
+    const item = group.items.find((entry) =>
+      isDashboardNavItemActive(pathname, entry)
+    )
+    if (item) return { ...item, group: group.label }
+  }
+
+  return null
+}
