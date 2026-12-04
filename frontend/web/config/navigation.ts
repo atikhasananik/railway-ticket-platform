@@ -4,9 +4,7 @@ import type { NavItem, TabItem } from "@/types/navigation"
 
 /** Public header destinations, in the order used by the design reference. */
 export const primaryNav: NavItem[] = [
-  { label: "Search", href: "/search", activeOn: ["/"] },
-  { label: "My bookings", href: "/account/bookings" },
-  { label: "Guest lookup", href: "/lookup" },
+  { label: "Search", href: "/search" },
   { label: "About", href: "/about" },
   { label: "Help", href: "/help" },
 ]
