@@ -4,7 +4,10 @@ import availabilityRouter from "../modules/availability/availability.routes.ts";
 import { authRouter } from "../modules/auth/auth.routes.ts";
 import { paymentsRouter } from "../modules/payments/payments.routes.ts";
 import { trainRouter } from "../modules/train/train.routes.ts";
-import { usersRouter } from "../modules/users/users.routes.ts";
+import {
+  adminUsersRouter,
+  usersRouter,
+} from "../modules/users/users.routes.ts";
 
 export const router = Router();
 
@@ -13,3 +16,4 @@ router.use("/availability", availabilityRouter);
 router.use("/payments", paymentsRouter);
 router.use("/auth", authRouter);
 router.use("/users", usersRouter);
+router.use("/admin/users", adminUsersRouter);

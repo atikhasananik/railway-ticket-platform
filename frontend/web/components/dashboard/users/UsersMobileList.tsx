@@ -1,0 +1,57 @@
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { RoleBadge, StatusBadge } from "@/components/dashboard/users/UserBadges"
+import { getInitials } from "@/lib/initials"
+import { formatDate, formatDateTime } from "@/lib/users/format"
+import type { ListedUser } from "@/lib/users/types"
+import { cn } from "@/lib/utils"
+
+/** Compact directory rows for narrow screens; the table returns at `md`. */
+export function UsersMobileList({
+  users,
+  loading,
+}: {
+  users: ListedUser[]
+  loading: boolean
+}) {
+  return (
+    <ul
+      aria-busy={loading}
+      className={cn(
+        "divide-y divide-border transition-opacity duration-150",
+        loading && "pointer-events-none opacity-60"
+      )}
+    >
+      {users.map((user) => (
+        <li key={user.id} className="flex flex-col gap-2.5 p-4">
+          <div className="flex items-start gap-3">
+            <Avatar className="mt-0.5 border border-border">
+              <AvatarFallback className="bg-primary/10 font-label text-label-md font-semibold text-primary">
+                {getInitials(user.name, user.email)}
+              </AvatarFallback>
+            </Avatar>
+
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-label text-label-md font-semibold text-foreground">
+                {user.name || "Unnamed account"}
+              </p>
+              <p className="font-label text-label-sm break-all text-muted-foreground">
+                {user.email}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pl-11">
+            <RoleBadge role={user.role} />
+            <StatusBadge status={user.status} />
+            <span className="font-label text-label-sm text-muted-foreground">
+              Joined {formatDate(user.createdAt)}
+            </span>
+            <span className="font-label text-label-sm text-muted-foreground">
+              Last sign-in {formatDateTime(user.lastLoginAt)}
+            </span>
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
