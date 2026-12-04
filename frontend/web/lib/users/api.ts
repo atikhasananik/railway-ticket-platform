@@ -7,6 +7,14 @@ import type {
   UsersPage,
 } from "./types"
 
+/**
+ * The Express backend. The browser calls it directly; `backend/src/app.ts`
+ * allows this frontend origin through CORS, and `credentials: "include"`
+ * sends the login cookie.
+ */
+const backendUrl =
+  process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:5000"
+
 /** Reads the error message from an RFC 7807 response. */
 async function errorMessage(response: Response, fallback: string) {
   const body = await response.json().catch(() => null)
@@ -18,9 +26,10 @@ export async function fetchUsersPage(
   cursor?: string
 ): Promise<UsersPage> {
   const response = await fetch(
-    `/api/v1/admin/users?${buildUsersQuery(filters, cursor)}`,
+    `${backendUrl}/api/v1/admin/users?${buildUsersQuery(filters, cursor)}`,
     {
       headers: { accept: "application/json" },
+      credentials: "include",
       cache: "no-store",
     }
   )
@@ -32,10 +41,7 @@ export async function fetchUsersPage(
   return response.json()
 }
 
-/**
- * Sends a role or status change to the Next proxy, which forwards it to the
- * Express API. Both endpoints return `{ user }`.
- */
+/** Sends a role or status change to the Express API. */
 async function updateUser(
   userId: string,
   field: "role" | "status",
@@ -43,13 +49,14 @@ async function updateUser(
   reason: string
 ): Promise<UpdatedUser> {
   const response = await fetch(
-    `/api/v1/admin/users/${encodeURIComponent(userId)}/${field}`,
+    `${backendUrl}/api/v1/admin/users/${encodeURIComponent(userId)}/${field}`,
     {
       method: "PATCH",
       headers: {
         accept: "application/json",
         "content-type": "application/json",
       },
+      credentials: "include",
       body: JSON.stringify({ [field]: value, reason }),
       cache: "no-store",
     }
