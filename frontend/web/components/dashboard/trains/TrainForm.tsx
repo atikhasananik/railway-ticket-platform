@@ -2,6 +2,7 @@
 
 import { Loader2 } from "lucide-react"
 import { useState, type FormEvent } from "react"
+import { toast } from "sonner"
 
 import { Field, inputClass } from "@/components/auth/form-field"
 import { Button } from "@/components/ui/button"
@@ -54,12 +55,14 @@ export function TrainForm({ open, onClose, onCreated }: TrainFormProps) {
       onCreated(train)
       setValues(initialValues)
       onClose()
+      toast.success(`Train ${train.number} added.`)
     } catch (caught) {
-      setError(
+      const message =
         caught instanceof Error
           ? caught.message
           : "Could not add the train. Try again."
-      )
+      setError(message)
+      toast.error("Could not add the train. Try again.")
     } finally {
       setSaving(false)
     }

@@ -61,10 +61,10 @@ export function TrainsEmptyState({
         </p>
       </div>
       {filtered && onClear ? (
-        <Button variant="outline" size="lg" onClick={onClear}>
+        <Button variant="outline" onClick={onClear}>
           Clear filters
         </Button>
-      ) : null}
+      ) : null}{" "}
     </div>
   )
 }
@@ -92,7 +92,7 @@ export function TrainsErrorState({
         </div>
         <Link
           href="/login?next=/dashboard/admin/catalogue/trains"
-          className={buttonVariants({ variant: "outline", size: "lg" })}
+          className={buttonVariants({ variant: "outline" })}
         >
           Sign in
         </Link>
@@ -116,7 +116,7 @@ export function TrainsErrorState({
         </div>
         <Link
           href="/dashboard/admin"
-          className={buttonVariants({ variant: "outline", size: "lg" })}
+          className={buttonVariants({ variant: "outline" })}
         >
           Back to dashboard
         </Link>
@@ -137,7 +137,7 @@ export function TrainsErrorState({
           {error.detail}
         </p>
       </div>
-      <Button variant="outline" size="lg" onClick={onRetry}>
+      <Button variant="outline" onClick={onRetry}>
         Try again
       </Button>
     </div>
