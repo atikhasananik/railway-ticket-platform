@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 
 import { SearchSection } from "@/components/search/SearchSection"
-import { TrainsList } from "@/components/search/TrainsList"
+import { TrainsExplorer } from "@/components/search/TrainsExplorer"
 import { parseJourneyQuery, type SearchParams } from "@/lib/search"
 import { loadTrainsForSearch } from "@/lib/trains/server"
 
@@ -16,14 +16,14 @@ type SearchPageProps = {
 }
 
 /**
- * P-02 search page. Contains a reusable shadcn search section and lists all
- * trains. Journey filtering is not wired yet; the query is read and kept.
+ * P-02 search page. Reusable shadcn search section + P-02 filter rail; all
+ * trains are loaded once, filtering/sorting is applied client-side.
  */
 export default async function SearchPage({ searchParams }: SearchPageProps) {
   const params = await searchParams
   const query = parseJourneyQuery(params)
 
-  // No filtering applied yet — show every train.
+  // All trains loaded; filtering happens in `TrainsExplorer`.
   const trains = await loadTrainsForSearch()
 
   return (
@@ -33,24 +33,19 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           Search trains
         </h1>
         <p className="max-w-2xl font-body text-body-md text-muted-foreground">
-          Find services between two stations on a date. All trains are listed;
-          filtering comes next.
+          Find services between two stations on a date. Filter and sort the
+          loaded trains on the left.
         </p>
       </div>
 
       <SearchSection defaultValues={query ?? undefined} />
 
-      <section aria-labelledby="trains-list-heading" className="w-full">
-        <h2
-          id="trains-list-heading"
-          className="mb-4 font-headline text-headline-sm text-foreground"
-        >
-          {query?.from && query?.to
-            ? `Trains from ${query.from} to ${query.to}`
-            : "All trains"}
-          {trains.length > 0 ? ` (${trains.length})` : ""}
-        </h2>
-        <TrainsList trains={trains} />
+      <section aria-label="Search results" className="w-full">
+        <TrainsExplorer
+          key={`${query?.from ?? ""}|${query?.to ?? ""}`}
+          trains={trains}
+          initialQuery={query}
+        />
       </section>
     </div>
   )
