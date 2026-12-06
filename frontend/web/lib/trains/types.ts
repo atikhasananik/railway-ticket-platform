@@ -59,5 +59,12 @@ export type TrainsError = {
 /** Partial patch for `PATCH /api/v1/trains/:number`. */
 export type TrainUpdate = Partial<TrainInput> & { status?: TrainStatus }
 
+/** Query for the public search (`GET /api/v1/trains/search`). */
+export type TrainSearchQuery = {
+  from?: string
+  to?: string
+  passengers?: string
+}
+
 export type TrainsLoadResult =
   { trains: Train[]; error: null } | { trains: null; error: TrainsError }

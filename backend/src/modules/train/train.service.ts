@@ -1,7 +1,12 @@
-import { ObjectId } from "mongodb";
+import { ObjectId, type Filter } from "mongodb";
 
 import { trains } from "./train.model.ts";
-import type { ITrain, TrainInput, TrainUpdate } from "./train.model.ts";
+import type {
+  ITrain,
+  TrainInput,
+  TrainSearchQuery,
+  TrainUpdate,
+} from "./train.model.ts";
 
 const trainsCollection = trains();
 
@@ -18,17 +23,61 @@ export type DeleteTrainResult =
   | { ok: false; code: "not_found" };
 
 /**
- * Lists trains for the Admin catalogue. Documents written before the server
- * owned timestamps may still hold string dates; they are normalised here.
+ * Documents written before the server owned timestamps may still hold string
+ * dates; they are normalised here so every read returns real `Date`s.
  */
-export async function listTrains(): Promise<ITrain[]> {
-  const documents = await trainsCollection.find().sort({ number: 1 }).toArray();
-
-  return documents.map((train) => ({
+function normaliseTrain(train: ITrain): ITrain {
+  return {
     ...train,
     createdAt: new Date(train.createdAt),
     updatedAt: new Date(train.updatedAt),
-  }));
+  };
+}
+
+/** Lists trains for the Admin catalogue, ordered by train number. */
+export async function listTrains(): Promise<ITrain[]> {
+  const documents = await trainsCollection.find().sort({ number: 1 }).toArray();
+
+  return documents.map(normaliseTrain);
+}
+
+/** Escapes user input so it is matched literally inside a Mongo `$regex`. */
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Public search. Filtering happens in MongoDB so availability and matching are
+ * server-authoritative: origin/destination are case-insensitive partial
+ * matches, and `passengers` only admits trains with enough capacity.
+ */
+export async function searchTrains(
+  filters: TrainSearchQuery = {},
+): Promise<ITrain[]> {
+  const query: Filter<ITrain> = {};
+
+  const from = filters.from?.trim();
+  const to = filters.to?.trim();
+
+  if (from) {
+    query.origin = { $regex: escapeRegex(from), $options: "i" };
+  }
+
+  if (to) {
+    query.destination = { $regex: escapeRegex(to), $options: "i" };
+  }
+
+  // A single passenger fits every train; only narrow when more are travelling.
+  if (filters.passengers && filters.passengers > 1) {
+    query.capacity = { $gte: filters.passengers };
+  }
+
+  const documents = await trainsCollection
+    .find(query)
+    .sort({ number: 1 })
+    .toArray();
+
+  return documents.map(normaliseTrain);
 }
 
 /**
@@ -169,4 +218,10 @@ export async function deleteTrain(id: string): Promise<DeleteTrainResult> {
   return { ok: true };
 }
 
-export default { listTrains, createTrain, updateTrain, deleteTrain };
+export default {
+  listTrains,
+  searchTrains,
+  createTrain,
+  updateTrain,
+  deleteTrain,
+};

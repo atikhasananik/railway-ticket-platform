@@ -1,6 +1,11 @@
 import { cookies } from "next/headers"
 
-import type { Train, TrainsError, TrainsLoadResult } from "./types"
+import type {
+  Train,
+  TrainSearchQuery,
+  TrainsError,
+  TrainsLoadResult,
+} from "./types"
 
 const backendOrigin = process.env.BACKEND_URL ?? "http://localhost:5000"
 
@@ -67,12 +72,26 @@ export async function loadTrains(): Promise<TrainsLoadResult> {
 }
 
 /**
- * Public list for the `/search` page: forwards no session, reads all trains.
- * Returns `[]` on any failure so the page still renders.
+ * Public search for the `/search` page. Forwards no session; the optional
+ * journey query is sent to the backend, which does the filtering. Returns `[]`
+ * on any failure so the page still renders.
  */
-export async function loadTrainsForSearch(): Promise<Train[]> {
+export async function loadTrainsForSearch(
+  query?: TrainSearchQuery | null
+): Promise<Train[]> {
+  const params = new URLSearchParams()
+  const from = query?.from?.trim()
+  const to = query?.to?.trim()
+
+  if (from) params.set("from", from)
+  if (to) params.set("to", to)
+  if (query?.passengers) params.set("passengers", query.passengers)
+
+  const search = params.toString()
+  const url = `${backendOrigin}/api/v1/trains/search${search ? `?${search}` : ""}`
+
   try {
-    const response = await fetch(`${backendOrigin}/api/v1/trains/search`, {
+    const response = await fetch(url, {
       headers: { accept: "application/json" },
       cache: "no-store",
     })

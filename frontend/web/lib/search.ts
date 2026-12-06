@@ -1,5 +1,3 @@
-import type { Train } from "@/lib/trains/types"
-
 /** Shape of a journey search submitted from the search form. */
 export type JourneyQuery = {
   from: string
@@ -42,30 +40,4 @@ export function journeyQueryToSearchParams(query: JourneyQuery): string {
     to: query.to,
     passengers: query.passengers,
   }).toString()
-}
-
-/**
- * Pure filtering on the loaded trains, ONLY by `from`, `to`, and `passengers`.
- */
-export function filterTrains(
-  trains: Train[],
-  query: JourneyQuery | null
-): Train[] {
-  if (!query) return trains
-
-  const from = query.from.trim().toLowerCase()
-  const to = query.to.trim().toLowerCase()
-  const passengers = Number.parseInt(query.passengers, 10)
-  const requiredSeats =
-    Number.isNaN(passengers) || passengers < 1 ? 1 : passengers
-
-  return trains.filter((train) => {
-    if (from && !(train.origin ?? "").toLowerCase().includes(from)) return false
-    if (to && !(train.destination ?? "").toLowerCase().includes(to))
-      return false
-
-    if (train.capacity != null && train.capacity < requiredSeats) return false
-
-    return true
-  })
 }

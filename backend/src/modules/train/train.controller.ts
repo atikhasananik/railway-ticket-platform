@@ -2,7 +2,11 @@ import type { NextFunction, Request, Response } from "express";
 
 import { requireAdmin } from "../../lib/require-admin.ts";
 import { sendProblem, sendValidationProblem } from "../../lib/problem.ts";
-import { createTrainSchema, updateTrainSchema } from "./train.model.ts";
+import {
+  createTrainSchema,
+  searchTrainsQuerySchema,
+  updateTrainSchema,
+} from "./train.model.ts";
 import trainService from "./train.service.ts";
 
 /** Express types a route parameter as `string | string[]`. */
@@ -27,14 +31,23 @@ export async function listTrains(
   }
 }
 
-/** `GET /api/v1/trains/search` — public list of all trains for search. */
+/**
+ * `GET /api/v1/trains/search` — public train search. Filters (`from`, `to`,
+ * `passengers`) are validated here and applied by the service in MongoDB.
+ */
 export async function listTrainsPublic(
   request: Request,
   response: Response,
   next: NextFunction,
 ): Promise<void> {
   try {
-    const trains = await trainService.listTrains();
+    const parsed = searchTrainsQuerySchema.safeParse(request.query);
+    if (!parsed.success) {
+      sendValidationProblem(response, parsed.error.issues);
+      return;
+    }
+
+    const trains = await trainService.searchTrains(parsed.data);
 
     response.status(200).json({ data: trains });
   } catch (error) {

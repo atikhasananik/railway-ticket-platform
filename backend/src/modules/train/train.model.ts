@@ -105,4 +105,45 @@ export const updateTrainSchema = trainFieldsSchema
   .partial()
   .extend({ status: z.enum(trainStatuses).optional() });
 
+/** Express may hand a repeated query key over as an array; take the first. */
+function firstQueryValue(value: unknown): unknown {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+/**
+ * Query accepted by `GET /api/v1/trains/search`. All filters are optional; when
+ * none are present the endpoint returns the full catalogue.
+ */
+export const searchTrainsQuerySchema = z.object({
+  from: z.preprocess(
+    firstQueryValue,
+    z
+      .string()
+      .trim()
+      .max(120, "Origin must be 120 characters or fewer")
+      .optional(),
+  ),
+  to: z.preprocess(
+    firstQueryValue,
+    z
+      .string()
+      .trim()
+      .max(120, "Destination must be 120 characters or fewer")
+      .optional(),
+  ),
+  passengers: z.preprocess(
+    (value) => {
+      const first = firstQueryValue(value);
+      return first === "" || first === undefined ? undefined : first;
+    },
+    z.coerce
+      .number()
+      .int("Passengers must be a whole number")
+      .min(1, "Passengers must be at least 1")
+      .optional(),
+  ),
+});
+
+export type TrainSearchQuery = z.infer<typeof searchTrainsQuerySchema>;
+
 export const trains = () => db.collection<ITrain>("trains");

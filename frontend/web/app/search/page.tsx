@@ -2,11 +2,7 @@ import type { Metadata } from "next"
 
 import { SearchSection } from "@/components/search/SearchSection"
 import { TrainsList } from "@/components/search/TrainsList"
-import {
-  filterTrains,
-  parseJourneyQuery,
-  type SearchParams,
-} from "@/lib/search"
+import { parseJourneyQuery, type SearchParams } from "@/lib/search"
 import { loadTrainsForSearch } from "@/lib/trains/server"
 
 export const metadata: Metadata = {
@@ -19,16 +15,15 @@ type SearchPageProps = {
 }
 
 /**
- * P-02 search page. One shadcn search section; results are filtered only by
- * `from`, `to`, and `passengers`. No side filter rail.
+ * P-02 search page. One shadcn search section; the journey query is sent to
+ * the backend, which filters by `from`, `to`, and `passengers`. No side rail.
  */
 export default async function SearchPage({ searchParams }: SearchPageProps) {
   const params = await searchParams
   const query = parseJourneyQuery(params)
 
-  // All trains loaded once, then filtered by the journey-search fields.
-  const trains = await loadTrainsForSearch()
-  const visibleTrains = filterTrains(trains, query)
+  // The backend applies the journey filters; the page renders the result.
+  const trains = await loadTrainsForSearch(query)
 
   const from = query?.from.trim()
   const to = query?.to.trim()
@@ -55,7 +50,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
       <SearchSection defaultValues={query ?? undefined} />
 
       <section aria-label="Search results" className="w-full">
-        <TrainsList trains={visibleTrains} />
+        <TrainsList trains={trains} />
       </section>
     </div>
   )
