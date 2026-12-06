@@ -1,8 +1,9 @@
+import type { Train } from "@/lib/trains/types"
+
 /** Shape of a journey search submitted from the search form. */
 export type JourneyQuery = {
   from: string
   to: string
-  date: string
   passengers: string
 }
 
@@ -20,23 +21,16 @@ function firstValue(value: string | string[] | undefined): string | undefined {
 export function parseJourneyQuery(params: SearchParams): JourneyQuery | null {
   const from = firstValue(params.from)
   const to = firstValue(params.to)
-  const date = firstValue(params.date)
   const passengers = firstValue(params.passengers)
 
   // Nothing submitted yet.
-  if (
-    from === undefined &&
-    to === undefined &&
-    date === undefined &&
-    passengers === undefined
-  ) {
+  if (from === undefined && to === undefined && passengers === undefined) {
     return null
   }
 
   return {
     from: from?.trim() ?? "",
     to: to?.trim() ?? "",
-    date: date?.trim() ?? "",
     passengers: passengers ?? "1",
   }
 }
@@ -46,7 +40,32 @@ export function journeyQueryToSearchParams(query: JourneyQuery): string {
   return new URLSearchParams({
     from: query.from,
     to: query.to,
-    date: query.date,
     passengers: query.passengers,
   }).toString()
+}
+
+/**
+ * Pure filtering on the loaded trains, ONLY by `from`, `to`, and `passengers`.
+ */
+export function filterTrains(
+  trains: Train[],
+  query: JourneyQuery | null
+): Train[] {
+  if (!query) return trains
+
+  const from = query.from.trim().toLowerCase()
+  const to = query.to.trim().toLowerCase()
+  const passengers = Number.parseInt(query.passengers, 10)
+  const requiredSeats =
+    Number.isNaN(passengers) || passengers < 1 ? 1 : passengers
+
+  return trains.filter((train) => {
+    if (from && !(train.origin ?? "").toLowerCase().includes(from)) return false
+    if (to && !(train.destination ?? "").toLowerCase().includes(to))
+      return false
+
+    if (train.capacity != null && train.capacity < requiredSeats) return false
+
+    return true
+  })
 }

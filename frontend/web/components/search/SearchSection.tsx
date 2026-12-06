@@ -27,7 +27,7 @@ export function SearchSection({ defaultValues }: SearchSectionProps) {
               Search trains
             </CardTitle>
             <CardDescription className="font-body text-body-md text-muted-foreground">
-              Find services between two stations on a date.
+              Find services between two stations.
             </CardDescription>
           </div>
         </CardHeader>

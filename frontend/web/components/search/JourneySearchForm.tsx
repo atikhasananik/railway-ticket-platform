@@ -2,13 +2,7 @@
 
 import { useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
-import {
-  ArrowLeftRight,
-  CalendarDays,
-  Circle,
-  MapPin,
-  Search,
-} from "lucide-react"
+import { ArrowLeftRight, Circle, MapPin, Search } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -31,7 +25,6 @@ type JourneySearchFormProps = {
 const defaults: JourneyQuery = {
   from: "Dhaka",
   to: "Chattogram",
-  date: "",
   passengers: "1",
 }
 
@@ -46,7 +39,6 @@ export function JourneySearchForm({
   const router = useRouter()
   const [from, setFrom] = useState(defaultValues?.from ?? defaults.from)
   const [to, setTo] = useState(defaultValues?.to ?? defaults.to)
-  const [date, setDate] = useState(defaultValues?.date ?? defaults.date)
   const [passengers, setPassengers] = useState(
     defaultValues?.passengers ?? defaults.passengers
   )
@@ -62,7 +54,6 @@ export function JourneySearchForm({
     const params = journeyQueryToSearchParams({
       from: from.trim(),
       to: to.trim(),
-      date: date.trim(),
       passengers,
     })
 
@@ -72,7 +63,7 @@ export function JourneySearchForm({
   return (
     <form
       onSubmit={submit}
-      className="grid grid-cols-1 items-end gap-4 lg:grid-cols-[1fr_44px_1fr_1fr_1fr_auto]"
+      className="grid grid-cols-1 items-end gap-4 lg:grid-cols-[1fr_44px_1fr_1fr_auto]"
     >
       <div className="flex flex-col gap-2">
         <label
@@ -129,29 +120,6 @@ export function JourneySearchForm({
             value={to}
             onChange={(event) => setTo(event.target.value)}
             placeholder="To station"
-            className="pl-9"
-          />
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <label
-          htmlFor="search-date"
-          className="font-label text-label-lg text-foreground"
-        >
-          Journey date
-        </label>
-        <div className="relative flex items-center">
-          <CalendarDays
-            aria-hidden="true"
-            className="pointer-events-none absolute left-3 size-4 text-muted-foreground"
-          />
-          <Input
-            id="search-date"
-            name="date"
-            type="date"
-            value={date}
-            onChange={(event) => setDate(event.target.value)}
             className="pl-9"
           />
         </div>

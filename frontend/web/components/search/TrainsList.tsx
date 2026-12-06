@@ -16,6 +16,9 @@ export function TrainsList({ trains }: { trains: Train[] }) {
 
   return (
     <div className="flex flex-col gap-4">
+      <p className="font-title text-title-md text-foreground tabular-nums">
+        {trains.length} {trains.length === 1 ? "train" : "trains"}
+      </p>
       {trains.map((train) => (
         <TrainCard key={train._id} train={train} />
       ))}
