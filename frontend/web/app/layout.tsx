@@ -10,6 +10,9 @@ import "./globals.css"
 import { MotionProvider } from "@/components/animations/MotionProvider"
 import { cn } from "@/lib/utils"
 import { Toaster } from "sonner"
+import { SiteFooter } from "@/components/layout/SiteFooter"
+import { MobileTabBar } from "@/components/layout/MobileTabBar"
+import { SiteHeader } from "@/components/layout/SiteHeader"
 
 const newsreader = Newsreader({
   subsets: ["latin"],
@@ -63,7 +66,10 @@ export default function RootLayout({
     >
       <body className="pb-16 md:pb-0">
         <MotionProvider>
+          <SiteHeader />
           {children}
+          <SiteFooter />
+      <MobileTabBar />
           <Toaster richColors position="bottom-right" />
         </MotionProvider>
       </body>

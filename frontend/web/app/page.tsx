@@ -12,14 +12,12 @@ import {
   TravelInformation,
   WhyBookWithUs,
 } from "@/components/home"
-import { MobileTabBar } from "@/components/layout/MobileTabBar"
-import { SiteFooter } from "@/components/layout/SiteFooter"
-import { SiteHeader } from "@/components/layout/SiteHeader"
+
 
 export default function Page() {
   return (
     <div className="flex min-h-svh flex-col">
-      <SiteHeader />
+      
 
       <main className="flex-1">
         <HeroSection />
@@ -36,8 +34,7 @@ export default function Page() {
         <SupportCta />
       </main>
 
-      <SiteFooter />
-      <MobileTabBar />
+      
     </div>
   )
 }

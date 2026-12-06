@@ -45,7 +45,9 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           id="trains-list-heading"
           className="mb-4 font-headline text-headline-sm text-foreground"
         >
-          All trains
+          {query?.from && query?.to
+            ? `Trains from ${query.from} to ${query.to}`
+            : "All trains"}
           {trains.length > 0 ? ` (${trains.length})` : ""}
         </h2>
         <TrainsList trains={trains} />
