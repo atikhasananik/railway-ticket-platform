@@ -62,7 +62,7 @@ export async function createTrain(
   }
 }
 
-/** `PATCH /api/v1/trains/:number` — Admin updates a train (P-46 edit form). */
+/** `PATCH /api/v1/trains/:id` — Admin updates a train by `_id` (P-46 edit form). */
 export async function updateTrain(
   request: Request,
   response: Response,
@@ -79,7 +79,7 @@ export async function updateTrain(
     }
 
     const result = await trainService.updateTrain(
-      param(request.params.number),
+      param(request.params.id),
       parsed.data,
     );
 
@@ -101,8 +101,32 @@ export async function updateTrain(
   }
 }
 
+/** `DELETE /api/v1/trains/:id` — Admin removes a train by `_id` (P-46). */
+export async function deleteTrain(
+  request: Request,
+  response: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const admin = await requireAdmin(request, response);
+    if (!admin) return;
+
+    const result = await trainService.deleteTrain(param(request.params.id));
+
+    if (!result.ok) {
+      sendProblem(response, 404, "not_found", "Train not found");
+      return;
+    }
+
+    response.status(204).end();
+  } catch (error) {
+    next(error);
+  }
+}
+
 export default {
   listTrains,
   createTrain,
   updateTrain,
+  deleteTrain,
 };

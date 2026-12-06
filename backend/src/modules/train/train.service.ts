@@ -1,3 +1,5 @@
+import { ObjectId } from "mongodb";
+
 import { trains } from "./train.model.ts";
 import type { ITrain, TrainInput, TrainUpdate } from "./train.model.ts";
 
@@ -10,6 +12,10 @@ export type TrainMutationResult =
 export type UpdateTrainResult =
   | { ok: true; train: ITrain }
   | { ok: false; code: "duplicate" | "not_found" };
+
+export type DeleteTrainResult =
+  | { ok: true }
+  | { ok: false; code: "not_found" };
 
 /**
  * Lists trains for the Admin catalogue. Documents written before the server
@@ -80,11 +86,21 @@ export async function createTrain(
   }
 }
 
+/** Returns a valid ObjectId, or null so callers can answer `not_found`. */
+function toObjectId(id: string): ObjectId | null {
+  return ObjectId.isValid(id) ? new ObjectId(id) : null;
+}
+
 export async function updateTrain(
-  currentNumber: string,
+  id: string,
   updates: TrainUpdate,
 ): Promise<UpdateTrainResult> {
-  const existing = await trainsCollection.findOne({ number: currentNumber });
+  const _id = toObjectId(id);
+  if (!_id) {
+    return { ok: false, code: "not_found" };
+  }
+
+  const existing = await trainsCollection.findOne({ _id });
   if (!existing) {
     return { ok: false, code: "not_found" };
   }
@@ -103,8 +119,11 @@ export async function updateTrain(
 
   // Renaming the number must not clash with another train; the unique index is
   // the concurrency guarantee, this check is just a clean conflict response.
-  if (changes.number !== undefined && changes.number !== currentNumber) {
-    const clash = await trainsCollection.findOne({ number: changes.number as string });
+  if (changes.number !== undefined && changes.number !== existing.number) {
+    const clash = await trainsCollection.findOne({
+      number: changes.number as string,
+      _id: { $ne: _id },
+    });
     if (clash) {
       return { ok: false, code: "duplicate" };
     }
@@ -114,7 +133,7 @@ export async function updateTrain(
 
   try {
     const result = await trainsCollection.findOneAndUpdate(
-      { number: currentNumber },
+      { _id },
       { $set: changes },
       { returnDocument: "after" },
     );
@@ -134,4 +153,20 @@ export async function updateTrain(
   }
 }
 
-export default { listTrains, createTrain, updateTrain };
+/** Removes a train by its Mongo `_id`. */
+export async function deleteTrain(id: string): Promise<DeleteTrainResult> {
+  const _id = toObjectId(id);
+  if (!_id) {
+    return { ok: false, code: "not_found" };
+  }
+
+  const result = await trainsCollection.deleteOne({ _id });
+
+  if (result.deletedCount === 0) {
+    return { ok: false, code: "not_found" };
+  }
+
+  return { ok: true };
+}
+
+export default { listTrains, createTrain, updateTrain, deleteTrain };

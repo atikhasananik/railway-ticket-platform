@@ -5,6 +5,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 
+import { ConfirmDialog } from "@/components/dashboard/trains/ConfirmDialog"
 import { TrainEditDialog } from "@/components/dashboard/trains/TrainEditDialog"
 import {
   TrainsEmptyState,
@@ -14,7 +15,8 @@ import { TrainsTable } from "@/components/dashboard/trains/TrainsTable"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
-import { updateTrain } from "@/lib/trains/api"
+import { deleteTrain, updateTrain } from "@/lib/trains/api"
+import { trainStatusLabels } from "@/config/trains"
 import type { Train, TrainStatus, TrainsError } from "@/lib/trains/types"
 
 type TrainsViewProps = {
@@ -22,17 +24,30 @@ type TrainsViewProps = {
   initialError: TrainsError | null
 }
 
+/** A status change waiting for confirmation in the dialog. */
+type PendingStatusChange = {
+  id: string
+  number: string
+  name: string
+  from: TrainStatus
+  to: TrainStatus
+}
+
 /**
  * P-46 train catalogue. The server component supplies the authorised first
- * load; adding a train navigates to the add-train page and editing a train
- * opens the edit dialog. Both refresh after a change.
+ * load; adding a train navigates to the add-train page, editing opens the
+ * edit dialog, changing status or deleting asks for confirmation first.
  */
 export function TrainsView({ initialTrains, initialError }: TrainsViewProps) {
   const router = useRouter()
+
   const [editingTrain, setEditingTrain] = useState<Train | null>(null)
-  const [savingStatusNumber, setSavingStatusNumber] = useState<string | null>(
-    null
-  )
+  const [pendingStatusChange, setPendingStatusChange] =
+    useState<PendingStatusChange | null>(null)
+  const [deletingTrain, setDeletingTrain] = useState<Train | null>(null)
+  const [savingStatusId, setSavingStatusId] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
   const trains = initialTrains
   const error = initialError
 
@@ -40,14 +55,35 @@ export function TrainsView({ initialTrains, initialError }: TrainsViewProps) {
     router.refresh()
   }
 
-  /** Save a status change from the row dropdown, then refresh the list. */
-  async function handleStatusChange(number: string, status: TrainStatus) {
-    setSavingStatusNumber(number)
+  /** Picking a status in the dropdown only asks for confirmation first. */
+  function handleStatusChange(id: string, status: TrainStatus) {
+    const train = trains.find((item) => item._id === id)
+    if (!train || train.status === status) return
+
+    setPendingStatusChange({
+      id,
+      number: train.number,
+      name: train.name,
+      from: train.status,
+      to: status,
+    })
+  }
+
+  /** Save the confirmed status change, then refresh the list. */
+  async function confirmStatusChange() {
+    if (!pendingStatusChange) return
+
+    setSavingStatusId(pendingStatusChange.id)
 
     try {
-      await updateTrain(number, { status })
-      toast.success(`Train ${number} is now ${status}.`)
+      await updateTrain(pendingStatusChange.id, {
+        status: pendingStatusChange.to,
+      })
+      toast.success(
+        `Train ${pendingStatusChange.number} is now ${pendingStatusChange.to}.`
+      )
       router.refresh()
+      setPendingStatusChange(null)
     } catch (caught) {
       const message =
         caught instanceof Error
@@ -55,7 +91,29 @@ export function TrainsView({ initialTrains, initialError }: TrainsViewProps) {
           : "Could not update status. Try again."
       toast.error(message)
     } finally {
-      setSavingStatusNumber(null)
+      setSavingStatusId(null)
+    }
+  }
+
+  /** Delete the confirmed train, then refresh the list. */
+  async function confirmDelete() {
+    if (!deletingTrain) return
+
+    setDeleting(true)
+
+    try {
+      await deleteTrain(deletingTrain._id)
+      toast.success(`Train ${deletingTrain.number} deleted.`)
+      router.refresh()
+      setDeletingTrain(null)
+    } catch (caught) {
+      const message =
+        caught instanceof Error
+          ? caught.message
+          : "Could not delete the train. Try again."
+      toast.error(message)
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -115,8 +173,9 @@ export function TrainsView({ initialTrains, initialError }: TrainsViewProps) {
             <TrainsTable
               trains={trains}
               onEdit={setEditingTrain}
+              onDelete={setDeletingTrain}
               onStatusChange={handleStatusChange}
-              savingStatusNumber={savingStatusNumber}
+              savingStatusId={savingStatusId}
             />
           )}
         </CardContent>
@@ -130,6 +189,63 @@ export function TrainsView({ initialTrains, initialError }: TrainsViewProps) {
           onSaved={() => router.refresh()}
         />
       ) : null}
+
+      <ConfirmDialog
+        open={pendingStatusChange !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingStatusChange(null)
+        }}
+        title="Change status?"
+        description={
+          pendingStatusChange ? (
+            <>
+              Are you sure you want to change{" "}
+              <span className="font-semibold text-foreground">
+                {pendingStatusChange.name}
+              </span>
+              &apos;s status from{" "}
+              <span className="font-semibold text-foreground">
+                {trainStatusLabels[pendingStatusChange.from]}
+              </span>{" "}
+              to{" "}
+              <span className="font-semibold text-foreground">
+                {trainStatusLabels[pendingStatusChange.to]}
+              </span>
+              ?
+            </>
+          ) : null
+        }
+        confirmLabel="Yes, change status"
+        saving={savingStatusId !== null}
+        onConfirm={confirmStatusChange}
+      />
+
+      <ConfirmDialog
+        open={deletingTrain !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeletingTrain(null)
+        }}
+        title="Delete train?"
+        description={
+          deletingTrain ? (
+            <>
+              Are you sure you want to delete{" "}
+              <span className="font-semibold text-foreground">
+                {deletingTrain.name}
+              </span>{" "}
+              (
+              <span className="font-semibold text-foreground">
+                {deletingTrain.number}
+              </span>
+              )? This cannot be undone.
+            </>
+          ) : null
+        }
+        confirmLabel="Delete"
+        destructive
+        saving={deleting}
+        onConfirm={confirmDelete}
+      />
     </div>
   )
 }

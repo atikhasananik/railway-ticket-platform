@@ -53,7 +53,7 @@ export function TrainEditDialog({
   const [saving, setSaving] = useState(false)
 
   const errors = validateTrainForm(values)
-  const originalNumber = train.number
+  const originalId = train._id
 
   // Only the fields the user changed are sent and updated; a blocking error
   // only matters if it is on a changed field. Unchanged fields are left as-is.
@@ -88,7 +88,7 @@ export function TrainEditDialog({
     try {
       // Only the fields the user changed are sent and updated.
       const patch = formValuesToPatch(changed)
-      await updateTrain(originalNumber, patch)
+      await updateTrain(originalId, patch)
 
       toast.success(`Train ${values.number.trim()} updated.`)
       onSaved()

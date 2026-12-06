@@ -1,6 +1,6 @@
 "use client"
 
-import { Pencil } from "lucide-react"
+import { Pencil, Trash2 } from "lucide-react"
 
 import { TrainStatusSelect } from "@/components/dashboard/trains/TrainStatusSelect"
 import {
@@ -14,12 +14,7 @@ import {
 } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { formatDateTime } from "@/lib/format"
-import type {
-  IDefaultComposition,
-  Train,
-  TrainStatus,
-} from "@/lib/trains/types"
+import type { Train, TrainStatus } from "@/lib/trains/types"
 
 const headClasses =
   "h-10 font-label text-label-sm font-medium text-muted-foreground"
@@ -32,31 +27,25 @@ function formatCapacity(capacity: number | undefined): string {
   return capacity != null ? String(capacity) : "—"
 }
 
-/** Compact, honest view of the (possibly empty) default coach composition. */
-function formatComposition(
-  composition: IDefaultComposition[] | undefined
-): string {
-  if (!composition || composition.length === 0) return "[]"
-  return `${composition.length} ${composition.length === 1 ? "coach" : "coaches"}`
-}
-
 export function TrainsTable({
   trains,
   onEdit,
+  onDelete,
   onStatusChange,
-  savingStatusNumber,
+  savingStatusId,
 }: {
   trains: Train[]
   onEdit: (train: Train) => void
-  onStatusChange: (number: string, status: TrainStatus) => void
-  /** Number of the train whose status is currently being saved. */
-  savingStatusNumber: string | null
+  onDelete: (train: Train) => void
+  onStatusChange: (id: string, status: TrainStatus) => void
+  /** `_id` of the train whose status is currently being saved. */
+  savingStatusId: string | null
 }) {
   return (
-    <div className="overflow-x-auto">
-      <Table>
+    <div className="w-full overflow-x-auto">
+      <Table className="w-full min-w-[760px]">
         <TableCaption className="sr-only">
-          Railway trains, route details, fare, capacity, and status
+          Railway trains, route, fare, capacity, status, and actions
         </TableCaption>
 
         <TableHeader>
@@ -65,11 +54,8 @@ export function TrainsTable({
             <TableHead className={headClasses}>Operator</TableHead>
             <TableHead className={headClasses}>Origin</TableHead>
             <TableHead className={headClasses}>Destination</TableHead>
-            <TableHead className={headClasses}>Departure</TableHead>
-            <TableHead className={headClasses}>Arrival</TableHead>
             <TableHead className={headClasses}>Fare</TableHead>
             <TableHead className={headClasses}>Capacity</TableHead>
-            <TableHead className={headClasses}>Composition</TableHead>
             <TableHead className={headClasses}>Status</TableHead>
             <TableHead className={cn(headClasses, "pr-5 text-right")}>
               Actions
@@ -109,16 +95,6 @@ export function TrainsTable({
                 </span>
               </TableCell>
 
-              <TableCell className="font-label text-label-md text-muted-foreground">
-                {train.departureTime
-                  ? formatDateTime(train.departureTime)
-                  : "—"}
-              </TableCell>
-
-              <TableCell className="font-label text-label-md text-muted-foreground">
-                {train.arrivalTime ? formatDateTime(train.arrivalTime) : "—"}
-              </TableCell>
-
               <TableCell className="font-label text-label-md text-foreground">
                 {formatFare(train.fare)}
               </TableCell>
@@ -127,28 +103,34 @@ export function TrainsTable({
                 {formatCapacity(train.capacity)}
               </TableCell>
 
-              <TableCell className="font-label text-label-md text-muted-foreground">
-                {formatComposition(train.defaultComposition)}
-              </TableCell>
-
               <TableCell>
                 <TrainStatusSelect
                   value={train.status}
                   trainNumber={train.number}
-                  disabled={savingStatusNumber === train.number}
-                  onChange={(status) => onStatusChange(train.number, status)}
+                  disabled={savingStatusId === train._id}
+                  onChange={(status) => onStatusChange(train._id, status)}
                 />
               </TableCell>
 
               <TableCell className="pr-5 text-right">
-                <Button
-                  variant="outline"
-                  onClick={() => onEdit(train)}
-                  aria-label={`Edit train ${train.number} ${train.name}`}
-                >
-                  <Pencil aria-hidden="true" />
-                  Edit
-                </Button>
+                <div className="flex items-center justify-end gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => onEdit(train)}
+                    aria-label={`Edit train ${train.number} ${train.name}`}
+                  >
+                    <Pencil aria-hidden="true" />
+                    Edit
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => onDelete(train)}
+                    aria-label={`Delete train ${train.number} ${train.name}`}
+                  >
+                    <Trash2 aria-hidden="true" />
+                    Delete
+                  </Button>
+                </div>
               </TableCell>
             </TableRow>
           ))}

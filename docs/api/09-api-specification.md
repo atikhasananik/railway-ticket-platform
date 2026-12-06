@@ -397,19 +397,33 @@ Every error body uses `application/problem+json`:
 | Validation rules | Train number unique; number, name, operator name, origin, destination, departure time, arrival time, fare, and capacity required |
 | Possible error responses | `validation_failed`, `conflict`, `authentication_failed`, `authorisation_denied` |
 
-### 5.3 PATCH /api/v1/trains/{number}
+### 5.3 PATCH /api/v1/trains/{id}
 
 | Attribute | Value |
 |---|---|
-| Method and URL | `PATCH /api/v1/trains/{number}` |
+| Method and URL | `PATCH /api/v1/trains/{id}` |
 | Purpose | Update an existing train in the catalogue (P-46 edit form) |
 | Authentication | Admin |
 | Required role and permissions | Admin |
-| Request parameters | Path: `number` (current train number); body: any subset of `POST /api/v1/trains` fields plus optional `status` (`active`/`retired`); partial patch |
+| Request parameters | Path: `id` (Mongo `_id`); body: any subset of `POST /api/v1/trains` fields plus optional `status` (`active`/`retired`); partial patch |
 | Response | `200` `{ "data": { … } }` — the updated train |
 | Status codes | `200`, `400`, `401`, `403`, `404`, `409` |
-| Validation rules | Only provided keys are updated; omitted fields unchanged; each provided value still validated; `status` limited to `active`/`retired`; `number` in body may rename the train but must remain unique; `updatedAt` refreshed server-side (not bumped for a no-op); unknown keys rejected |
+| Validation rules | Only provided keys are updated; omitted fields unchanged; each provided value still validated; `status` limited to `active`/`retired`; `number` in body may rename the train but must remain unique (independent of `_id`); `updatedAt` refreshed server-side (not bumped for a no-op); unknown keys rejected |
 | Possible error responses | `validation_failed`, `conflict`, `not_found`, `authentication_failed`, `authorisation_denied` |
+
+### 5.4 DELETE /api/v1/trains/{id}
+
+| Attribute | Value |
+|---|---|
+| Method and URL | `DELETE /api/v1/trains/{id}` |
+| Purpose | Remove a train from the catalogue (P-46 delete, confirmed in UI) |
+| Authentication | Admin |
+| Required role and permissions | Admin |
+| Request parameters | Path: `id` (Mongo `_id`) |
+| Response | `204` No Content |
+| Status codes | `204`, `401`, `403`, `404` |
+| Validation rules | Unknown train number → `404` |
+| Possible error responses | `not_found`, `authentication_failed`, `authorisation_denied` |
 
 ---
 
@@ -1040,7 +1054,8 @@ the booking lifecycle lives in **Bookings** and **Payments**.
 | GET | `/api/v1/stations/{code}` | Stations | Detail |
 | GET | `/api/v1/trains` | Trains | List |
 | POST | `/api/v1/trains` | Trains | Create |
-| PATCH | `/api/v1/trains/{number}` | Trains | Update |
+| PATCH | `/api/v1/trains/{id}` | Trains | Update |
+| DELETE | `/api/v1/trains/{id}` | Trains | Delete |
 | GET | `/api/v1/routes/{code}` | Routes | Detail |
 | GET | `/api/v1/schedules/{code}` | Schedules | Detail |
 | GET | `/api/v1/services/{serviceId}/coaches` | Coaches and seats | Composition |
@@ -1106,3 +1121,5 @@ the booking lifecycle lives in **Bookings** and **Payments**.
 | 0.6 | 2026-12-05 | Added `PATCH /api/v1/trains/{number}` (Admin update; identified by unique train number; `404`/`409` semantics; `updatedAt` refreshed); P-46 edit opens a modal | Backend |
 | 0.7 | 2026-12-05 | `PATCH /api/v1/trains/{number}` is a partial patch: only provided keys are updated; edit form prefilled and sends only changed fields | Backend |
 | 0.8 | 2026-12-06 | `PATCH /api/v1/trains/{number}` accepts optional `status` (`active`/`retired`); trains table shows route, times, fare, capacity, composition, and a per-row status dropdown | Backend |
+| 0.9 | 2026-12-06 | Added `DELETE /api/v1/trains/{number}` (`204`); P-46 table simplified, responsive, per-row Delete + status change with confirmation modals | Backend |
+| 0.10 | 2026-12-06 | `PATCH`/`DELETE` now keyed by Mongo `_id` (`/api/v1/trains/{id}`); rename `number` in body still checked for uniqueness; invalid `_id` → `404` | Backend |

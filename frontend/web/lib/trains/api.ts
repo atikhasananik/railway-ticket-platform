@@ -55,13 +55,13 @@ export async function createTrain(input: TrainInput): Promise<Train> {
   return body.data
 }
 
-/** Sends a partial train update to the Express API (09 §5). */
+/** Sends a partial train update to the Express API (09 §5), keyed by `_id`. */
 export async function updateTrain(
-  originalNumber: string,
+  id: string,
   patch: TrainUpdate
 ): Promise<Train> {
   const response = await fetch(
-    `${backendUrl}/api/v1/trains/${encodeURIComponent(originalNumber)}`,
+    `${backendUrl}/api/v1/trains/${encodeURIComponent(id)}`,
     {
       method: "PATCH",
       headers: {
@@ -84,4 +84,21 @@ export async function updateTrain(
   }
 
   return body.data
+}
+
+/** Deletes a train from the Express API (09 §5), keyed by `_id`. */
+export async function deleteTrain(id: string): Promise<void> {
+  const response = await fetch(
+    `${backendUrl}/api/v1/trains/${encodeURIComponent(id)}`,
+    {
+      method: "DELETE",
+      headers: { accept: "application/json" },
+      credentials: "include",
+      cache: "no-store",
+    }
+  )
+
+  if (!response.ok) {
+    throw new Error(await errorMessage(response, "Could not delete the train."))
+  }
 }
