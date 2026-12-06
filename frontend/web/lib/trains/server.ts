@@ -65,3 +65,26 @@ export async function loadTrains(): Promise<TrainsLoadResult> {
     }
   }
 }
+
+/**
+ * Public list for the `/search` page: forwards no session, reads all trains.
+ * Returns `[]` on any failure so the page still renders.
+ */
+export async function loadTrainsForSearch(): Promise<Train[]> {
+  try {
+    const response = await fetch(`${backendOrigin}/api/v1/trains/search`, {
+      headers: { accept: "application/json" },
+      cache: "no-store",
+    })
+
+    if (!response.ok) return []
+
+    const body = (await response.json().catch(() => null)) as {
+      data?: Train[]
+    } | null
+
+    return body?.data ?? []
+  } catch {
+    return []
+  }
+}

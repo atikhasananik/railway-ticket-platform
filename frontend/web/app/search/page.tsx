@@ -1,8 +1,9 @@
 import type { Metadata } from "next"
 
 import { SearchSection } from "@/components/search/SearchSection"
-import { SearchResults } from "@/components/search/SearchResults"
+import { TrainsList } from "@/components/search/TrainsList"
 import { parseJourneyQuery, type SearchParams } from "@/lib/search"
+import { loadTrainsForSearch } from "@/lib/trains/server"
 
 export const metadata: Metadata = {
   title: "Search trains — Railway",
@@ -15,12 +16,15 @@ type SearchPageProps = {
 }
 
 /**
- * P-02 search results page. Contains a reusable shadcn search section; reads
- * the submitted query. No journey-search backend is wired (see docs).
+ * P-02 search page. Contains a reusable shadcn search section and lists all
+ * trains. Journey filtering is not wired yet; the query is read and kept.
  */
 export default async function SearchPage({ searchParams }: SearchPageProps) {
   const params = await searchParams
   const query = parseJourneyQuery(params)
+
+  // No filtering applied yet — show every train.
+  const trains = await loadTrainsForSearch()
 
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 p-4 sm:p-6">
@@ -29,12 +33,23 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           Search trains
         </h1>
         <p className="max-w-2xl font-body text-body-md text-muted-foreground">
-          Find services between two stations on a date.
+          Find services between two stations on a date. All trains are listed;
+          filtering comes next.
         </p>
       </div>
 
       <SearchSection defaultValues={query ?? undefined} />
-      <SearchResults query={query} />
+
+      <section aria-labelledby="trains-list-heading" className="w-full">
+        <h2
+          id="trains-list-heading"
+          className="mb-4 font-headline text-headline-sm text-foreground"
+        >
+          All trains
+          {trains.length > 0 ? ` (${trains.length})` : ""}
+        </h2>
+        <TrainsList trains={trains} />
+      </section>
     </div>
   )
 }

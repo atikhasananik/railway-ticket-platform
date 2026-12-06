@@ -27,6 +27,21 @@ export async function listTrains(
   }
 }
 
+/** `GET /api/v1/trains/search` — public list of all trains for search. */
+export async function listTrainsPublic(
+  request: Request,
+  response: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const trains = await trainService.listTrains();
+
+    response.status(200).json({ data: trains });
+  } catch (error) {
+    next(error);
+  }
+}
+
 /** `POST /api/v1/trains` — Admin inserts a new train (P-46). */
 export async function createTrain(
   request: Request,
@@ -126,6 +141,7 @@ export async function deleteTrain(
 
 export default {
   listTrains,
+  listTrainsPublic,
   createTrain,
   updateTrain,
   deleteTrain,
