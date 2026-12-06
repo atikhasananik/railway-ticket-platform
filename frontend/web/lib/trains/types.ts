@@ -1,6 +1,22 @@
 /** A train as returned by the Express API (09 §5). */
 export type TrainStatus = "active" | "retired"
 
+export type CoachOrientation = "forward" | "backward"
+
+export type ICoachLayout = {
+  rows: number
+  columns: number
+  aisleAfter: number
+  orientation: CoachOrientation
+}
+
+export type IDefaultComposition = {
+  coachCode: string
+  classCode: string
+  seatCount: number
+  layout: ICoachLayout
+}
+
 export type Train = {
   _id: string
   number: string
@@ -12,6 +28,7 @@ export type Train = {
   arrivalTime?: string
   fare?: number
   capacity?: number
+  defaultComposition?: IDefaultComposition[]
   status: TrainStatus
   createdAt: string | null
   updatedAt: string | null
@@ -40,7 +57,7 @@ export type TrainsError = {
 }
 
 /** Partial patch for `PATCH /api/v1/trains/:number`. */
-export type TrainUpdate = Partial<TrainInput>
+export type TrainUpdate = Partial<TrainInput> & { status?: TrainStatus }
 
 export type TrainsLoadResult =
   { trains: Train[]; error: null } | { trains: null; error: TrainsError }

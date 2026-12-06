@@ -405,10 +405,10 @@ Every error body uses `application/problem+json`:
 | Purpose | Update an existing train in the catalogue (P-46 edit form) |
 | Authentication | Admin |
 | Required role and permissions | Admin |
-| Request parameters | Path: `number` (current train number); body: any subset of `POST /api/v1/trains` fields (partial patch) |
+| Request parameters | Path: `number` (current train number); body: any subset of `POST /api/v1/trains` fields plus optional `status` (`active`/`retired`); partial patch |
 | Response | `200` `{ "data": { … } }` — the updated train |
 | Status codes | `200`, `400`, `401`, `403`, `404`, `409` |
-| Validation rules | Only provided keys are updated; omitted fields unchanged; each provided value still validated; `number` in body may rename the train but must remain unique; `updatedAt` refreshed server-side (not bumped for a no-op); unknown keys rejected |
+| Validation rules | Only provided keys are updated; omitted fields unchanged; each provided value still validated; `status` limited to `active`/`retired`; `number` in body may rename the train but must remain unique; `updatedAt` refreshed server-side (not bumped for a no-op); unknown keys rejected |
 | Possible error responses | `validation_failed`, `conflict`, `not_found`, `authentication_failed`, `authorisation_denied` |
 
 ---
@@ -1105,3 +1105,4 @@ the booking lifecycle lives in **Bookings** and **Payments**.
 | 0.5 | 2026-12-05 | `POST /api/v1/trains` body expanded with `origin`, `destination`, `departureTime`, `arrivalTime`, `fare` (integer BDT), and `capacity`; the add-train flow is a dedicated page, not a modal | Backend |
 | 0.6 | 2026-12-05 | Added `PATCH /api/v1/trains/{number}` (Admin update; identified by unique train number; `404`/`409` semantics; `updatedAt` refreshed); P-46 edit opens a modal | Backend |
 | 0.7 | 2026-12-05 | `PATCH /api/v1/trains/{number}` is a partial patch: only provided keys are updated; edit form prefilled and sends only changed fields | Backend |
+| 0.8 | 2026-12-06 | `PATCH /api/v1/trains/{number}` accepts optional `status` (`active`/`retired`); trains table shows route, times, fare, capacity, composition, and a per-row status dropdown | Backend |

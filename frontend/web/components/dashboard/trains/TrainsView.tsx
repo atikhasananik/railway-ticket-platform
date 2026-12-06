@@ -3,6 +3,7 @@
 import { Plus, ShieldCheck } from "lucide-react"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { toast } from "sonner"
 
 import { TrainEditDialog } from "@/components/dashboard/trains/TrainEditDialog"
 import {
@@ -13,7 +14,8 @@ import { TrainsTable } from "@/components/dashboard/trains/TrainsTable"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
-import type { Train, TrainsError } from "@/lib/trains/types"
+import { updateTrain } from "@/lib/trains/api"
+import type { Train, TrainStatus, TrainsError } from "@/lib/trains/types"
 
 type TrainsViewProps = {
   initialTrains: Train[]
@@ -28,11 +30,33 @@ type TrainsViewProps = {
 export function TrainsView({ initialTrains, initialError }: TrainsViewProps) {
   const router = useRouter()
   const [editingTrain, setEditingTrain] = useState<Train | null>(null)
+  const [savingStatusNumber, setSavingStatusNumber] = useState<string | null>(
+    null
+  )
   const trains = initialTrains
   const error = initialError
 
   function retry() {
     router.refresh()
+  }
+
+  /** Save a status change from the row dropdown, then refresh the list. */
+  async function handleStatusChange(number: string, status: TrainStatus) {
+    setSavingStatusNumber(number)
+
+    try {
+      await updateTrain(number, { status })
+      toast.success(`Train ${number} is now ${status}.`)
+      router.refresh()
+    } catch (caught) {
+      const message =
+        caught instanceof Error
+          ? caught.message
+          : "Could not update status. Try again."
+      toast.error(message)
+    } finally {
+      setSavingStatusNumber(null)
+    }
   }
 
   return (
@@ -88,7 +112,12 @@ export function TrainsView({ initialTrains, initialError }: TrainsViewProps) {
           ) : trains.length === 0 ? (
             <TrainsEmptyState filtered={false} />
           ) : (
-            <TrainsTable trains={trains} onEdit={setEditingTrain} />
+            <TrainsTable
+              trains={trains}
+              onEdit={setEditingTrain}
+              onStatusChange={handleStatusChange}
+              savingStatusNumber={savingStatusNumber}
+            />
           )}
         </CardContent>
       </Card>

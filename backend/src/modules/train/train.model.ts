@@ -55,7 +55,7 @@ export type TrainInput = {
 };
 
 /** Input for an Admin train update; every field is optional (partial patch). */
-export type TrainUpdate = Partial<TrainInput>;
+export type TrainUpdate = Partial<TrainInput> & { status?: TrainStatus };
 
 /** Body accepted by `POST /api/v1/trains` (admin create, P-46). */
 const trainFieldsSchema = z.strictObject({
@@ -101,6 +101,8 @@ const trainFieldsSchema = z.strictObject({
 export const createTrainSchema = trainFieldsSchema;
 
 /** Body accepted by `PATCH /api/v1/trains/:number` (admin update; partial). */
-export const updateTrainSchema = trainFieldsSchema.partial();
+export const updateTrainSchema = trainFieldsSchema
+  .partial()
+  .extend({ status: z.enum(trainStatuses).optional() });
 
 export const trains = () => db.collection<ITrain>("trains");
