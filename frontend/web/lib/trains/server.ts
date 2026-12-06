@@ -2,6 +2,7 @@ import { cookies } from "next/headers"
 
 import type {
   Train,
+  TrainLoadResult,
   TrainSearchQuery,
   TrainsError,
   TrainsLoadResult,
@@ -105,5 +106,63 @@ export async function loadTrainsForSearch(
     return body?.data ?? []
   } catch {
     return []
+  }
+}
+
+/**
+ * Public single-train read for the `/trains/[id]/seats` page. Forwards no
+ * session. A `404` is surfaced so the page can render the not-found UI; other
+ * failures are returned so the page can explain the problem.
+ */
+export async function loadTrainById(id: string): Promise<TrainLoadResult> {
+  try {
+    const response = await fetch(
+      `${backendOrigin}/api/v1/trains/${encodeURIComponent(id)}`,
+      {
+        headers: { accept: "application/json" },
+        cache: "no-store",
+      }
+    )
+
+    const body = (await response.json().catch(() => null)) as
+      (TrainsError & Partial<{ data: Train }>) | null
+
+    if (!response.ok) {
+      return {
+        train: null,
+        error: {
+          status: response.status,
+          title:
+            typeof body?.title === "string" ? body.title : "Train not found",
+          detail:
+            typeof body?.detail === "string"
+              ? body.detail
+              : "The train service could not return this train.",
+          code: typeof body?.code === "string" ? body.code : undefined,
+        },
+      }
+    }
+
+    if (!body || typeof body.data !== "object" || body.data === null) {
+      return {
+        train: null,
+        error: {
+          status: 502,
+          title: "Unexpected response",
+          detail: "The train service returned data this page cannot read.",
+        },
+      }
+    }
+
+    return { train: body.data, error: null }
+  } catch {
+    return {
+      train: null,
+      error: {
+        status: 503,
+        title: "Train service unavailable",
+        detail: "The train service did not respond. Try again in a moment.",
+      },
+    }
   }
 }

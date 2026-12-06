@@ -140,6 +140,21 @@ function toObjectId(id: string): ObjectId | null {
   return ObjectId.isValid(id) ? new ObjectId(id) : null;
 }
 
+/**
+ * Public single-train read for the seat page (P-04). An unknown or malformed
+ * id is `null` so the caller can answer `404 not_found`.
+ */
+export async function getTrainById(id: string): Promise<ITrain | null> {
+  const _id = toObjectId(id);
+  if (!_id) {
+    return null;
+  }
+
+  const train = await trainsCollection.findOne({ _id });
+
+  return train ? normaliseTrain(train) : null;
+}
+
 export async function updateTrain(
   id: string,
   updates: TrainUpdate,
@@ -221,6 +236,7 @@ export async function deleteTrain(id: string): Promise<DeleteTrainResult> {
 export default {
   listTrains,
   searchTrains,
+  getTrainById,
   createTrain,
   updateTrain,
   deleteTrain,

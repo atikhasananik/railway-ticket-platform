@@ -439,6 +439,20 @@ Every error body uses `application/problem+json`:
 | Validation rules | `from`/`to` are matched literally (regex metacharacters escaped); `passengers` must be a whole number ≥ 1; when `passengers > 1` a train must have `capacity ≥ passengers`; unknown query keys ignored |
 | Possible error responses | `validation_failed` |
 
+### 5.6 GET /api/v1/trains/{id}
+
+| Attribute | Value |
+|---|---|
+| Method and URL | `GET /api/v1/trains/{id}` |
+| Purpose | Public single-train read for the P-04 seat page; returns catalogue facts only, never live seat availability |
+| Authentication | Public |
+| Required role and permissions | None |
+| Request parameters | Path: `id` (Mongo `_id`) |
+| Response | `200` `{ "data": { … } }` — the train with `defaultComposition` |
+| Status codes | `200`, `404` |
+| Validation rules | Malformed or unknown `id` → `404`; `defaultComposition` may be empty, in which case the page shows class/capacity fallback |
+| Possible error responses | `not_found` |
+
 ---
 
 ## 6. Routes module
@@ -1138,3 +1152,4 @@ the booking lifecycle lives in **Bookings** and **Payments**.
 | 0.9 | 2026-12-06 | Added `DELETE /api/v1/trains/{number}` (`204`); P-46 table simplified, responsive, per-row Delete + status change with confirmation modals | Backend |
 | 0.10 | 2026-12-06 | `PATCH`/`DELETE` now keyed by Mongo `_id` (`/api/v1/trains/{id}`); rename `number` in body still checked for uniqueness; invalid `_id` → `404` | Backend |
 | 0.11 | 2026-12-06 | Added `GET /api/v1/trains/search` (public) with optional `from`, `to`, and `passengers` query filters applied in MongoDB; invalid `passengers` → `400 validation_failed` | Backend |
+| 0.12 | 2026-12-06 | Added `GET /api/v1/trains/{id}` (public) for the P-04 seat page; unknown/malformed `_id` → `404 not_found`; returns catalogue facts only, not seat availability | Backend |

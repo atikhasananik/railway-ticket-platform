@@ -68,3 +68,6 @@ export type TrainSearchQuery = {
 
 export type TrainsLoadResult =
   { trains: Train[]; error: null } | { trains: null; error: TrainsError }
+
+export type TrainLoadResult =
+  { train: Train; error: null } | { train: null; error: TrainsError }

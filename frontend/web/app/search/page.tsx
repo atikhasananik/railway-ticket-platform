@@ -50,7 +50,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
       <SearchSection defaultValues={query ?? undefined} />
 
       <section aria-label="Search results" className="w-full">
-        <TrainsList trains={trains} />
+        <TrainsList trains={trains} passengers={query?.passengers} />
       </section>
     </div>
   )

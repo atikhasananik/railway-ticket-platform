@@ -1,4 +1,5 @@
 import { TrainFront } from "lucide-react"
+import Link from "next/link"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -10,41 +11,17 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { trainStatusLabels } from "@/config/trains"
+import { formatClassCode } from "@/lib/trains/seat-classes"
+import { formatClock, formatDuration, formatFare } from "@/lib/trains/format"
 import { cn } from "@/lib/utils"
 import type { IDefaultComposition, Train } from "@/lib/trains/types"
-
-function formatFare(fare: number | undefined): string | null {
-  return fare != null ? `৳${fare.toLocaleString()}` : null
-}
-
-/** `HH:mm` from an ISO timestamp (UTC), or `—`. */
-function formatClock(iso: string | undefined): string {
-  if (!iso) return "—"
-  const date = new Date(iso)
-  return Number.isNaN(date.getTime()) ? "—" : date.toISOString().slice(11, 16)
-}
-
-/** `Xh Ym` between two ISO timestamps, or null. */
-function formatDuration(
-  startIso: string | undefined,
-  endIso: string | undefined
-): string | null {
-  if (!startIso || !endIso) return null
-  const ms = new Date(endIso).getTime() - new Date(startIso).getTime()
-  if (Number.isNaN(ms) || ms <= 0) return null
-
-  const totalMinutes = Math.round(ms / 60000)
-  const hours = Math.floor(totalMinutes / 60)
-  const minutes = totalMinutes % 60
-  return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`
-}
 
 /** One travel class from the composition. Fares are not per class in the model. */
 function ClassChip({ coach }: { coach: IDefaultComposition }) {
   return (
     <span className="inline-flex items-center gap-2 rounded-md border border-border bg-background px-3 py-2">
       <span className="font-label text-label-lg text-foreground">
-        {coach.classCode || coach.coachCode || "Class"}
+        {formatClassCode(coach.classCode || coach.coachCode || "Class")}
       </span>
       {coach.seatCount != null ? (
         <span className="font-label text-label-sm text-muted-foreground tabular-nums">
@@ -55,11 +32,17 @@ function ClassChip({ coach }: { coach: IDefaultComposition }) {
   )
 }
 
+type TrainCardProps = {
+  train: Train
+  /** Party size from the search, carried into the seat page. */
+  passengers?: string
+}
+
 /**
  * Reusable service card matching P-02: train header, journey timeline, and a
  * class/fare row with a primary CTA. No invented classes, fares, or seats.
  */
-export function TrainCard({ train }: { train: Train }) {
+export function TrainCard({ train, passengers }: TrainCardProps) {
   const fare = formatFare(train.fare)
   const duration = formatDuration(train.departureTime, train.arrivalTime)
   const composition = train.defaultComposition ?? []
@@ -68,6 +51,10 @@ export function TrainCard({ train }: { train: Train }) {
     train.origin || train.destination
       ? `${train.origin ?? "—"} → ${train.destination ?? "—"}`
       : null
+  const seatHref =
+    passengers != null && passengers !== ""
+      ? `/trains/${train._id}/seats?passengers=${encodeURIComponent(passengers)}`
+      : `/trains/${train._id}/seats`
 
   return (
     <Card className="gap-4 rounded-lg border border-border shadow-sm ring-0 [--card-spacing:--spacing(5)] sm:[--card-spacing:--spacing(6)]">
@@ -165,7 +152,12 @@ export function TrainCard({ train }: { train: Train }) {
               </span>
             </span>
           ) : null}
-          <Button className="h-11 shrink-0 rounded-md px-5">View seats</Button>
+          <Button
+            className="h-11 shrink-0 rounded-md px-5"
+            render={<Link href={seatHref} />}
+          >
+            View seats
+          </Button>
         </div>
       </CardFooter>
     </Card>

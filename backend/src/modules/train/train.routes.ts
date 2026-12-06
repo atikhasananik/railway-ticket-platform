@@ -5,6 +5,7 @@ export const trainRouter = Router();
 
 trainRouter.get("/", trainController.listTrains);
 trainRouter.get("/search", trainController.listTrainsPublic);
+trainRouter.get("/:id", trainController.getTrainPublic);
 trainRouter.post("/", trainController.createTrain);
 trainRouter.patch("/:id", trainController.updateTrain);
 trainRouter.delete("/:id", trainController.deleteTrain);

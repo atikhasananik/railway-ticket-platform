@@ -1,0 +1,70 @@
+import type { Train } from "./types"
+
+/** Fallback class code used when the catalogue has no composition rows. */
+export const GENERAL_CLASS_CODE = "GENERAL"
+
+/** One selectable travel class on the seat page. */
+export type SeatClassOption = {
+  /** Stable key for the radio input. */
+  id: string
+  classCode: string
+  /** Human label, e.g. `AC Chair`. */
+  label: string
+  coachCode: string | null
+  seatCount: number | null
+  /** Server-provided fare per seat; never invented on the client. */
+  fare: number | null
+}
+
+/**
+ * `AC_CHAIR` → `AC Chair`, `SHOVAN` → `Shovan`. The catalogue stores codes,
+ * not display names, so formatting lives here.
+ */
+export function formatClassCode(code: string): string {
+  const cleaned = code.trim().replace(/[_-]+/g, " ")
+  if (!cleaned) return "Unnamed class"
+
+  return cleaned
+    .split(/\s+/)
+    .map((word) =>
+      word.toLowerCase() === "ac"
+        ? "AC"
+        : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+    )
+    .join(" ")
+}
+
+/**
+ * Turns a train's `defaultComposition` into selectable classes. When the
+ * catalogue has no composition rows, the page falls back to a single neutral
+ * "General seating" option built from the real `capacity`. No seat numbers or
+ * availability are invented.
+ */
+export function buildSeatClasses(train: Train): SeatClassOption[] {
+  const composition = train.defaultComposition ?? []
+  const fare = train.fare ?? null
+
+  if (composition.length === 0) {
+    return [
+      {
+        id: "general",
+        classCode: GENERAL_CLASS_CODE,
+        label: "General seating",
+        coachCode: null,
+        seatCount: train.capacity ?? null,
+        fare,
+      },
+    ]
+  }
+
+  return composition.map((coach, index) => ({
+    id: `${coach.coachCode || "coach"}-${index}`,
+    classCode: coach.classCode,
+    label: coach.classCode
+      ? formatClassCode(coach.classCode)
+      : `Coach ${coach.coachCode}`,
+    coachCode: coach.coachCode || null,
+    seatCount: coach.seatCount ?? null,
+    fare,
+  }))
+}

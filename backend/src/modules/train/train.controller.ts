@@ -55,6 +55,29 @@ export async function listTrainsPublic(
   }
 }
 
+/**
+ * `GET /api/v1/trains/:id` — public train details for the seat page (P-04).
+ * Returns the catalogue facts only; it does not imply seat availability.
+ */
+export async function getTrainPublic(
+  request: Request,
+  response: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const train = await trainService.getTrainById(param(request.params.id));
+
+    if (!train) {
+      sendProblem(response, 404, "not_found", "Train not found");
+      return;
+    }
+
+    response.status(200).json({ data: train });
+  } catch (error) {
+    next(error);
+  }
+}
+
 /** `POST /api/v1/trains` — Admin inserts a new train (P-46). */
 export async function createTrain(
   request: Request,
@@ -155,6 +178,7 @@ export async function deleteTrain(
 export default {
   listTrains,
   listTrainsPublic,
+  getTrainPublic,
   createTrain,
   updateTrain,
   deleteTrain,

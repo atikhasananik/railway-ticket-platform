@@ -5,7 +5,13 @@ import type { Train } from "@/lib/trains/types"
  * Reusable list of trains rendered as P-02 service cards. Shows the result
  * count, keeps a consistent 16 px rhythm, and gives empty results a next step.
  */
-export function TrainsList({ trains }: { trains: Train[] }) {
+export function TrainsList({
+  trains,
+  passengers,
+}: {
+  trains: Train[]
+  passengers?: string
+}) {
   if (trains.length === 0) {
     return (
       <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-surface px-6 py-12">
@@ -32,7 +38,7 @@ export function TrainsList({ trains }: { trains: Train[] }) {
 
       <div className="flex flex-col gap-4">
         {trains.map((train) => (
-          <TrainCard key={train._id} train={train} />
+          <TrainCard key={train._id} train={train} passengers={passengers} />
         ))}
       </div>
     </div>
