@@ -1,10 +1,4 @@
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { JourneySearchForm } from "@/components/search/JourneySearchForm"
 import type { JourneyQuery } from "@/lib/search"
 
@@ -13,25 +7,15 @@ type SearchSectionProps = {
   defaultValues?: Partial<JourneyQuery>
 }
 
-/** Reusable "search section": heading + the journey search form. */
+/**
+ * Reusable search panel. The page heading carries the title, so the panel
+ * stays a quiet surface around the form rather than repeating it.
+ */
 export function SearchSection({ defaultValues }: SearchSectionProps) {
   return (
-    <section aria-labelledby="search-section-heading" className="w-full">
-      <Card className="gap-0 py-0">
-        <CardHeader className="border-b border-border px-0 py-0">
-          <div className="px-5 py-4">
-            <CardTitle
-              id="search-section-heading"
-              className="font-headline text-headline-sm text-foreground"
-            >
-              Search trains
-            </CardTitle>
-            <CardDescription className="font-body text-body-md text-muted-foreground">
-              Find services between two stations.
-            </CardDescription>
-          </div>
-        </CardHeader>
-        <CardContent className="p-5">
+    <section aria-label="Train search" className="w-full">
+      <Card className="rounded-lg border border-border shadow-sm ring-0 [--card-spacing:--spacing(5)] sm:[--card-spacing:--spacing(6)]">
+        <CardContent>
           <JourneySearchForm defaultValues={defaultValues} />
         </CardContent>
       </Card>

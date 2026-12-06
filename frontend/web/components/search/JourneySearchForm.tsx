@@ -23,10 +23,15 @@ type JourneySearchFormProps = {
 }
 
 const defaults: JourneyQuery = {
-  from: "Dhaka",
-  to: "Chattogram",
+  from: "",
+  to: "",
   passengers: "1",
 }
+
+const passengerOptions = ["1", "2", "3", "4"].map((value) => ({
+  value,
+  label: `${value} ${value === "1" ? "passenger" : "passengers"}`,
+}))
 
 /**
  * Reusable shadcn journey-search form. Controlled fields + swap, submits by
@@ -63,7 +68,7 @@ export function JourneySearchForm({
   return (
     <form
       onSubmit={submit}
-      className="grid grid-cols-1 items-end gap-4 lg:grid-cols-[1fr_44px_1fr_1fr_auto]"
+      className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_44px_1fr_1fr_auto]"
     >
       <div className="flex flex-col gap-2">
         <label
@@ -84,7 +89,7 @@ export function JourneySearchForm({
             value={from}
             onChange={(event) => setFrom(event.target.value)}
             placeholder="From station"
-            className="pl-9"
+            className="h-11 rounded-md pl-10"
           />
         </div>
       </div>
@@ -95,7 +100,7 @@ export function JourneySearchForm({
           variant="outline"
           aria-label="Swap origin and destination"
           onClick={swapStations}
-          className="size-11 rounded-full p-0"
+          className="size-11 rounded-full border-border bg-background p-0"
         >
           <ArrowLeftRight aria-hidden="true" className="size-5" />
         </Button>
@@ -120,7 +125,7 @@ export function JourneySearchForm({
             value={to}
             onChange={(event) => setTo(event.target.value)}
             placeholder="To station"
-            className="pl-9"
+            className="h-11 rounded-md pl-10"
           />
         </div>
       </div>
@@ -133,6 +138,7 @@ export function JourneySearchForm({
           Passengers
         </label>
         <Select
+          items={passengerOptions}
           value={passengers}
           onValueChange={(value) => {
             if (value) setPassengers(value)
@@ -141,21 +147,24 @@ export function JourneySearchForm({
           <SelectTrigger
             id="search-passengers"
             name="passengers"
-            className="w-full"
+            className="h-11 w-full rounded-md data-[size=default]:h-11"
           >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {["1", "2", "3", "4"].map((value) => (
-              <SelectItem key={value} value={value}>
-                {value}
+            {passengerOptions.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </div>
 
-      <Button type="submit" className="h-11 w-full gap-2 lg:w-auto">
+      <Button
+        type="submit"
+        className="h-11 w-full gap-2 rounded-md px-5 lg:w-auto"
+      >
         <Search aria-hidden="true" className="size-4" />
         Search trains
       </Button>

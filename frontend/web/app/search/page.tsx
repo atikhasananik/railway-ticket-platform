@@ -19,7 +19,7 @@ type SearchPageProps = {
 }
 
 /**
- * P-02 search page. One shadcn search section; results are filtered ONLY by
+ * P-02 search page. One shadcn search section; results are filtered only by
  * `from`, `to`, and `passengers`. No side filter rail.
  */
 export default async function SearchPage({ searchParams }: SearchPageProps) {
@@ -30,16 +30,27 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   const trains = await loadTrainsForSearch()
   const visibleTrains = filterTrains(trains, query)
 
+  const from = query?.from.trim()
+  const to = query?.to.trim()
+  const heading =
+    from && to
+      ? `Trains from ${from} to ${to}`
+      : from
+        ? `Trains from ${from}`
+        : to
+          ? `Trains to ${to}`
+          : "Search trains"
+
   return (
-    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 p-4 sm:p-6">
-      <div className="flex flex-col gap-1">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-5 py-6 sm:px-8 sm:py-8">
+      <header className="flex flex-col gap-1">
         <h1 className="font-headline text-headline-lg-mobile text-foreground sm:text-headline-lg">
-          Search trains
+          {heading}
         </h1>
         <p className="max-w-2xl font-body text-body-md text-muted-foreground">
           Find services between two stations for your party size.
         </p>
-      </div>
+      </header>
 
       <SearchSection defaultValues={query ?? undefined} />
 

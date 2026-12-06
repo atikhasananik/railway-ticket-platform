@@ -2,26 +2,39 @@ import { TrainCard } from "@/components/search/TrainCard"
 import type { Train } from "@/lib/trains/types"
 
 /**
- * Reusable list of trains rendered as shadcn service cards (P-02 style), not
- * a table. No filtering yet; filters will be added later.
+ * Reusable list of trains rendered as P-02 service cards. Shows the result
+ * count, keeps a consistent 16 px rhythm, and gives empty results a next step.
  */
 export function TrainsList({ trains }: { trains: Train[] }) {
   if (trains.length === 0) {
     return (
-      <p className="px-6 py-16 text-center font-body text-body-md text-muted-foreground">
-        No trains to show.
-      </p>
+      <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-surface px-6 py-12">
+        <h2 className="font-title text-title-md text-foreground">
+          No trains match this route
+        </h2>
+        <p className="max-w-md font-body text-body-md text-muted-foreground">
+          Try a different origin or destination, or search for fewer passengers.
+        </p>
+      </div>
     )
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="font-title text-title-md text-foreground tabular-nums">
-        {trains.length} {trains.length === 1 ? "train" : "trains"}
-      </p>
-      {trains.map((train) => (
-        <TrainCard key={train._id} train={train} />
-      ))}
+      <div className="flex flex-col gap-0.5">
+        <h2 className="font-title text-title-md text-foreground tabular-nums">
+          {trains.length} {trains.length === 1 ? "train" : "trains"}
+        </h2>
+        <p className="font-label text-label-sm text-muted-foreground">
+          Seats are confirmed when you reserve.
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-4">
+        {trains.map((train) => (
+          <TrainCard key={train._id} train={train} />
+        ))}
+      </div>
     </div>
   )
 }
