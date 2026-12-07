@@ -19,8 +19,11 @@ const fieldNames: FieldName[] = ["email", "password"]
 /**
  * P-12 Sign in. Authenticates through Better Auth (`/sign-in/email`, proxied
  * to the Express API) and leaves the session cookie first-party.
+ *
+ * `next` is an optional same-site path to return to, used when the seat step
+ * sends a guest here before holding seats.
  */
-export function SignInForm() {
+export function SignInForm({ next }: { next?: string }) {
   const router = useRouter()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -74,7 +77,10 @@ export function SignInForm() {
         return
       }
 
-      router.push("/")
+      const destination =
+        next && next.startsWith("/") && !next.startsWith("//") ? next : "/"
+
+      router.push(destination)
       router.refresh()
     } catch {
       setFormError(

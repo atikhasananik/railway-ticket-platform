@@ -1,12 +1,12 @@
 "use client"
 
-import { useState, type FormEvent } from "react"
+import { useRef, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { TriangleAlert } from "lucide-react"
+import { Loader2, TriangleAlert } from "lucide-react"
 
+import { HoldCountdown } from "@/components/seats/HoldCountdown"
 import { JourneySummary } from "@/components/booking/JourneySummary"
-import { useBookingDraft } from "@/components/booking/BookingDraftProvider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -17,30 +17,28 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import type { PurchaserIdentity } from "@/lib/auth-server"
 import {
   GENDER_OPTIONS,
   createPassenger,
   duplicatePassengerIndexes,
   hasDraftErrors,
-  validateDraft,
-  type BookingDraft,
+  validatePassengers,
   type ContactDraft,
   type DraftErrors,
   type Gender,
   type PassengerDraft,
 } from "@/lib/booking/draft"
-import type { PurchaserIdentity } from "@/lib/auth-server"
-import { formatFare } from "@/lib/trains/format"
-import type { SeatClassOption } from "@/lib/trains/seat-classes"
+import { SeatApiError, saveHoldPassengers } from "@/lib/seats/api"
+import { formatMoneyMinor } from "@/lib/seats/format"
+import type { SeatHold } from "@/lib/seats/types"
 import type { Train } from "@/lib/trains/types"
 import { cn } from "@/lib/utils"
 
 type PassengerDetailsFormProps = {
   train: Train
-  classOption: SeatClassOption
-  classLabel: string
-  passengerCount: number
-  /** Signed-in purchaser, if any, used to prefill contact and passenger 1. */
+  hold: SeatHold
+  /** Signed-in purchaser, used only when the hold has no saved details. */
   purchaser: PurchaserIdentity | null
 }
 
@@ -53,63 +51,65 @@ function isGender(value: string | null): value is Gender {
   return value === "M" || value === "F" || value === "O"
 }
 
+function initialPassengers(
+  hold: SeatHold,
+  purchaser: PurchaserIdentity | null
+): PassengerDraft[] {
+  if (hold.passengers.length === hold.seats.length) {
+    return hold.passengers.map((passenger) => ({
+      fullName: passenger.fullName,
+      dateOfBirth: passenger.dateOfBirth,
+      gender: passenger.gender as Gender,
+      isPurchaser: passenger.isPurchaser,
+    }))
+  }
+
+  const passengers = Array.from(
+    { length: Math.max(1, hold.seats.length) },
+    createPassenger
+  )
+
+  if (purchaser?.name) {
+    passengers[0] = { ...passengers[0], fullName: purchaser.name }
+  }
+
+  return passengers
+}
+
 /**
- * P-05 passenger details. Validation is client-side only and the draft never
- * leaves the browser: no booking, hold, or payment is created from this form.
+ * P-05 passenger details attached to a server-held booking. The hold owns the
+ * seats; this form only records who travels in them.
  */
 export function PassengerDetailsForm({
   train,
-  classOption,
-  classLabel,
-  passengerCount,
+  hold,
   purchaser,
 }: PassengerDetailsFormProps) {
   const router = useRouter()
-  const { draft, saveDraft } = useBookingDraft()
-
-  // Reuse a draft only when it belongs to this train, class, and party size.
-  const initialDraft =
-    draft &&
-    draft.trainId === train._id &&
-    draft.classCode === classOption.classCode &&
-    (draft.coachCode ?? "") === (classOption.coachCode ?? "") &&
-    draft.passengers.length === passengerCount
-      ? draft
-      : null
-
-  const [passengerValues, setPassengerValues] = useState<PassengerDraft[]>(
-    () => {
-      if (initialDraft) {
-        return initialDraft.passengers.map((passenger) => ({ ...passenger }))
-      }
-
-      const blankPassengers = Array.from(
-        { length: Math.max(1, passengerCount) },
-        createPassenger
-      )
-
-      if (purchaser?.name) {
-        blankPassengers[0] = {
-          ...blankPassengers[0],
-          fullName: purchaser.name,
-        }
-      }
-
-      return blankPassengers
-    }
+  const passengerCount = hold.seats.length
+  const [passengerValues, setPassengerValues] = useState<PassengerDraft[]>(() =>
+    initialPassengers(hold, purchaser)
   )
   const [contact, setContact] = useState<ContactDraft>(() =>
-    initialDraft
-      ? { ...initialDraft.contact }
+    hold.contact
+      ? { name: hold.contact.name, email: hold.contact.email }
       : { name: purchaser?.name ?? "", email: purchaser?.email ?? "" }
   )
   const [errors, setErrors] = useState<DraftErrors | null>(null)
+  const [serverError, setServerError] = useState<string | null>(null)
+  const [expired, setExpired] = useState(false)
+  const [pending, setPending] = useState(false)
+  const pendingRef = useRef(false)
 
   const duplicates = duplicatePassengerIndexes(passengerValues)
-  const fare = formatFare(classOption.fare)
+  const fare = formatMoneyMinor(hold.fareMinor)
+  const total = formatMoneyMinor(hold.totalMinor)
+  const coachQuery = hold.coachCode
+    ? `&coach=${encodeURIComponent(hold.coachCode)}`
+    : ""
   const seatsHref = `/trains/${train._id}/seats?class=${encodeURIComponent(
-    classOption.classCode
-  )}${classOption.coachCode ? `&coach=${encodeURIComponent(classOption.coachCode)}` : ""}&passengers=${passengerCount}`
+    hold.classCode
+  )}${coachQuery}&passengers=${passengerCount}`
 
   function updatePassenger(index: number, changes: Partial<PassengerDraft>) {
     setPassengerValues((current) =>
@@ -127,11 +127,13 @@ export function PassengerDetailsForm({
           }
         : current
     )
+    setServerError(null)
   }
 
   function updateContact(changes: Partial<ContactDraft>) {
     setContact((current) => ({ ...current, ...changes }))
     setErrors((current) => (current ? { ...current, contact: {} } : current))
+    setServerError(null)
   }
 
   function setPurchaser(index: number, checked: boolean) {
@@ -143,24 +145,21 @@ export function PassengerDetailsForm({
     )
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    const nextDraft: BookingDraft = {
-      trainId: train._id,
-      classCode: classOption.classCode,
-      coachCode: classOption.coachCode,
-      passengers: passengerValues.map((passenger) => ({
-        ...passenger,
-        fullName: passenger.fullName.trim(),
-      })),
-      contact: {
-        name: contact.name.trim(),
-        email: contact.email.trim(),
-      },
+    if (pendingRef.current || expired) return
+
+    const nextPassengers = passengerValues.map((passenger) => ({
+      ...passenger,
+      fullName: passenger.fullName.trim(),
+    }))
+    const nextContact = {
+      name: contact.name.trim(),
+      email: contact.email.trim(),
     }
 
-    const nextErrors = validateDraft(nextDraft)
+    const nextErrors = validatePassengers(nextPassengers, nextContact)
     setErrors(nextErrors)
 
     if (hasDraftErrors(nextErrors)) {
@@ -170,23 +169,111 @@ export function PassengerDetailsForm({
       return
     }
 
-    saveDraft(nextDraft)
-    router.push(`/trains/${train._id}/review`)
+    pendingRef.current = true
+    setPending(true)
+    setServerError(null)
+
+    try {
+      const updated = await saveHoldPassengers(hold.reference, {
+        passengers: nextPassengers.map((passenger) => ({
+          fullName: passenger.fullName,
+          dateOfBirth: passenger.dateOfBirth,
+          gender: passenger.gender as Gender,
+          isPurchaser: passenger.isPurchaser,
+        })),
+        contact: nextContact,
+      })
+
+      router.push(
+        `/trains/${train._id}/review?hold=${encodeURIComponent(
+          updated.reference
+        )}`
+      )
+    } catch (error) {
+      if (error instanceof SeatApiError) {
+        if (error.status === 401) {
+          router.push(
+            `/login?next=${encodeURIComponent(
+              `/trains/${train._id}/passengers?hold=${hold.reference}`
+            )}`
+          )
+          return
+        }
+
+        if (error.status === 410 || error.code === "hold_expired") {
+          setExpired(true)
+          return
+        }
+
+        setServerError(error.message)
+        return
+      }
+
+      setServerError(
+        "The passenger details could not be saved. Check your connection and try again."
+      )
+    } finally {
+      pendingRef.current = false
+      setPending(false)
+    }
   }
 
   return (
     <form
       noValidate
       onSubmit={submit}
+      aria-busy={pending}
       className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start"
     >
       <div className="flex flex-col gap-6">
         <JourneySummary
           train={train}
-          classLabel={classLabel}
-          coachCode={classOption.coachCode}
+          classLabel={hold.classLabel}
+          coachCode={hold.coachCode}
           changeHref={seatsHref}
         />
+
+        {expired || hold.remainingSeconds <= 0 ? (
+          <div
+            role="alert"
+            className="flex flex-col gap-3 rounded-lg border border-destructive/30 bg-danger-surface px-4 py-3 text-on-danger-surface sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="flex gap-3">
+              <TriangleAlert
+                aria-hidden="true"
+                className="mt-0.5 size-5 shrink-0"
+              />
+              <div className="flex flex-col gap-0.5">
+                <p className="font-label text-label-lg font-semibold">
+                  Your seat hold expired
+                </p>
+                <p className="font-label text-label-md">
+                  The seats were released and are available to other passengers.
+                  Choose them again to continue.
+                </p>
+              </div>
+            </div>
+            <Button
+              className="h-9 shrink-0 rounded-md px-3"
+              render={<Link href={seatsHref} />}
+            >
+              Choose seats
+            </Button>
+          </div>
+        ) : null}
+
+        {serverError ? (
+          <div
+            role="alert"
+            className="flex gap-3 rounded-lg border border-destructive/30 bg-danger-surface px-4 py-3 text-on-danger-surface"
+          >
+            <TriangleAlert
+              aria-hidden="true"
+              className="mt-0.5 size-5 shrink-0"
+            />
+            <p className="font-label text-label-md">{serverError}</p>
+          </div>
+        ) : null}
 
         {errors && hasDraftErrors(errors) ? (
           <div
@@ -233,6 +320,7 @@ export function PassengerDetailsForm({
           const nameId = `passenger-${index}-name`
           const dobId = `passenger-${index}-dob`
           const genderId = `passenger-${index}-gender`
+          const seat = hold.seats[index]
 
           return (
             <fieldset
@@ -246,6 +334,14 @@ export function PassengerDetailsForm({
                   <h2 className="font-title text-title-md text-foreground">
                     Passenger {index + 1}
                   </h2>
+                  {seat ? (
+                    <Badge
+                      variant="outline"
+                      className="h-6 rounded-md border-border px-2 font-mono text-label-sm text-foreground"
+                    >
+                      Seat {seat.displayLabel}
+                    </Badge>
+                  ) : null}
                   {passenger.isPurchaser ? (
                     <Badge className="h-6 rounded-full border-transparent bg-success-surface px-2.5 font-label text-label-sm text-on-success-surface">
                       Purchaser
@@ -258,10 +354,7 @@ export function PassengerDetailsForm({
                   ) : null}
                 </div>
                 <span className="font-label text-label-sm text-muted-foreground">
-                  {classLabel}
-                  {classOption.coachCode
-                    ? ` · Coach ${classOption.coachCode}`
-                    : ""}
+                  {hold.classLabel} · Coach {hold.coachCode}
                 </span>
               </div>
 
@@ -497,28 +590,25 @@ export function PassengerDetailsForm({
                 Step 3 of 4
               </p>
             </div>
-            <Badge className="h-6 shrink-0 rounded-full border-transparent bg-warning-surface px-2.5 font-label text-label-sm text-on-warning-surface">
-              No hold
-            </Badge>
+            <HoldCountdown
+              expiresAt={hold.expiresAt}
+              onExpired={() => setExpired(true)}
+            />
           </div>
 
           <dl className="flex flex-col gap-3 border-t border-border px-5 py-4 font-label text-label-md">
             <div className="flex items-center justify-between gap-3">
               <dt className="text-muted-foreground">Class</dt>
-              <dd className="text-right text-foreground">{classLabel}</dd>
+              <dd className="text-right text-foreground">{hold.classLabel}</dd>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-muted-foreground">
-                {classOption.coachCode ? "Coach" : "Seating"}
-              </dt>
-              <dd className="text-right text-foreground">
-                {classOption.coachCode ?? "Unassigned"}
-              </dd>
+              <dt className="text-muted-foreground">Coach</dt>
+              <dd className="text-right text-foreground">{hold.coachCode}</dd>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-muted-foreground">Route</dt>
-              <dd className="text-right text-foreground">
-                {train.origin || "—"} → {train.destination || "—"}
+              <dt className="text-muted-foreground">Seats</dt>
+              <dd className="text-right font-mono text-foreground">
+                {hold.seats.map((seat) => seat.displayLabel).join(", ")}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-3">
@@ -530,7 +620,7 @@ export function PassengerDetailsForm({
             <div className="flex items-center justify-between gap-3">
               <dt className="text-muted-foreground">Fare per seat</dt>
               <dd className="text-right text-foreground tabular-nums">
-                {fare ?? "Set at checkout"}
+                {fare ?? "—"}
               </dd>
             </div>
           </dl>
@@ -545,27 +635,37 @@ export function PassengerDetailsForm({
               className="absolute -top-2.5 -right-2.5 size-5 rounded-full border border-border bg-background"
             />
 
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex items-baseline justify-between gap-3">
               <span className="font-title text-title-md text-foreground">
                 Total
               </span>
-              <span className="text-right font-label text-label-sm text-muted-foreground">
-                Calculated at checkout
+              <span className="text-right font-label text-title-md text-foreground tabular-nums">
+                {total ?? "—"}
               </span>
             </div>
+            <p className="mt-1 text-right font-label text-label-sm text-muted-foreground">
+              Calculated by the server
+            </p>
 
-            <Button type="submit" className="mt-4 h-12 w-full rounded-md">
-              Continue to review
+            <Button
+              type="submit"
+              disabled={pending || expired}
+              className="mt-4 h-12 w-full gap-2 rounded-md"
+            >
+              {pending ? (
+                <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+              ) : null}
+              {pending ? "Saving details…" : "Continue to review"}
             </Button>
             <p className="mt-3 text-center font-label text-label-sm text-muted-foreground">
-              No seat is held and no payment is taken on this step.
+              Your seats stay held until the timer ends or you cancel.
             </p>
 
             <Link
               href={seatsHref}
               className="mt-3 inline-flex w-full items-center justify-center font-label text-label-lg text-primary hover:underline"
             >
-              Back to seats
+              Choose different seats
             </Link>
           </div>
         </div>

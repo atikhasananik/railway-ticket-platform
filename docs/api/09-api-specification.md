@@ -1,8 +1,8 @@
 # 09 — API Specification
 
 **Project:** Railway Ticket Booking System (working title)
-**Document status:** Draft for review — version 0.1
-**Date:** 2026-11-29
+**Document status:** Draft for review — version 0.13
+**Date:** 2026-12-07
 **Prepared by:** Senior Backend Architect
 **Inputs:** `02-requirements.md` v0.3, `03-user-stories.md` v0.1, `04-business-rules.md` v0.1, `05-workflows-and-edge-cases.md` v0.1, `06-ux-design.md` v0.1, `07-system-architecture.md` v0.2, `08-database-design.md` v0.1
 
@@ -525,6 +525,63 @@ Every error body uses `application/problem+json`:
 
 ---
 
+> **Implementation note (2026-12-07).** Dated `services`; `journey` segments do not exist in the
+> current catalogue, so the implemented endpoints below are scoped to a train document (`trains._id`)
+> and treat the whole run as one inventory unit. They replace 8.1/8.2 for the current UI. When
+> `services` and journey segments are introduced, the service-scoped contracts above become
+> authoritative and the train-scoped routes become an alias or are retired.
+
+### 8.3 GET /api/v1/trains/{id}/coaches
+
+| Attribute | Value |
+|---|---|
+| Method and URL | `GET /api/v1/trains/{id}/coaches` |
+| Purpose | Composition plus live availability for the P-04 seat map |
+| Authentication | Public |
+| Required role and permissions | None |
+| Request parameters | Path: `id` (train `_id`) |
+| Response | `200` `{ "data": { "trainId", "trainNumber", "trainName", "fareMinor", "currency", "classes": [ … ], "coaches": [ … ], "generatedAt" } }` |
+| Status codes | `200`, `404` |
+| Validation rules | Malformed or unknown `_id` → `404`; availability derived from `seatLegs` (`sold` → booked, unexpired `held` → held, expired holds free); seat docs with status `blocked`/`removed` are never sellable |
+| Possible error responses | `not_found` |
+
+Each coach carries `id`, `code`, `classCode`, `classLabel`, `sequence`, `seatCount`, `layout`,
+`counts` (`available`, `held`, `booked`, `blocked`), and `seats[]` with `id`, `seatNumber`,
+`displayLabel`, `row`, `column`, `position`, `berthType`, and live `status`
+(`available`, `held`, `booked`, `blocked`). `classes[]` aggregates seats per travel class and the
+same `fareMinor`; the fare is `trains.fare` converted to integer minor units until a fare
+schedule exists.
+
+### 8.4 POST /api/v1/trains/{id}/coaches
+
+| Attribute | Value |
+|---|---|
+| Method and URL | `POST /api/v1/trains/{id}/coaches` |
+| Purpose | Admin adds a coach and generates its seat documents |
+| Authentication | Admin |
+| Required role and permissions | Admin |
+| Request body | `{ "code": "A1", "classCode": "AC_BERTH", "seatCount": 32, "layout": { "rows": 8, "columns": 4, "aisleAfter": 2, "orientation": "forward" }, "sequence"?: 1 }` |
+| Response | `201` `{ "data": { "coach": { … }, "seatCount": 32 } }` |
+| Status codes | `201`, `400`, `401`, `403`, `404`, `409` |
+| Validation rules | Code matches `A1`/`B12`; `classCode` is one of `AC_BERTH`, `AC_SEAT`, `SNIGDHA`, `SHOVON_CHAIR`; `seatCount ≤ rows × columns`; unique `(trainId, code)` |
+| Possible error responses | `validation_failed`, `authentication_failed`, `forbidden`, `not_found`, `conflict` |
+
+### 8.5 PATCH /api/v1/trains/{id}/coaches/{coachId}
+
+| Attribute | Value |
+|---|---|
+| Method and URL | `PATCH /api/v1/trains/{id}/coaches/{coachId}` |
+| Purpose | Admin changes a coach class or removes it from sale |
+| Authentication | Admin |
+| Required role and permissions | Admin |
+| Request body | `{ "classCode"?: "SNIGDHA", "status"?: "active" \| "removed" }` |
+| Response | `200` `{ "data": { …coach } }` |
+| Status codes | `200`, `400`, `401`, `403`, `404`, `409` |
+| Validation rules | Removing a coach with sold or unexpired held legs → `409` |
+| Possible error responses | `validation_failed`, `authentication_failed`, `forbidden`, `not_found`, `conflict` |
+
+---
+
 ## 9. Search module
 
 ### 9.1 GET /api/v1/services
@@ -641,6 +698,76 @@ Every error body uses `application/problem+json`:
   "hold": { "state": "Held", "expiresAt": "2026-11-29T08:43:00Z" }
 }
 ```
+
+---
+
+> **Implementation note (2026-12-07).** The hold endpoints below are the current, narrower
+> implementation of 10.2: they claim seats before passenger details rather than accepting
+> passengers in the same request. `POST /api/v1/bookings` remains the target contract once
+> payment and journey segments exist. A hold is a booking in `Held` with `seatLegs`; there is no
+> separate holds collection. Expiry is ten minutes (provisional `CP-01`, see the decision log).
+
+### 10.3 POST /api/v1/holds
+
+| Attribute | Value |
+|---|---|
+| Method and URL | `POST /api/v1/holds` |
+| Purpose | Atomically claim one coach's seats for the signed-in passenger and start the hold timer |
+| Authentication | Passenger (session cookie) |
+| Required role and permissions | Signed-in user; the hold records them as `purchaserId` |
+| Request body | `{ "trainId": "…", "coachId": "…", "seatIds": ["…", "…"] }` |
+| Response | `201` `{ "data": { "reference", "state": "Held", "seats", "fareMinor", "totalMinor", "currency", "expiresAt", "remainingSeconds", … } }` |
+| Status codes | `201`, `400`, `401`, `409`, `422` |
+| Validation rules | 1..9 distinct seats per request (technical guard, not `CP-03`); every seat must belong to the coach and train and be `available`; train must be `active` and have a fare; totals computed by the server |
+| Possible error responses | `validation_failed`, `authentication_failed`, `resource_unavailable`, `fare_unavailable`, `state_not_permitted` |
+
+The unique `(trainId, seatId)` index on `seatLegs` is the concurrency guarantee. A failed
+multi-seat claim deletes its partial legs and returns `409` with one `errors[].message` per lost
+seat, e.g. `"C1-01 was just taken"`. Expired holds are taken over with a conditional update
+before an insert is attempted.
+
+### 10.4 GET /api/v1/holds/{reference}
+
+| Attribute | Value |
+|---|---|
+| Method and URL | `GET /api/v1/holds/{reference}` |
+| Purpose | Read the hold, its seats, passengers, and remaining time |
+| Authentication | Passenger (own), Operator, or Admin |
+| Required role and permissions | Owner or Operator/Admin read |
+| Response | `200` `{ "data": { …hold } }` |
+| Status codes | `200`, `401`, `403`, `404`, `410` |
+| Validation rules | An unexpired `Held` is returned; an elapsed hold is expired on read and returns `410 hold_expired` |
+| Possible error responses | `authentication_failed`, `forbidden`, `not_found`, `hold_expired`, `state_not_permitted` |
+
+### 10.5 PATCH /api/v1/holds/{reference}/passengers
+
+| Attribute | Value |
+|---|---|
+| Method and URL | `PATCH /api/v1/holds/{reference}/passengers` |
+| Purpose | Attach one passenger per held seat and the contact snapshot (P-05) |
+| Authentication | Passenger (own) |
+| Required role and permissions | Owner only |
+| Request body | `{ "passengers": [{ "fullName", "dateOfBirth", "gender", "isPurchaser"? }], "contact": { "name", "email" } }` |
+| Response | `200` `{ "data": { …hold } }` |
+| Status codes | `200`, `400`, `401`, `403`, `404`, `409`, `410` |
+| Validation rules | Passenger count must equal held seats; `dateOfBirth` is a real past date; names and contact validated by Zod; the hold must still be `Held` |
+| Possible error responses | `validation_failed`, `authentication_failed`, `forbidden`, `not_found`, `state_not_permitted`, `hold_expired` |
+
+### 10.6 DELETE /api/v1/holds/{reference}
+
+| Attribute | Value |
+|---|---|
+| Method and URL | `DELETE /api/v1/holds/{reference}` |
+| Purpose | Release held seats immediately |
+| Authentication | Passenger (own) |
+| Required role and permissions | Owner only |
+| Response | `200` `{ "data": { "reference", "state": "Cancelled" \| "Expired" } }` |
+| Status codes | `200`, `401`, `403`, `404`, `409` |
+| Validation rules | Repeated release is idempotent; a confirmed booking cannot be released here |
+| Possible error responses | `authentication_failed`, `forbidden`, `not_found`, `state_not_permitted` |
+
+A background sweeper expires elapsed holds every 30 seconds even when no user is active, and
+runs once at startup; the TTL index on `seatLegs.expiresAt` is only cleanup, not correctness.
 
 ---
 
@@ -1088,9 +1215,16 @@ the booking lifecycle lives in **Bookings** and **Payments**.
 | GET | `/api/v1/schedules/{code}` | Schedules | Detail |
 | GET | `/api/v1/services/{serviceId}/coaches` | Coaches and seats | Composition |
 | GET | `/api/v1/services/{serviceId}/coaches/{coachId}/seats` | Coaches and seats | Seat list |
+| GET | `/api/v1/trains/{id}/coaches` | Coaches and seats | Composition (train-scoped interim) |
+| POST | `/api/v1/trains/{id}/coaches` | Coaches and seats | Add coach |
+| PATCH | `/api/v1/trains/{id}/coaches/{coachId}` | Coaches and seats | Update coach |
 | GET | `/api/v1/services` | Search | Search journeys |
 | GET | `/api/v1/services/{serviceId}/availability` | Seat reservations | Availability |
 | POST | `/api/v1/bookings` | Seat reservations | Claim hold |
+| POST | `/api/v1/holds` | Seat reservations | Claim seats (interim) |
+| GET | `/api/v1/holds/{reference}` | Seat reservations | Read hold |
+| PATCH | `/api/v1/holds/{reference}/passengers` | Seat reservations | Attach passengers |
+| DELETE | `/api/v1/holds/{reference}` | Seat reservations | Release hold |
 | GET | `/api/v1/bookings/{ref}` | Bookings | Read |
 | GET | `/api/v1/bookings` | Bookings | Search (operator/admin) |
 | POST | `/api/v1/bookings/{ref}/cancel` | Bookings | Cancel |
@@ -1153,3 +1287,4 @@ the booking lifecycle lives in **Bookings** and **Payments**.
 | 0.10 | 2026-12-06 | `PATCH`/`DELETE` now keyed by Mongo `_id` (`/api/v1/trains/{id}`); rename `number` in body still checked for uniqueness; invalid `_id` → `404` | Backend |
 | 0.11 | 2026-12-06 | Added `GET /api/v1/trains/search` (public) with optional `from`, `to`, and `passengers` query filters applied in MongoDB; invalid `passengers` → `400 validation_failed` | Backend |
 | 0.12 | 2026-12-06 | Added `GET /api/v1/trains/{id}` (public) for the P-04 seat page; unknown/malformed `_id` → `404 not_found`; returns catalogue facts only, not seat availability | Backend |
+| 0.13 | 2026-12-07 | Implemented the seat-hold flow ahead of services: `GET /api/v1/trains/{id}/coaches` (composition plus live availability), Admin coach create/patch, and `POST`/`GET`/`PATCH`/`DELETE` under `/api/v1/holds` with a ten-minute provisional `CP-01` TTL, atomic `seatLegs` claims, expiry sweep, and RFC 7807 conflict labels | Backend |

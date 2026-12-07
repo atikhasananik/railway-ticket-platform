@@ -1,7 +1,6 @@
 /**
- * Client-side booking draft for the checkout steps. Nothing here is persisted:
- * the draft lives in the React tree for the current tab session and is cleared
- * on reload. No booking, hold, fare, or payment is created from it yet.
+ * Passenger form types and validation shared by the checkout steps. The
+ * server re-validates every field; this copy exists for immediate feedback.
  */
 
 export const GENDER_OPTIONS = [
@@ -23,14 +22,6 @@ export type PassengerDraft = {
 export type ContactDraft = {
   name: string
   email: string
-}
-
-export type BookingDraft = {
-  trainId: string
-  classCode: string
-  coachCode: string | null
-  passengers: PassengerDraft[]
-  contact: ContactDraft
 }
 
 export type PassengerField = "fullName" | "dateOfBirth" | "gender"
@@ -56,9 +47,12 @@ function todayIso(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
-/** Validates the draft. Used on submit; fields stay editable on failure. */
-export function validateDraft(draft: BookingDraft): DraftErrors {
-  const passengers = draft.passengers.map((passenger) => {
+/** Validates the passenger form. Used on submit; fields stay editable. */
+export function validatePassengers(
+  passengers: PassengerDraft[],
+  contact: ContactDraft
+): DraftErrors {
+  const passengerErrors = passengers.map((passenger) => {
     const errors: Partial<Record<PassengerField, string>> = {}
     const name = passenger.fullName.trim()
 
@@ -92,25 +86,25 @@ export function validateDraft(draft: BookingDraft): DraftErrors {
     return errors
   })
 
-  const contact: DraftErrors["contact"] = {}
-  const contactName = draft.contact.name.trim()
+  const contactErrors: DraftErrors["contact"] = {}
+  const contactName = contact.name.trim()
 
   if (!contactName) {
-    contact.name = "Enter a contact name."
+    contactErrors.name = "Enter a contact name."
   } else if (contactName.length < 2) {
-    contact.name = "Use at least 2 characters."
+    contactErrors.name = "Use at least 2 characters."
   } else if (contactName.length > 80) {
-    contact.name = "Use 80 characters or fewer."
+    contactErrors.name = "Use 80 characters or fewer."
   }
 
-  const email = draft.contact.email.trim()
+  const email = contact.email.trim()
   if (!email) {
-    contact.email = "Enter an email address."
+    contactErrors.email = "Enter an email address."
   } else if (!EMAIL_PATTERN.test(email)) {
-    contact.email = "Enter a valid email address."
+    contactErrors.email = "Enter a valid email address."
   }
 
-  return { passengers, contact }
+  return { passengers: passengerErrors, contact: contactErrors }
 }
 
 export function hasDraftErrors(errors: DraftErrors): boolean {

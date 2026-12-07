@@ -1,18 +1,31 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import Link from "next/link"
-import { Info, LockKeyhole, TriangleAlert } from "lucide-react"
-
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { formatFare } from "@/lib/trains/format"
+import { useRouter } from "next/navigation"
 import {
-  GENERAL_CLASS_CODE,
-  type SeatClassOption,
-} from "@/lib/trains/seat-classes"
+  CircleAlert,
+  Info,
+  Loader2,
+  RefreshCw,
+  Ticket,
+  TriangleAlert,
+} from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import { SeatApiError, createSeatHold, fetchComposition } from "@/lib/seats/api"
+import { formatMoneyMinor } from "@/lib/seats/format"
+import type {
+  CompositionClass,
+  CompositionCoach,
+  CompositionSeat,
+  SeatsError,
+  TrainComposition,
+} from "@/lib/seats/types"
 import type { TrainStatus } from "@/lib/trains/types"
 import { cn } from "@/lib/utils"
+
+import { SeatMap } from "./SeatMap"
 
 type SeatSelectionProps = {
   trainId: string
@@ -22,80 +35,89 @@ type SeatSelectionProps = {
   destination: string
   status: TrainStatus
   passengers: number
-  classes: SeatClassOption[]
+  composition: TrainComposition
   /** Class carried back from the passenger step, if any. */
   initialClassCode?: string
   initialCoachCode?: string
+  /** Seats kept across a sign-in redirect. */
+  initialSeatIds?: string[]
+  signedIn: boolean
 }
 
-/** One selectable class. Native radio input keeps arrow-key navigation. */
-function ClassOption({
+function toSeatsError(error: unknown, fallback: string): SeatsError {
+  if (error instanceof SeatApiError) {
+    return {
+      status: error.status,
+      title: fallback,
+      detail: error.message,
+      code: error.code,
+      messages: error.messages,
+    }
+  }
+
+  return {
+    status: 0,
+    title: fallback,
+    detail: "The seat service did not respond. Try again in a moment.",
+  }
+}
+
+function ClassCard({
   option,
   selected,
   onSelect,
 }: {
-  option: SeatClassOption
+  option: CompositionClass
   selected: boolean
   onSelect: () => void
 }) {
-  const fare = formatFare(option.fare)
-  const isGeneral = option.classCode === GENERAL_CLASS_CODE
+  const fare = formatMoneyMinor(option.fareMinor)
 
   return (
     <label className="block cursor-pointer">
       <input
         type="radio"
-        name="seat-class"
-        value={option.id}
+        name="travel-class"
+        value={option.classCode}
         checked={selected}
         onChange={onSelect}
         className="peer sr-only"
       />
       <span
         className={cn(
-          "flex items-center gap-3.5 rounded-lg border bg-background p-4 transition-colors sm:p-5",
+          "flex flex-col gap-3 rounded-lg border bg-background p-4 transition-colors sm:flex-row sm:items-center sm:justify-between sm:p-5",
           "peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2",
           selected
             ? "border-primary bg-primary/5"
             : "border-border hover:border-primary/50"
         )}
       >
-        <span
-          aria-hidden="true"
-          className={cn(
-            "flex size-5 shrink-0 items-center justify-center rounded-full border",
-            selected ? "border-primary" : "border-muted-foreground/40"
-          )}
-        >
-          {selected ? (
-            <span className="size-2.5 rounded-full bg-primary" />
-          ) : null}
-        </span>
+        <span className="flex min-w-0 items-start gap-3.5">
+          <span
+            aria-hidden="true"
+            className={cn(
+              "mt-1 flex size-5 shrink-0 items-center justify-center rounded-full border",
+              selected ? "border-primary" : "border-muted-foreground/40"
+            )}
+          >
+            {selected ? (
+              <span className="size-2.5 rounded-full bg-primary" />
+            ) : null}
+          </span>
 
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex flex-wrap items-center gap-2">
+          <span className="flex min-w-0 flex-col gap-1">
             <span className="font-title text-title-md text-foreground">
               {option.label}
             </span>
-            {option.coachCode ? (
-              <Badge
-                variant="outline"
-                className="h-5 rounded-md border-border px-2 font-label text-label-sm text-muted-foreground"
-              >
-                Coach {option.coachCode}
-              </Badge>
-            ) : null}
-          </span>
-          <span className="font-label text-label-md text-muted-foreground">
-            {isGeneral
-              ? `${option.seatCount ?? "—"} seats on this train`
-              : `${option.seatCount ?? "—"} seats in this coach`}
+            <span className="font-label text-label-md text-muted-foreground">
+              {option.available} of {option.seatCount} seats available
+            </span>
           </span>
         </span>
 
-        <span className="flex shrink-0 flex-col items-end gap-0.5">
+        <span className="flex shrink-0 flex-col items-start pl-8 sm:items-end sm:pl-0">
           <span className="font-label text-label-lg text-foreground tabular-nums">
-            {fare ?? "Set at checkout"}
+            {fare ?? "Fare at checkout"}
           </span>
           {fare ? (
             <span className="font-label text-label-sm text-muted-foreground">
@@ -108,10 +130,62 @@ function ClassOption({
   )
 }
 
+function CoachCard({
+  coach,
+  selected,
+  onSelect,
+}: {
+  coach: CompositionCoach
+  selected: boolean
+  onSelect: () => void
+}) {
+  return (
+    <label className="block cursor-pointer">
+      <input
+        type="radio"
+        name="coach"
+        value={coach.id}
+        checked={selected}
+        onChange={onSelect}
+        className="peer sr-only"
+      />
+      <span
+        className={cn(
+          "flex flex-col gap-2 rounded-lg border bg-background p-4 transition-colors",
+          "peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2",
+          selected
+            ? "border-primary bg-primary/5"
+            : "border-border hover:border-primary/50"
+        )}
+      >
+        <span className="flex items-center justify-between gap-3">
+          <span className="font-title text-title-md text-foreground">
+            Coach {coach.code}
+          </span>
+          <span
+            className={cn(
+              "rounded-full px-2 py-0.5 font-label text-label-sm tabular-nums",
+              coach.counts.available > 0
+                ? "bg-success-surface text-on-success-surface"
+                : "bg-danger-surface text-on-danger-surface"
+            )}
+          >
+            {coach.counts.available} available
+          </span>
+        </span>
+        <span className="font-label text-label-sm text-muted-foreground">
+          {coach.classLabel} · {coach.counts.held} held · {coach.counts.booked}{" "}
+          booked
+        </span>
+      </span>
+    </label>
+  )
+}
+
 /**
- * P-04 seat step, docs-compliant until DQ-10 is answered: the visitor picks a
- * class and continues to passenger details. No seat number is assigned and no
- * inventory is held until the booking engine exists.
+ * P-04 seat step. Classes and coaches come from the train's coach
+ * configuration; availability is derived by the backend. Selecting seats only
+ * changes local state; the server claims them when the visitor continues.
  */
 export function SeatSelection({
   trainId,
@@ -121,134 +195,453 @@ export function SeatSelection({
   destination,
   status,
   passengers,
-  classes,
+  composition,
   initialClassCode,
   initialCoachCode,
+  initialSeatIds,
+  signedIn,
 }: SeatSelectionProps) {
-  const initialOption =
-    classes.find(
-      (option) =>
-        option.classCode === (initialClassCode ?? "") &&
-        (option.coachCode ?? "") === (initialCoachCode ?? "")
-    ) ??
-    classes.find((option) => option.classCode === (initialClassCode ?? "")) ??
-    classes[0]
-
-  const [selectedId, setSelectedId] = useState(initialOption.id)
-  const selected =
-    classes.find((option) => option.id === selectedId) ?? classes[0]
-  const fare = formatFare(selected.fare)
+  const router = useRouter()
+  const partySize = Math.min(Math.max(1, passengers), 9)
   const retired = status === "retired"
-  const passengerHref = `/trains/${trainId}/passengers?class=${encodeURIComponent(
-    selected.classCode
-  )}${
-    selected.coachCode ? `&coach=${encodeURIComponent(selected.coachCode)}` : ""
-  }&passengers=${passengers}`
+
+  const firstClass =
+    composition.classes.find(
+      (option) => option.classCode === (initialClassCode ?? "")
+    ) ?? composition.classes[0]
+
+  const firstCoach =
+    composition.coaches.find(
+      (coach) =>
+        coach.classCode === (firstClass?.classCode ?? "") &&
+        coach.code === (initialCoachCode ?? "")
+    ) ??
+    composition.coaches.find(
+      (coach) => coach.classCode === (firstClass?.classCode ?? "")
+    ) ??
+    composition.coaches[0]
+
+  const [live, setLive] = useState(composition)
+  const [classCode, setClassCode] = useState(firstClass?.classCode ?? "")
+  const [coachId, setCoachId] = useState(firstCoach?.id ?? "")
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => {
+    const initial = new Set(initialSeatIds ?? [])
+    return (
+      firstCoach?.seats
+        .filter((seat) => initial.has(seat.id) && seat.status === "available")
+        .map((seat) => seat.id)
+        .slice(0, partySize) ?? []
+    )
+  })
+  const [pending, setPending] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
+  const [error, setError] = useState<SeatsError | null>(null)
+  const [conflict, setConflict] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const pendingRef = useRef(false)
+
+  const selectedClass =
+    live.classes.find((option) => option.classCode === classCode) ??
+    live.classes[0] ??
+    null
+  const classCoaches = live.coaches.filter(
+    (coach) => coach.classCode === selectedClass?.classCode
+  )
+  const selectedCoach =
+    classCoaches.find((coach) => coach.id === coachId) ??
+    classCoaches[0] ??
+    null
+  const selectedSeatSet = new Set(selectedIds)
+  const selectedSeats =
+    selectedCoach?.seats.filter((seat) => selectedSeatSet.has(seat.id)) ?? []
+  const remaining = Math.max(0, partySize - selectedIds.length)
+  const fare = formatMoneyMinor(live.fareMinor)
+  const totalMinor =
+    live.fareMinor === null ? null : live.fareMinor * selectedIds.length
+  const total = formatMoneyMinor(totalMinor)
+  const loginNext = `/trains/${trainId}/seats?class=${encodeURIComponent(
+    classCode
+  )}${selectedCoach ? `&coach=${encodeURIComponent(selectedCoach.code)}` : ""}&passengers=${partySize}&seats=${encodeURIComponent(
+    selectedIds.join(",")
+  )}`
+
+  function chooseClass(nextClass: string) {
+    setClassCode(nextClass)
+    setSelectedIds([])
+    setError(null)
+    setConflict(null)
+    setNotice(null)
+
+    const nextCoach = live.coaches.find(
+      (coach) => coach.classCode === nextClass
+    )
+    setCoachId(nextCoach?.id ?? "")
+  }
+
+  function chooseCoach(nextCoachId: string) {
+    setCoachId(nextCoachId)
+    setSelectedIds([])
+    setError(null)
+    setConflict(null)
+    setNotice(null)
+  }
+
+  function toggleSeat(seat: CompositionSeat) {
+    if (retired) return
+
+    setConflict(null)
+    setNotice(null)
+
+    if (selectedSeatSet.has(seat.id)) {
+      setSelectedIds(selectedIds.filter((id) => id !== seat.id))
+      return
+    }
+
+    if (seat.status !== "available") return
+
+    if (selectedIds.length >= partySize) {
+      setNotice(
+        `This booking is for ${partySize} passenger${
+          partySize === 1 ? "" : "s"
+        }. Deselect a seat before choosing another.`
+      )
+      return
+    }
+
+    setSelectedIds([...selectedIds, seat.id])
+  }
+
+  async function refreshSeats(quiet = false) {
+    setRefreshing(true)
+
+    try {
+      const next = await fetchComposition(trainId)
+      setLive(next)
+
+      const currentCoach = next.coaches.find(
+        (coach) => coach.id === selectedCoach?.id
+      )
+      const stillAvailable = new Set(
+        currentCoach?.seats
+          .filter((seat) => seat.status === "available")
+          .map((seat) => seat.id) ?? []
+      )
+
+      setSelectedIds((current) =>
+        current.filter((seatId) => stillAvailable.has(seatId))
+      )
+
+      if (!quiet) setNotice("Seat availability refreshed.")
+    } catch (refreshError) {
+      setError(toSeatsError(refreshError, "Could not refresh the seat map."))
+    } finally {
+      setRefreshing(false)
+    }
+  }
+
+  async function holdSeats() {
+    if (retired || !selectedCoach || remaining > 0) return
+
+    if (!signedIn) {
+      router.push(`/login?next=${encodeURIComponent(loginNext)}`)
+      return
+    }
+
+    if (pendingRef.current) return
+    pendingRef.current = true
+    setPending(true)
+    setError(null)
+    setConflict(null)
+    setNotice(null)
+
+    try {
+      const hold = await createSeatHold({
+        trainId,
+        coachId: selectedCoach.id,
+        seatIds: selectedIds,
+      })
+
+      router.push(
+        `/trains/${trainId}/passengers?hold=${encodeURIComponent(hold.reference)}`
+      )
+    } catch (holdError) {
+      if (holdError instanceof SeatApiError) {
+        if (holdError.status === 401) {
+          router.push(`/login?next=${encodeURIComponent(loginNext)}`)
+          return
+        }
+
+        if (holdError.status === 409) {
+          setConflict(holdError.message)
+          await refreshSeats(true)
+          return
+        }
+
+        setError(toSeatsError(holdError, "Could not hold those seats."))
+        return
+      }
+
+      setError(toSeatsError(holdError, "Could not hold those seats."))
+    } finally {
+      pendingRef.current = false
+      setPending(false)
+    }
+  }
+
+  if (live.classes.length === 0 || live.coaches.length === 0) {
+    return (
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">
+        <span className="flex size-11 items-center justify-center rounded-full bg-warning-surface text-on-warning-surface">
+          <Ticket aria-hidden="true" className="size-5" />
+        </span>
+        <h2 className="font-headline text-headline-sm text-foreground">
+          Seats are not configured for this train
+        </h2>
+        <p className="max-w-xl font-body text-body-md text-muted-foreground">
+          No coaches have been added to this train yet, so there is nothing to
+          hold. An administrator can add coaches and seats from the catalogue.
+        </p>
+        <div className="mt-1">
+          <Button
+            className="h-11 rounded-md px-5"
+            render={<Link href="/search" />}
+          >
+            Back to search
+          </Button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
       <div className="flex flex-col gap-6">
+        {retired ? (
+          <div className="flex gap-3 rounded-lg border border-amber/40 bg-warning-surface px-4 py-3 text-on-warning-surface">
+            <TriangleAlert
+              aria-hidden="true"
+              className="mt-0.5 size-5 shrink-0"
+            />
+            <p className="font-label text-label-md">
+              This train is retired, so seats cannot be held. The coach map is
+              shown for reference only.
+            </p>
+          </div>
+        ) : null}
+
         <section
           aria-labelledby="seat-class-heading"
-          className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6"
+          className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6"
         >
           <div className="flex flex-col gap-1">
             <h2
               id="seat-class-heading"
               className="font-title text-title-md text-foreground"
             >
-              Choose your class
+              1. Choose your class
             </h2>
             <p className="font-body text-label-md text-muted-foreground">
-              {classes.length === 1
-                ? "One seating option is recorded for this train."
-                : `${classes.length} classes are recorded for this train.`}
+              Classes come from this train&apos;s coach configuration.
             </p>
           </div>
 
-          {retired ? (
-            <div className="flex gap-3 rounded-lg border border-amber/40 bg-warning-surface px-4 py-3 text-on-warning-surface">
+          <fieldset className="flex flex-col gap-3">
+            <legend className="sr-only">Travel class</legend>
+            {live.classes.map((option) => (
+              <ClassCard
+                key={option.classCode}
+                option={option}
+                selected={option.classCode === selectedClass?.classCode}
+                onSelect={() => chooseClass(option.classCode)}
+              />
+            ))}
+          </fieldset>
+        </section>
+
+        <section
+          aria-labelledby="seat-coach-heading"
+          className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6"
+        >
+          <div className="flex flex-col gap-1">
+            <h2
+              id="seat-coach-heading"
+              className="font-title text-title-md text-foreground"
+            >
+              2. Choose a coach
+            </h2>
+            <p className="font-body text-label-md text-muted-foreground">
+              {selectedClass?.label ?? "This class"} has {classCoaches.length}{" "}
+              coach
+              {classCoaches.length === 1 ? "" : "es"} on this train.
+            </p>
+          </div>
+
+          {classCoaches.length === 0 ? (
+            <p className="rounded-lg border border-border bg-surface-subtle px-4 py-3 font-label text-label-md text-muted-foreground">
+              No coach is configured for this class.
+            </p>
+          ) : (
+            <fieldset className="grid gap-3 sm:grid-cols-2">
+              <legend className="sr-only">Coach</legend>
+              {classCoaches.map((coach) => (
+                <CoachCard
+                  key={coach.id}
+                  coach={coach}
+                  selected={coach.id === selectedCoach?.id}
+                  onSelect={() => chooseCoach(coach.id)}
+                />
+              ))}
+            </fieldset>
+          )}
+        </section>
+
+        <section
+          aria-labelledby="seat-map-heading"
+          className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex flex-col gap-1">
+              <h2
+                id="seat-map-heading"
+                className="font-title text-title-md text-foreground"
+              >
+                3. Choose your seats
+              </h2>
+              <p className="font-body text-label-md text-muted-foreground">
+                Select {partySize} seat{partySize === 1 ? "" : "s"} for this
+                booking.
+              </p>
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => refreshSeats()}
+              disabled={refreshing}
+              className="h-9 gap-2 rounded-md px-3"
+            >
+              <RefreshCw
+                aria-hidden="true"
+                className={cn("size-3.5", refreshing && "animate-spin")}
+              />
+              Refresh
+            </Button>
+          </div>
+
+          {selectedCoach ? (
+            <>
+              <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {[
+                  {
+                    label: "Available",
+                    value: selectedCoach.counts.available,
+                    tone: "text-on-success-surface bg-success-surface",
+                  },
+                  {
+                    label: "Selected",
+                    value: selectedSeats.length,
+                    tone: "text-on-info-surface bg-info-surface",
+                  },
+                  {
+                    label: "Held",
+                    value: selectedCoach.counts.held,
+                    tone: "text-on-warning-surface bg-warning-surface",
+                  },
+                  {
+                    label: "Booked",
+                    value: selectedCoach.counts.booked,
+                    tone: "text-on-danger-surface bg-danger-surface",
+                  },
+                ].map((stat) => (
+                  <div
+                    key={stat.label}
+                    className={cn("rounded-lg px-3 py-2", stat.tone)}
+                  >
+                    <dt className="font-label text-label-sm">{stat.label}</dt>
+                    <dd className="font-mono text-title-md tabular-nums">
+                      {stat.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+
+              <SeatMap
+                coach={selectedCoach}
+                selectedIds={selectedSeatSet}
+                onToggle={toggleSeat}
+                disabled={retired}
+              />
+            </>
+          ) : (
+            <p className="rounded-lg border border-border bg-surface-subtle px-4 py-3 font-label text-label-md text-muted-foreground">
+              Choose a class and coach to see its seat layout.
+            </p>
+          )}
+
+          {conflict ? (
+            <div
+              role="alert"
+              className="flex gap-3 rounded-lg border border-destructive/30 bg-danger-surface px-4 py-3 text-on-danger-surface"
+            >
               <TriangleAlert
                 aria-hidden="true"
                 className="mt-0.5 size-5 shrink-0"
               />
-              <p className="font-label text-label-md">
-                This train is retired, so it is not bookable. Its classes and
-                capacity are shown for reference.
-              </p>
+              <div className="flex flex-col gap-1">
+                <p className="font-label text-label-lg font-semibold">
+                  Seats changed while you were choosing
+                </p>
+                <p className="font-label text-label-md">{conflict}</p>
+                <p className="font-label text-label-sm">
+                  The map was refreshed and any unavailable seats were cleared.
+                  Pick another seat to continue.
+                </p>
+              </div>
             </div>
-          ) : (
+          ) : null}
+
+          {notice ? (
             <div className="flex gap-3 rounded-lg border border-border bg-info-surface px-4 py-3 text-on-info-surface">
               <Info aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-              <p className="font-label text-label-md">
-                Seat maps and live availability are not open yet. Choose a class
-                to continue to passenger details; no seat is assigned or held
-                here.
-              </p>
+              <p className="font-label text-label-md">{notice}</p>
             </div>
-          )}
-
-          <fieldset className="flex flex-col gap-3">
-            <legend className="sr-only">Travel class</legend>
-            {classes.map((option) => (
-              <ClassOption
-                key={option.id}
-                option={option}
-                selected={option.id === selected.id}
-                onSelect={() => setSelectedId(option.id)}
-              />
-            ))}
-          </fieldset>
-
-          {classes.length > 1 ? (
-            <p className="font-label text-label-sm text-muted-foreground">
-              This catalogue records one fare per train. Per-class fares are
-              confirmed at checkout.
-            </p>
           ) : null}
-        </section>
 
-        <section
-          aria-labelledby="seat-notes-heading"
-          className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6"
-        >
-          <h2
-            id="seat-notes-heading"
-            className="font-title text-title-md text-foreground"
-          >
-            Before you book
-          </h2>
-          <ul className="flex flex-col gap-2.5">
-            <li className="flex gap-2.5">
-              <span
-                aria-hidden="true"
-                className="mt-2 size-1 shrink-0 rounded-full bg-primary"
-              />
-              <p className="font-body text-label-md text-muted-foreground">
-                Seats are assigned per journey segment, not for the whole train
-                route.
-              </p>
-            </li>
-            <li className="flex gap-2.5">
-              <span
-                aria-hidden="true"
-                className="mt-2 size-1 shrink-0 rounded-full bg-primary"
-              />
-              <p className="font-body text-label-md text-muted-foreground">
-                The server checks availability when you reserve. This page does
-                not hold a seat.
-              </p>
-            </li>
-            <li className="flex gap-2.5">
-              <span
-                aria-hidden="true"
-                className="mt-2 size-1 shrink-0 rounded-full bg-primary"
-              />
-              <p className="font-body text-label-md text-muted-foreground">
-                Fares and totals are confirmed by the server at checkout.
-              </p>
-            </li>
-          </ul>
+          {error ? (
+            <div
+              role="alert"
+              className="flex flex-col gap-3 rounded-lg border border-destructive/30 bg-danger-surface px-4 py-3 text-on-danger-surface sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="flex gap-3">
+                <CircleAlert
+                  aria-hidden="true"
+                  className="mt-0.5 size-5 shrink-0"
+                />
+                <div className="flex flex-col gap-0.5">
+                  <p className="font-label text-label-lg font-semibold">
+                    {error.title}
+                  </p>
+                  <p className="font-label text-label-md">{error.detail}</p>
+                  {error.messages && error.messages.length > 0 ? (
+                    <ul className="list-inside list-disc font-label text-label-sm">
+                      {error.messages.map((message) => (
+                        <li key={message}>{message}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => refreshSeats()}
+                disabled={refreshing}
+                className="h-9 shrink-0 rounded-md px-3"
+              >
+                Try again
+              </Button>
+            </div>
+          ) : null}
         </section>
       </div>
 
@@ -263,22 +656,22 @@ export function SeatSelection({
                 {trainName} {trainNumber}
               </p>
             </div>
-            <Badge className="h-6 shrink-0 rounded-full border-transparent bg-warning-surface px-2.5 font-label text-label-sm text-on-warning-surface">
-              No hold
-            </Badge>
+            <span className="shrink-0 rounded-full bg-warning-surface px-2.5 py-1 font-label text-label-sm text-on-warning-surface">
+              No hold yet
+            </span>
           </div>
 
           <dl className="flex flex-col gap-3 border-t border-border px-5 py-4 font-label text-label-md">
             <div className="flex items-center justify-between gap-3">
               <dt className="text-muted-foreground">Class</dt>
-              <dd className="text-right text-foreground">{selected.label}</dd>
+              <dd className="text-right text-foreground">
+                {selectedClass?.label ?? "—"}
+              </dd>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-muted-foreground">
-                {selected.coachCode ? "Coach" : "Seating"}
-              </dt>
+              <dt className="text-muted-foreground">Coach</dt>
               <dd className="text-right text-foreground">
-                {selected.coachCode ?? "Unassigned"}
+                {selectedCoach?.code ?? "—"}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-3">
@@ -290,16 +683,52 @@ export function SeatSelection({
             <div className="flex items-center justify-between gap-3">
               <dt className="text-muted-foreground">Passengers</dt>
               <dd className="text-right text-foreground tabular-nums">
-                {passengers}
+                {partySize}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-3">
               <dt className="text-muted-foreground">Fare per seat</dt>
               <dd className="text-right text-foreground tabular-nums">
-                {fare ?? "Set at checkout"}
+                {fare ?? "Not priced"}
               </dd>
             </div>
           </dl>
+
+          <div className="flex flex-col gap-3 border-t border-border px-5 py-4">
+            <div className="flex items-center justify-between gap-3">
+              <span className="font-label text-label-md text-muted-foreground">
+                Seats
+              </span>
+              <span className="font-label text-label-sm text-muted-foreground tabular-nums">
+                {selectedSeats.length} of {partySize} selected
+              </span>
+            </div>
+
+            {selectedSeats.length > 0 ? (
+              <ul className="flex flex-wrap gap-1.5">
+                {selectedSeats.map((seat) => (
+                  <li key={seat.id}>
+                    <button
+                      type="button"
+                      onClick={() => toggleSeat(seat)}
+                      disabled={retired}
+                      aria-label={`Remove seat ${seat.displayLabel}`}
+                      className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-primary/5 px-2 py-1 font-mono text-xs text-primary hover:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    >
+                      {seat.displayLabel}
+                      <span aria-hidden="true" className="text-[10px]">
+                        ×
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="rounded-md border border-dashed border-border px-3 py-2 font-label text-label-sm text-muted-foreground">
+                Select seats on the map.
+              </p>
+            )}
+          </div>
 
           <div className="relative border-t border-dashed border-border px-5 py-4">
             <span
@@ -313,40 +742,54 @@ export function SeatSelection({
 
             <div className="flex items-start justify-between gap-3">
               <span className="font-title text-title-md text-foreground">
-                Amount due
+                Total
               </span>
               <span className="text-right font-label text-label-sm text-muted-foreground">
-                Calculated at checkout
+                {total ? (
+                  <span className="font-label text-title-md text-foreground tabular-nums">
+                    {total}
+                  </span>
+                ) : (
+                  "Calculated on hold"
+                )}
               </span>
             </div>
 
-            {retired ? (
-              <Button
-                type="button"
-                disabled
-                aria-describedby="seats-continue-reason"
-                className="mt-4 h-12 w-full gap-2 rounded-md"
-              >
-                <LockKeyhole aria-hidden="true" className="size-4" />
-                Continue to passengers
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                render={<Link href={passengerHref} />}
-                aria-describedby="seats-continue-reason"
-                className="mt-4 h-12 w-full rounded-md"
-              >
-                Continue to passengers
-              </Button>
-            )}
+            <Button
+              type="button"
+              onClick={holdSeats}
+              disabled={pending || retired || remaining > 0}
+              aria-describedby="seats-hold-reason"
+              className="mt-4 h-12 w-full gap-2 rounded-md"
+            >
+              {pending ? (
+                <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+              ) : null}
+              {pending
+                ? "Holding seats…"
+                : retired
+                  ? "Not bookable"
+                  : remaining > 0
+                    ? `Select ${remaining} more seat${remaining === 1 ? "" : "s"}`
+                    : signedIn
+                      ? "Hold seats and continue"
+                      : "Sign in and hold seats"}
+            </Button>
             <p
-              id="seats-continue-reason"
+              id="seats-hold-reason"
               className="mt-3 text-center font-label text-label-sm text-muted-foreground"
             >
               {retired
-                ? "This service is retired. Continue is unavailable."
-                : "Seat numbers are assigned when booking opens. Nothing is held yet."}
+                ? "This service is retired. Seats cannot be held."
+                : live.fareMinor === null
+                  ? "This train has no fare configured, so seats cannot be held."
+                  : signedIn
+                    ? "Holding locks these seats for 10 minutes while you enter passenger details."
+                    : "You will sign in first; your selected seats are kept in the link."}
+            </p>
+
+            <p className="mt-2 text-center font-label text-label-sm text-muted-foreground">
+              Availability is checked and held by the server.
             </p>
 
             <Link

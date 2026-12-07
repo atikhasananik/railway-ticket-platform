@@ -1,8 +1,8 @@
 # 08 — Database Design
 
 **Project:** Railway Ticket Booking System (working title)
-**Document status:** Draft for review — version 0.1
-**Date:** 2026-11-29
+**Document status:** Draft for review — version 0.3
+**Date:** 2026-12-07
 **Prepared by:** Senior Database Architect (MongoDB)
 **Inputs:** `02-requirements.md` v0.3, `03-user-stories.md` v0.1, `04-business-rules.md` v0.1, `05-workflows-and-edge-cases.md` v0.1, `06-ux-design.md` v0.1, `07-system-architecture.md` v0.2
 
@@ -816,6 +816,12 @@ train can run with different carriages.
   schemaVersion: 1
 }
 ```
+
+> **Implemented shape (2026-12-07).** Until `services` exist, coach documents use
+> `trainId` → `trains._id` instead of `serviceId`, `code` is a two-part coach code such as
+> `A1`, `B1`, or `D2`, and the unique index is `ux_coaches_train_code` on
+> `{ trainId: 1, code: 1 }`. The class codes in use are `AC_BERTH`, `AC_SEAT`, `SNIGDHA`,
+> and `SHOVON_CHAIR`. Seat documents are generated from `layout` by the server.
 
 ---
 
@@ -1830,6 +1836,13 @@ references `outbox._id`.
 
 ## 4. Journey-segment seat allocation
 
+> **Interim implementation note (2026-12-07).** Dated `services` and journey segments do not
+> exist in the current catalogue. The implemented inventory is scoped to the train document
+> (`trains._id`) stored in `trainId`, and one seat can be occupied once per run rather than once
+> per segment. `coaches`, `seats`, and `seatLegs` therefore carry `trainId` in place of
+> `serviceId`, and `seatLegs` has no `segmentIndex`. The segment model below remains the target
+> once services exist; do not treat the interim shape as a replacement.
+
 ### 4.1 Segment arithmetic
 
 Stops are numbered `0..n`. Segment `j` is the leg from stop `j-1` to stop `j`. A journey from
@@ -2445,3 +2458,4 @@ keep a per-service composition reference.
 |---|---|---|---|
 | 0.1 | 2026-11-29 | Initial physical model: 20 collections, segment-based seat legs, hold takeover, one active payment attempt, append-only audit, 20 example documents, ER diagrams, 17 recorded decisions | Database Architecture |
 | 0.2 | 2026-12-04 | `auditLogs.reason` no longer required for role and status changes; actor and before/after values are still recorded | Database Architecture |
+| 0.3 | 2026-12-07 | Recorded the interim train-scoped occupancy implementation: `coaches.trainId`, generated `seats`, hold-as-booking plus `seatLegs`, ten-minute provisional `CP-01`, and the segment model retained as the target | Database Architecture |

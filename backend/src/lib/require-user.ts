@@ -1,0 +1,39 @@
+import { fromNodeHeaders } from "better-auth/node";
+import type { Request, Response } from "express";
+
+import { auth } from "../modules/auth/auth.service.ts";
+import { sendProblem } from "./problem.ts";
+
+export type SessionUser = {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+};
+
+/**
+ * Returns the signed-in user, or sends the RFC 7807 error and returns null.
+ * Used by the hold endpoints, which need an owner for every claimed seat.
+ */
+export async function requireUser(
+  request: Request,
+  response: Response,
+): Promise<SessionUser | null> {
+  const session = await auth.api.getSession({
+    headers: fromNodeHeaders(request.headers),
+  });
+
+  if (!session) {
+    sendProblem(response, 401, "authentication_failed", "Sign in required", {
+      detail: "Sign in to select and hold seats.",
+    });
+    return null;
+  }
+
+  return {
+    id: session.user.id,
+    name: session.user.name ?? "",
+    email: session.user.email ?? "",
+    role: session.user.role ?? "Passenger",
+  };
+}

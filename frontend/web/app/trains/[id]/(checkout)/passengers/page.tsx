@@ -1,18 +1,15 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { ArrowLeft } from "lucide-react"
 import { notFound } from "next/navigation"
 
+import { HoldUnavailable } from "@/components/booking/HoldUnavailable"
 import { PassengerDetailsForm } from "@/components/booking/PassengerDetailsForm"
 import { CheckoutStepper } from "@/components/seats/CheckoutStepper"
+import { ReleaseHoldButton } from "@/components/booking/ReleaseHoldButton"
 import { SeatsUnavailable } from "@/components/seats/SeatsUnavailable"
 import { loadPurchaser } from "@/lib/auth-server"
+import { loadHold } from "@/lib/seats/server"
 import type { SearchParams } from "@/lib/search"
-import {
-  buildSeatClasses,
-  seatClassLabel,
-  type SeatClassOption,
-} from "@/lib/trains/seat-classes"
 import { loadTrainById } from "@/lib/trains/server"
 
 export const metadata: Metadata = {
@@ -30,36 +27,8 @@ function firstValue(value: string | string[] | undefined): string {
 }
 
 /**
- * Party size is chosen during search. The upper bound is a page guard, not a
- * policy limit; CP-03 will set the real booking limit.
- */
-function readPassengerCount(params: SearchParams): number {
-  const parsed = Number.parseInt(firstValue(params.passengers), 10)
-  if (!Number.isInteger(parsed) || parsed < 1) return 1
-  return Math.min(parsed, 9)
-}
-
-/** Match the class carried from the seat step, falling back to the first. */
-function resolveClass(
-  classes: SeatClassOption[],
-  classCode: string,
-  coachCode: string
-): SeatClassOption {
-  if (classCode) {
-    const matches = classes.filter((option) => option.classCode === classCode)
-    const exact = matches.find(
-      (option) => (option.coachCode ?? "") === coachCode
-    )
-    if (exact) return exact
-    if (matches[0]) return matches[0]
-  }
-
-  return classes[0]
-}
-
-/**
- * P-05 passenger details, step 3 of 4. The form validates in the browser and
- * keeps the draft in memory; no booking or inventory claim is created here.
+ * P-05 passenger details, step 3 of 4. The seats already belong to a
+ * server-side hold; this page only records who travels in them.
  */
 export default async function PassengersPage({
   params,
@@ -67,8 +36,36 @@ export default async function PassengersPage({
 }: PassengersPageProps) {
   const { id } = await params
   const query = await searchParams
-  const [result, purchaser] = await Promise.all([
+  const reference = firstValue(query.hold).trim()
+  const seatsHref = `/trains/${id}/seats`
+
+  if (!reference) {
+    return (
+      <div className="mx-auto flex w-full max-w-3xl flex-col px-5 py-16 sm:px-8">
+        <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">
+          <h1 className="font-headline text-headline-sm text-foreground">
+            No seat hold yet
+          </h1>
+          <p className="font-body text-body-md text-muted-foreground">
+            Choose your seats first. Your selection is held for ten minutes once
+            you continue from the seat map.
+          </p>
+          <div className="mt-2">
+            <Link
+              href={seatsHref}
+              className="inline-flex h-11 items-center rounded-md bg-primary px-5 font-label text-label-lg text-primary-foreground hover:bg-primary-dark"
+            >
+              Choose seats
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  const [result, holdResult, purchaser] = await Promise.all([
     loadTrainById(id),
+    loadHold(reference),
     loadPurchaser(),
   ])
 
@@ -77,28 +74,30 @@ export default async function PassengersPage({
     return <SeatsUnavailable error={result.error} />
   }
 
+  if (holdResult.error) {
+    return <HoldUnavailable error={holdResult.error} seatsHref={seatsHref} />
+  }
+
   const train = result.train
-  const classes = buildSeatClasses(train)
-  const option = resolveClass(
-    classes,
-    firstValue(query.class),
-    firstValue(query.coach)
-  )
-  const passengerCount = readPassengerCount(query)
-  const label = seatClassLabel(option.classCode)
-  const seatsHref = `/trains/${train._id}/seats?class=${encodeURIComponent(
-    option.classCode
-  )}${option.coachCode ? `&coach=${encodeURIComponent(option.coachCode)}` : ""}&passengers=${passengerCount}`
+  const hold = holdResult.hold
+
+  if (hold.trainId !== train._id) {
+    return (
+      <HoldUnavailable
+        error={{
+          status: 404,
+          title: "Hold not found",
+          detail: "This seat hold belongs to a different train.",
+          messages: [],
+        }}
+        seatsHref={seatsHref}
+      />
+    )
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-5 py-6 sm:px-8 sm:py-8">
-      <Link
-        href={seatsHref}
-        className="inline-flex w-fit items-center gap-2 rounded-md font-label text-label-lg text-primary hover:text-primary-dark focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
-      >
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        Back to seats
-      </Link>
+      <ReleaseHoldButton reference={hold.reference} href={seatsHref} />
 
       <header className="flex flex-col gap-1">
         <p className="font-label text-label-sm text-muted-foreground tabular-nums">
@@ -108,19 +107,15 @@ export default async function PassengersPage({
           Passenger details
         </h1>
         <p className="max-w-2xl font-body text-body-md text-muted-foreground">
-          Enter names exactly as they appear on the ID used at boarding.
+          Enter names exactly as they appear on the ID used at boarding. Seats{" "}
+          {hold.seats.map((seat) => seat.displayLabel).join(", ")} are held for
+          you.
         </p>
       </header>
 
       <CheckoutStepper current={3} />
 
-      <PassengerDetailsForm
-        train={train}
-        classOption={option}
-        classLabel={label}
-        passengerCount={passengerCount}
-        purchaser={purchaser}
-      />
+      <PassengerDetailsForm train={train} hold={hold} purchaser={purchaser} />
     </div>
   )
 }

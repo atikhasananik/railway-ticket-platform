@@ -1,7 +1,7 @@
 # Decision Log — Railway Ticket Booking System
 
-**Document status:** Draft for review — version 0.1
-**Date:** 2026-11-30
+**Document status:** Draft for review — version 0.2
+**Date:** 2026-12-07
 
 ---
 
@@ -41,4 +41,18 @@ Policy values (hold duration, refund percentages, quotas, purchase limits, reten
 
 ## 6. Status
 
-Draft for review — version 0.1. Awaiting review and approval.
+Draft for review — version 0.2. Awaiting review and approval.
+
+## 7. Provisional implementation decisions (2026-12-07)
+
+These unblocked the P-04/P-05/P-06 seat and checkout work. They are **provisional**: they
+describe what the implementation does today and must be replaced by the formal decision
+when the owning register (`DQ-*` / `CP-*`) is approved.
+
+| ID | Decision | Status | Notes |
+|---|---|---|---|
+| DQ-10 | Assigned seats, not class quotas | Provisionally decided | `coaches` hold the composition and generated `seats` are individually selectable. The quota alternative is not implemented. |
+| CP-01 | Seat hold time-to-live = 10 minutes | Provisional owner decision | Applies to `bookings.holdExpiresAt` and `seatLegs.expiresAt`; the UI countdown uses the server expiry. Replace with the baselined parameter when approved. |
+| Hold representation | A hold is a booking in `Held` plus its `seatLegs` | Implemented per 08 §3.12 | No separate `holds` or `reservations` collection; a second source of truth would drift. |
+| Inventory scope | One inventory unit per train run (`trains._id`) | Interim | Dated `services` and journey segments do not exist yet; whole-run occupancy stands in until they do. |
+| Fare source | `trains.fare` (whole BDT) converted to integer minor units | Interim | No class fare schedule (`fares`) exists; the server computes and returns every total. |

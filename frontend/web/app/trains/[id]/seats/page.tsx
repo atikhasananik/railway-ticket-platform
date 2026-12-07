@@ -7,14 +7,15 @@ import { CheckoutStepper } from "@/components/seats/CheckoutStepper"
 import { JourneyBanner } from "@/components/seats/JourneyBanner"
 import { SeatSelection } from "@/components/seats/SeatSelection"
 import { SeatsUnavailable } from "@/components/seats/SeatsUnavailable"
+import { loadPurchaser } from "@/lib/auth-server"
+import { loadComposition } from "@/lib/seats/server"
 import type { SearchParams } from "@/lib/search"
-import { buildSeatClasses } from "@/lib/trains/seat-classes"
 import { loadTrainById } from "@/lib/trains/server"
 
 export const metadata: Metadata = {
   title: "Choose your seats — Railway",
   description:
-    "Review the recorded classes, capacity, and fare for this train before booking.",
+    "Pick a class, coach, and available seats for this train. Seats are held by the server while you check out.",
 }
 
 type SeatsPageProps = {
@@ -35,10 +36,18 @@ function firstValue(value: string | string[] | undefined): string {
   return Array.isArray(value) ? (value[0] ?? "") : (value ?? "")
 }
 
+/** Seat ids kept in the URL across a sign-in redirect. */
+function readSeatIds(params: SearchParams): string[] {
+  return firstValue(params.seats)
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean)
+    .slice(0, 9)
+}
+
 /**
- * P-04 seat step, dynamic per train. Until DQ-10 is answered the page shows the
- * class and capacity the catalogue actually records and never invents seats,
- * availability, or totals. Continue is intentionally disabled.
+ * P-04 seat step, dynamic per train. Classes, coaches, seats, and live
+ * availability all come from the backend; the page never invents inventory.
  */
 export default async function SeatsPage({
   params,
@@ -47,16 +56,23 @@ export default async function SeatsPage({
   const { id } = await params
   const query = await searchParams
 
-  const result = await loadTrainById(id)
+  const [result, compositionResult, purchaser] = await Promise.all([
+    loadTrainById(id),
+    loadComposition(id),
+    loadPurchaser(),
+  ])
 
   if (!result.train) {
     if (result.error.status === 404) notFound()
     return <SeatsUnavailable error={result.error} />
   }
 
+  if (!compositionResult.composition) {
+    return <SeatsUnavailable error={compositionResult.error} />
+  }
+
   const train = result.train
   const passengers = readPassengers(query)
-  const classes = buildSeatClasses(train)
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-5 py-6 sm:px-8 sm:py-8">
@@ -76,8 +92,8 @@ export default async function SeatsPage({
           Choose your seats
         </h1>
         <p className="max-w-2xl font-body text-body-md text-muted-foreground">
-          Pick a class for this journey. Seat maps and live availability are not
-          open yet.
+          Pick a class and coach, then choose your seats. The server checks live
+          availability and holds them while you enter passenger details.
         </p>
       </header>
 
@@ -93,9 +109,11 @@ export default async function SeatsPage({
         destination={train.destination ?? ""}
         status={train.status}
         passengers={passengers}
-        classes={classes}
+        composition={compositionResult.composition}
         initialClassCode={firstValue(query.class)}
         initialCoachCode={firstValue(query.coach)}
+        initialSeatIds={readSeatIds(query)}
+        signedIn={purchaser !== null}
       />
     </div>
   )

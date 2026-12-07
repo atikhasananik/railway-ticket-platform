@@ -1,7 +1,7 @@
 # Screen Specification — Railway Ticket Booking System
 
-**Document status:** Draft for review — version 0.1
-**Date:** 2026-12-02
+**Document status:** Draft for review — version 0.5
+**Date:** 2026-12-07
 **Author:** Senior Product Designer / UI/UX Architect
 **Inputs:** `docs/agile/06-ux-design.md` v0.2, `docs/design/design-system.md`, `docs/requirements/02-requirements.md`, `docs/agile/04-business-rules.md`
 **Companion documents:** `docs/design/design-system.md`, `docs/design/google-stitch-prompt-pack.md`
@@ -477,6 +477,15 @@ and the fare pinned to the bottom.
 - The list view has identical validation and is not a degraded fallback.
 - Never imply a seat is available for the entire train route.
 
+**Implemented (2026-12-07).** P-04 ships at `/trains/[id]/seats` with real data: the class
+list, coach list, and seat map come from the train's coach configuration, and availability is
+server-derived from `seatLegs`. States are available, selected, held, booked/blocked, with a
+legend and live counts. Continuing calls `POST /api/v1/holds`; a `409` refreshes the map and
+clears lost seats, and a guest is sent to sign in with the selected seats preserved in `?seats=`.
+The countdown is display-only and never overrides the server. Automatic allocation, the
+"choose from list" alternative, and per-segment scoping are not implemented while journey
+segments do not exist; inventory is whole-run per train.
+
 ---
 
 ### 3.5 P-05 — Passenger details
@@ -539,6 +548,13 @@ Two columns: passenger cards (left, 1fr) and sticky order summary (right, 360 px
 - Do not collect data no requirement needs.
 - Mask identity numbers after entry and on review.
 - Preserve all input on failure.
+
+**Implemented (2026-12-07).** P-05 ships at `/trains/[id]/passengers?hold={reference}` and reads
+the server-side hold, so a reload keeps the seats. Each passenger block shows the seat held for
+it; the purchaser prefills the first name, contact name, and email. Submit validates locally,
+then calls `PATCH /api/v1/holds/{reference}/passengers`; the server re-validates and requires
+exactly one passenger per held seat. An expired hold shows a restart path, and a release action
+returns the seats immediately. Identity (DQ-17) and phone (DQ-22) fields remain omitted.
 
 ---
 
@@ -604,6 +620,13 @@ Two columns: passenger cards (left, 1fr) and sticky order summary (right, 360 px
 - The total is the server-computed value.
 - No card fields on this page.
 - The cancellation link is present but content may be blocked by DQ-29.
+
+**Implemented (2026-12-07).** P-06 ships at `/trains/[id]/review?hold={reference}`. The hold was
+already created on the seat step, so this page never creates one. It shows the live countdown,
+the passenger-to-seat assignments, contact details, and the server-computed fare and total,
+with a release action and a link back to passenger details. Expiry replaces the summary with a
+restart path. "Confirm and pay" stays disabled because the SSLCommerz handoff and
+server-verified confirmation do not exist yet; ticket issuance remains blocked.
 
 ---
 
@@ -1450,3 +1473,4 @@ product backlog and page register are updated.
 | 0.2 | 2026-12-04 | P-39 role and status changes use a simple confirmation without a reason field | Senior Product Designer / UI/UX Architect |
 | 0.3 | 2026-12-06 | Provisional class-and-capacity seat step shipped at `/trains/[id]/seats`; P-04 stays Conditional on DQ-10, with no seat numbers, no live availability, and Continue disabled until seat inventory and holds exist | Frontend |
 | 0.4 | 2026-12-07 | Provisional P-05 passenger and P-06 review screens shipped at `/trains/[id]/passengers` and `/trains/[id]/review`; validation and the draft are client-only, no booking/hold/payment/ticket is created, identity (DQ-17) and phone (DQ-22) fields are omitted, and Confirm and pay stays disabled until DQ-10, CP-01, CP-03, and the booking engine exist | Frontend |
+| 0.5 | 2026-12-07 | P-04 now uses the real coach/seat composition and live server availability; P-05 and P-06 read the server hold, show assigned seats, the countdown, and server totals, and release seats explicitly. Whole-run inventory is interim; payment and ticket issuance stay blocked | Frontend |
