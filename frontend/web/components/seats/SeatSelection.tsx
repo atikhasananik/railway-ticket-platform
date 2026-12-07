@@ -15,6 +15,7 @@ import type { TrainStatus } from "@/lib/trains/types"
 import { cn } from "@/lib/utils"
 
 type SeatSelectionProps = {
+  trainId: string
   trainNumber: string
   trainName: string
   origin: string
@@ -22,6 +23,9 @@ type SeatSelectionProps = {
   status: TrainStatus
   passengers: number
   classes: SeatClassOption[]
+  /** Class carried back from the passenger step, if any. */
+  initialClassCode?: string
+  initialCoachCode?: string
 }
 
 /** One selectable class. Native radio input keeps arrow-key navigation. */
@@ -106,10 +110,11 @@ function ClassOption({
 
 /**
  * P-04 seat step, docs-compliant until DQ-10 is answered: the visitor picks a
- * class, sees catalogue capacity and the server fare, and Continue stays
- * disabled because seat inventory and holds do not exist yet.
+ * class and continues to passenger details. No seat number is assigned and no
+ * inventory is held until the booking engine exists.
  */
 export function SeatSelection({
+  trainId,
   trainNumber,
   trainName,
   origin,
@@ -117,12 +122,28 @@ export function SeatSelection({
   status,
   passengers,
   classes,
+  initialClassCode,
+  initialCoachCode,
 }: SeatSelectionProps) {
-  const [selectedId, setSelectedId] = useState(classes[0].id)
+  const initialOption =
+    classes.find(
+      (option) =>
+        option.classCode === (initialClassCode ?? "") &&
+        (option.coachCode ?? "") === (initialCoachCode ?? "")
+    ) ??
+    classes.find((option) => option.classCode === (initialClassCode ?? "")) ??
+    classes[0]
+
+  const [selectedId, setSelectedId] = useState(initialOption.id)
   const selected =
     classes.find((option) => option.id === selectedId) ?? classes[0]
   const fare = formatFare(selected.fare)
   const retired = status === "retired"
+  const passengerHref = `/trains/${trainId}/passengers?class=${encodeURIComponent(
+    selected.classCode
+  )}${
+    selected.coachCode ? `&coach=${encodeURIComponent(selected.coachCode)}` : ""
+  }&passengers=${passengers}`
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
@@ -160,9 +181,9 @@ export function SeatSelection({
             <div className="flex gap-3 rounded-lg border border-border bg-info-surface px-4 py-3 text-on-info-surface">
               <Info aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
               <p className="font-label text-label-md">
-                Seat selection is not open yet, so no seat is assigned or held
-                here. The classes and capacity below come from the train
-                catalogue.
+                Seat maps and live availability are not open yet. Choose a class
+                to continue to passenger details; no seat is assigned or held
+                here.
               </p>
             </div>
           )}
@@ -243,7 +264,7 @@ export function SeatSelection({
               </p>
             </div>
             <Badge className="h-6 shrink-0 rounded-full border-transparent bg-warning-surface px-2.5 font-label text-label-sm text-on-warning-surface">
-              Not open
+              No hold
             </Badge>
           </div>
 
@@ -299,22 +320,33 @@ export function SeatSelection({
               </span>
             </div>
 
-            <Button
-              type="button"
-              disabled
-              aria-describedby="seats-continue-reason"
-              className="mt-4 h-12 w-full gap-2 rounded-md"
-            >
-              <LockKeyhole aria-hidden="true" className="size-4" />
-              Continue to passengers
-            </Button>
+            {retired ? (
+              <Button
+                type="button"
+                disabled
+                aria-describedby="seats-continue-reason"
+                className="mt-4 h-12 w-full gap-2 rounded-md"
+              >
+                <LockKeyhole aria-hidden="true" className="size-4" />
+                Continue to passengers
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                render={<Link href={passengerHref} />}
+                aria-describedby="seats-continue-reason"
+                className="mt-4 h-12 w-full rounded-md"
+              >
+                Continue to passengers
+              </Button>
+            )}
             <p
               id="seats-continue-reason"
               className="mt-3 text-center font-label text-label-sm text-muted-foreground"
             >
               {retired
                 ? "This service is retired. Continue is unavailable."
-                : "Booking is not open yet. Continue unlocks when seat selection and holds are available."}
+                : "Seat numbers are assigned when booking opens. Nothing is held yet."}
             </p>
 
             <Link

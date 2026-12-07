@@ -35,6 +35,15 @@ export function formatClassCode(code: string): string {
 }
 
 /**
+ * Display label for a class code from a saved draft. Keeps the neutral
+ * fallback consistent with the seat step.
+ */
+export function seatClassLabel(classCode: string): string {
+  if (!classCode || classCode === GENERAL_CLASS_CODE) return "General seating"
+  return formatClassCode(classCode)
+}
+
+/**
  * Turns a train's `defaultComposition` into selectable classes. When the
  * catalogue has no composition rows, the page falls back to a single neutral
  * "General seating" option built from the real `capacity`. No seat numbers or

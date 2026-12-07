@@ -31,6 +31,10 @@ function readPassengers(params: SearchParams): number {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : 1
 }
 
+function firstValue(value: string | string[] | undefined): string {
+  return Array.isArray(value) ? (value[0] ?? "") : (value ?? "")
+}
+
 /**
  * P-04 seat step, dynamic per train. Until DQ-10 is answered the page shows the
  * class and capacity the catalogue actually records and never invents seats,
@@ -77,11 +81,12 @@ export default async function SeatsPage({
         </p>
       </header>
 
-      <CheckoutStepper />
+      <CheckoutStepper current={2} />
 
       <JourneyBanner train={train} />
 
       <SeatSelection
+        trainId={train._id}
         trainNumber={train.number}
         trainName={train.name}
         origin={train.origin ?? ""}
@@ -89,6 +94,8 @@ export default async function SeatsPage({
         status={train.status}
         passengers={passengers}
         classes={classes}
+        initialClassCode={firstValue(query.class)}
+        initialCoachCode={firstValue(query.coach)}
       />
     </div>
   )
