@@ -42,11 +42,11 @@ export const heroHighlights: IconFeature[] = [
 ]
 
 export const popularRoutes: RouteCard[] = [
-  { route: "Dhaka → Chattogram", fare: "From ৳650" },
-  { route: "Dhaka → Sylhet", fare: "From ৳520" },
-  { route: "Dhaka → Rajshahi", fare: "From ৳580" },
-  { route: "Dhaka → Khulna", fare: "From ৳610" },
-  { route: "Dhaka → Rangpur", fare: "From ৳640" },
+  { from: "Dhaka", to: "Chittagong", fare: "From ৳650" },
+  { from: "Dhaka", to: "Sylhet", fare: "From ৳520" },
+  { from: "Dhaka", to: "Rajshahi", fare: "From ৳580" },
+  { from: "Dhaka", to: "Khulna", fare: "From ৳610" },
+  { from: "Dhaka", to: "Rangpur", fare: "From ৳640" },
 ]
 
 export const howItWorks: IconFeature[] = [

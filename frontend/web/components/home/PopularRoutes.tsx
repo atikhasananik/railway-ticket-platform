@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react"
 import { Reveal } from "@/components/animations/Reveal"
 import { Stagger, StaggerItem } from "@/components/animations/Stagger"
 import { popularRoutes } from "@/config/home"
+import { journeyQueryToSearchParams } from "@/lib/search"
 
 export function PopularRoutes() {
   return (
@@ -23,15 +24,19 @@ export function PopularRoutes() {
       </Reveal>
 
       <Stagger className="grid grid-cols-1 items-stretch gap-gutter-lg sm:grid-cols-2 lg:grid-cols-5">
-        {popularRoutes.map(({ route, fare }) => (
-          <StaggerItem key={route} className="h-full">
+        {popularRoutes.map(({ from, to, fare }) => (
+          <StaggerItem key={`${from}-${to}`} className="h-full">
             <Link
-              href="#journey-search"
+              href={`/search?${journeyQueryToSearchParams({
+                from,
+                to,
+                passengers: "1",
+              })}`}
               className="group flex h-full flex-col justify-between gap-gutter-lg rounded-lg border border-border bg-surface p-gutter-xl transition duration-200 hover:-translate-y-1 hover:border-primary motion-reduce:transition-none motion-reduce:hover:translate-y-0"
             >
               <div className="flex flex-col gap-1">
                 <span className="font-label text-label-lg text-on-surface">
-                  {route}
+                  {from} → {to}
                 </span>
                 <span className="font-label text-label-md text-muted-foreground tabular-nums">
                   {fare}

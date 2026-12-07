@@ -3,7 +3,8 @@ import type { LucideIcon } from "lucide-react"
 export type Tone = "success" | "info" | "neutral" | "warning"
 
 export type RouteCard = {
-  route: string
+  from: string
+  to: string
   fare: string
 }
 
