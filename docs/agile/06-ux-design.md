@@ -267,6 +267,7 @@ flowchart TD
 | P-21 | `/help` | Help | Public | Booking, payment, ticket, and refund answers | F |
 | P-22 | `/legal/[doc]` | Legal documents | Public | Terms, privacy, refund policy | C (DQ-29) |
 | P-23 | `/error`, `/not-found` | Error pages | Public | Explain a failure and offer recovery | F |
+| P-45 | `/about` | About | Public | Service statement, booking steps, security and payment, coverage | P |
 
 ### 2.3 Back-office page register
 
@@ -1725,3 +1726,4 @@ These are reversible design choices, recorded so they can be challenged in revie
 |---|---|---|---|
 | 0.1 | 2026-11-29 | Initial UX structure: navigation for three roles plus conditional inspection, 44 pages and routes, page responsibilities, 8 journeys, 19 forms, state model, responsive and accessibility specifications, 12 wireframes, 11 design decisions, 20 open UX questions | Product Design |
 | 0.2 | 2026-11-30 | Added §10.4 Component library: adoption map of design components to shadcn/ui components, product-specific components, composition rules, deferred items; scope note clarified | Product Design |
+| 0.3 | 2026-12-07 | Registered P-45 `/about` in the public page register at the owner's request; status stays provisional pending formal approval | Frontend |

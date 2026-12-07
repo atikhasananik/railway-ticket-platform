@@ -1434,7 +1434,7 @@ needs explicit approval before implementation.
 
 | # | Item | Current baseline | Proposed treatment | Status |
 |---|---|---|---|---|
-| 1 | About page | Not in register | `/about` (P-45); also in footer | P |
+| 1 | About page | Not in register | `/about` (P-45); also in footer. Registered in `06` §2.2 and shipped provisionally at the owner's request (2026-12-07) | P |
 | 2 | Trains management | `trains` collection exists; no page | `/admin/catalogue/trains` (P-46) | P |
 | 3 | Payments list | Payment data under booking detail | `/admin/payments` (P-47), read-only | P |
 | 4 | Tickets list | Ticket data under booking detail | `/admin/tickets` (P-48), read-only | P |
@@ -1445,7 +1445,8 @@ needs explicit approval before implementation.
 | 9 | 12-hour time | Brief says "where appropriate" | 24-hour timetables; 12-hour reminders | Resolved |
 | 10 | Dark mode | Not in v1 | Deferred | Resolved |
 
-Items 1–4 are scope additions. They are designed here but must not be implemented until the
+Items 1–4 are scope additions. P-45 was added to the page register in `06` §2.2 on 2026-12-07
+at the owner's request; items 2–4 remain unregistered and must not be implemented until the
 product backlog and page register are updated.
 
 ---
@@ -1474,3 +1475,4 @@ product backlog and page register are updated.
 | 0.3 | 2026-12-06 | Provisional class-and-capacity seat step shipped at `/trains/[id]/seats`; P-04 stays Conditional on DQ-10, with no seat numbers, no live availability, and Continue disabled until seat inventory and holds exist | Frontend |
 | 0.4 | 2026-12-07 | Provisional P-05 passenger and P-06 review screens shipped at `/trains/[id]/passengers` and `/trains/[id]/review`; validation and the draft are client-only, no booking/hold/payment/ticket is created, identity (DQ-17) and phone (DQ-22) fields are omitted, and Confirm and pay stays disabled until DQ-10, CP-01, CP-03, and the booking engine exist | Frontend |
 | 0.5 | 2026-12-07 | P-04 now uses the real coach/seat composition and live server availability; P-05 and P-06 read the server hold, show assigned seats, the countdown, and server totals, and release seats explicitly. Whole-run inventory is interim; payment and ticket issuance stay blocked | Frontend |
+| 0.6 | 2026-12-07 | P-21 Help shipped at `/help` with topic and FAQ filtering; P-45 About shipped provisionally at `/about` at the owner's request with illustrative route and fare examples. Public routes moved under the `(public-route)` layout, which now owns the header, footer, and mobile tab bar | Frontend |

@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { motion, useScroll, useSpring, useTransform } from "motion/react"
 import { useState } from "react"
 
@@ -25,7 +26,9 @@ function isCurrent(
   return itemHref === activeHref || activeOn?.includes(activeHref) === true
 }
 
-export function SiteHeader({ activeHref = "/" }: SiteHeaderProps) {
+export function SiteHeader({ activeHref }: SiteHeaderProps = {}) {
+  const pathname = usePathname()
+  const currentHref = activeHref ?? pathname ?? "/"
   const [hovered, setHovered] = useState<string | null>(null)
   const { scrollY } = useScroll()
   const elevation = useSpring(useTransform(scrollY, [0, 48], [0, 1]), {
@@ -44,7 +47,7 @@ export function SiteHeader({ activeHref = "/" }: SiteHeaderProps) {
   })
 
   const activeItem = primaryNav.find((item) =>
-    isCurrent(item.href, item.activeOn, activeHref)
+    isCurrent(item.href, item.activeOn, currentHref)
   )
   const indicatorHref = hovered ?? activeItem?.href
 
@@ -77,7 +80,7 @@ export function SiteHeader({ activeHref = "/" }: SiteHeaderProps) {
             onMouseLeave={() => setHovered(null)}
           >
             {primaryNav.map((item) => {
-              const current = isCurrent(item.href, item.activeOn, activeHref)
+              const current = isCurrent(item.href, item.activeOn, currentHref)
 
               return (
                 <Link

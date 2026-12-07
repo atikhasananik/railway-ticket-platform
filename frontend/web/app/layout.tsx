@@ -5,14 +5,11 @@ import {
   Noto_Sans_Bengali,
   Plus_Jakarta_Sans,
 } from "next/font/google"
+import { Toaster } from "sonner"
 
 import "./globals.css"
 import { MotionProvider } from "@/components/animations/MotionProvider"
 import { cn } from "@/lib/utils"
-import { Toaster } from "sonner"
-import { SiteFooter } from "@/components/layout/SiteFooter"
-import { MobileTabBar } from "@/components/layout/MobileTabBar"
-import { SiteHeader } from "@/components/layout/SiteHeader"
 
 const newsreader = Newsreader({
   subsets: ["latin"],
@@ -48,6 +45,11 @@ export const metadata: Metadata = {
     "Search trains, compare fares, and book Bangladesh Railway tickets with server-verified fares and digital tickets.",
 }
 
+/**
+ * Root document shell only: fonts, providers, and the toaster. Public chrome
+ * (header, footer, mobile tab bar) lives in the `(public-route)` group layout
+ * so auth and dashboard routes are not wrapped in the marketing navigation.
+ */
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -64,12 +66,9 @@ export default function RootLayout({
         "font-body antialiased"
       )}
     >
-      <body className="pb-16 md:pb-0">
+      <body>
         <MotionProvider>
-          <SiteHeader />
           {children}
-          <SiteFooter />
-      <MobileTabBar />
           <Toaster richColors position="bottom-right" />
         </MotionProvider>
       </body>

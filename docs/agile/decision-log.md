@@ -56,3 +56,4 @@ when the owning register (`DQ-*` / `CP-*`) is approved.
 | Hold representation | A hold is a booking in `Held` plus its `seatLegs` | Implemented per 08 §3.12 | No separate `holds` or `reservations` collection; a second source of truth would drift. |
 | Inventory scope | One inventory unit per train run (`trains._id`) | Interim | Dated `services` and journey segments do not exist yet; whole-run occupancy stands in until they do. |
 | Fare source | `trains.fare` (whole BDT) converted to integer minor units | Interim | No class fare schedule (`fares`) exists; the server computes and returns every total. |
+| Public route shell | Public routes live under the `(public-route)` App Router group | Implemented | The group layout owns the header, footer, and mobile tab bar; the root layout keeps only fonts, providers, and the toaster. `/about` (P-45) is shipped provisionally and its route/fare examples are labelled illustrative. |

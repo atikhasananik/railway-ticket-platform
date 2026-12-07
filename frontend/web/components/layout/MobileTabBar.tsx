@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { motion, useReducedMotion } from "motion/react"
 
 import { mobileTabs } from "@/config/navigation"
@@ -13,7 +14,9 @@ type MobileTabBarProps = {
   activeHref?: string
 }
 
-export function MobileTabBar({ activeHref = "/" }: MobileTabBarProps) {
+export function MobileTabBar({ activeHref }: MobileTabBarProps = {}) {
+  const pathname = usePathname()
+  const currentHref = activeHref ?? pathname ?? "/"
   const reduce = useReducedMotion()
   const navTransition = useReducedTransition({
     duration: 0.42,
@@ -35,7 +38,7 @@ export function MobileTabBar({ activeHref = "/" }: MobileTabBarProps) {
       className="fixed inset-x-0 bottom-0 z-20 grid h-16 grid-cols-4 border-t border-border bg-surface md:hidden"
     >
       {mobileTabs.map(({ label, href, icon: Icon }, index) => {
-        const current = href === activeHref
+        const current = href === currentHref
 
         return (
           <motion.div

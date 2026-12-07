@@ -228,9 +228,9 @@ export const footerColumns: FooterColumn[] = [
   {
     title: "Travel",
     links: [
-      { label: "Search trains", href: "#journey-search" },
-      { label: "Popular corridors", href: "#popular-routes" },
-      { label: "Travel classes", href: "#travel-classes" },
+      { label: "Search trains", href: "/#journey-search" },
+      { label: "Popular corridors", href: "/#popular-routes" },
+      { label: "Travel classes", href: "/#travel-classes" },
       { label: "About Bangladesh Railway", href: "/about" },
     ],
   },
