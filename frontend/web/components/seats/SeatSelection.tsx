@@ -13,6 +13,13 @@ import {
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { SeatApiError, createSeatHold, fetchComposition } from "@/lib/seats/api"
 import { formatMoneyMinor } from "@/lib/seats/format"
 import type {
@@ -26,6 +33,20 @@ import type { TrainStatus } from "@/lib/trains/types"
 import { cn } from "@/lib/utils"
 
 import { SeatMap } from "./SeatMap"
+
+/**
+ * Matches the search page's party-size options. `CP-03` is still unset, so this
+ * is a UI ceiling, not a policy value; the backend independently guards at 9.
+ */
+const MAX_PARTY_SIZE = 4
+
+const passengerOptions = Array.from({ length: MAX_PARTY_SIZE }, (_, index) => {
+  const value = String(index + 1)
+  return {
+    value,
+    label: `${value} ${value === "1" ? "passenger" : "passengers"}`,
+  }
+})
 
 type SeatSelectionProps = {
   trainId: string
@@ -202,7 +223,6 @@ export function SeatSelection({
   signedIn,
 }: SeatSelectionProps) {
   const router = useRouter()
-  const partySize = Math.min(Math.max(1, passengers), 9)
   const retired = status === "retired"
 
   const firstClass =
@@ -224,6 +244,9 @@ export function SeatSelection({
   const [live, setLive] = useState(composition)
   const [classCode, setClassCode] = useState(firstClass?.classCode ?? "")
   const [coachId, setCoachId] = useState(firstCoach?.id ?? "")
+  const [partySize, setPartySize] = useState(() =>
+    Math.min(Math.max(1, passengers), MAX_PARTY_SIZE)
+  )
   const [selectedIds, setSelectedIds] = useState<string[]>(() => {
     const initial = new Set(initialSeatIds ?? [])
     return (
@@ -286,6 +309,41 @@ export function SeatSelection({
     setNotice(null)
   }
 
+  /**
+   * Party size can be changed on this step, not only in the search. Increasing
+   * it keeps the current seats; decreasing it trims the extra ones so the
+   * selection always matches the number of passengers.
+   */
+  function changePartySize(value: string | null) {
+    const parsed = Number.parseInt(value ?? "", 10)
+    if (!Number.isInteger(parsed)) return
+
+    const next = Math.min(Math.max(1, parsed), MAX_PARTY_SIZE)
+    if (next === partySize) return
+
+    const removed = Math.max(0, selectedIds.length - next)
+    setPartySize(next)
+    setSelectedIds(selectedIds.slice(0, next))
+    setConflict(null)
+    setError(null)
+    setNotice(
+      removed > 0
+        ? `Removed ${removed} selected seat${
+            removed === 1 ? "" : "s"
+          } because this booking is now for ${next} passenger${
+            next === 1 ? "" : "s"
+          }.`
+        : null
+    )
+
+    // Keep the address bar and any reload or sign-in redirect consistent.
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href)
+      url.searchParams.set("passengers", String(next))
+      window.history.replaceState(null, "", url)
+    }
+  }
+
   function toggleSeat(seat: CompositionSeat) {
     if (retired) return
 
@@ -303,7 +361,7 @@ export function SeatSelection({
       setNotice(
         `This booking is for ${partySize} passenger${
           partySize === 1 ? "" : "s"
-        }. Deselect a seat before choosing another.`
+        }. Increase the passenger count above, or deselect a seat before choosing another.`
       )
       return
     }
@@ -526,6 +584,36 @@ export function SeatSelection({
               />
               Refresh
             </Button>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-subtle px-4 py-3">
+            <label htmlFor="seat-party-size" className="flex flex-col gap-0.5">
+              <span className="font-label text-label-lg text-foreground">
+                Passengers
+              </span>
+              <span className="font-label text-label-sm text-muted-foreground">
+                Choose how many seats you need
+              </span>
+            </label>
+            <Select
+              items={passengerOptions}
+              value={String(partySize)}
+              onValueChange={changePartySize}
+            >
+              <SelectTrigger
+                id="seat-party-size"
+                className="h-10 w-40 rounded-md data-[size=default]:h-10"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {passengerOptions.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {selectedCoach ? (
