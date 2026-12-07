@@ -1,13 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import {
-  ArrowLeftRight,
-  CalendarDays,
-  Circle,
-  MapPin,
-  Search,
-} from "lucide-react"
+import { ArrowLeftRight, Circle, MapPin, Search } from "lucide-react"
 import { motion, useReducedMotion } from "motion/react"
 
 import { easing } from "@/lib/motion/tokens"
@@ -20,7 +14,7 @@ const iconClass =
 
 export function SearchCard() {
   const [from, setFrom] = useState("Dhaka")
-  const [to, setTo] = useState("Chattogram")
+  const [to, setTo] = useState("Chittagong")
   const [swaps, setSwaps] = useState(0)
   const reduce = useReducedMotion()
 
@@ -49,7 +43,7 @@ export function SearchCard() {
         <form
           action="/search"
           method="get"
-          className="grid grid-cols-1 items-end gap-gutter-lg lg:grid-cols-[1fr_44px_1fr_185px_125px_auto]"
+          className="grid grid-cols-1 items-end gap-gutter-lg lg:grid-cols-[1fr_44px_1fr_125px_auto]"
         >
           <label className="flex flex-col gap-2">
             <span className="font-label text-label-lg text-on-surface">
@@ -106,22 +100,6 @@ export function SearchCard() {
                 onChange={(event) => setTo(event.target.value)}
                 aria-label="To station"
                 className={`${fieldClass} pl-10`}
-              />
-            </div>
-          </label>
-
-          <label className="flex flex-col gap-2">
-            <span className="font-label text-label-lg text-on-surface">
-              Journey date
-            </span>
-            <div className="relative flex items-center">
-              <CalendarDays className={iconClass} aria-hidden="true" />
-              <input
-                type="text"
-                name="date"
-                defaultValue="Sat, 29 Nov 2026"
-                aria-label="Journey date"
-                className={`${fieldClass} pl-10 tabular-nums`}
               />
             </div>
           </label>
