@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ObjectId } from "mongodb";
 
 import { db } from "../../config/db.ts";
+import { coachConfigSchema } from "../coach/coach.model.ts";
 
 export const trainStatuses = ["active", "retired"] as const;
 export type TrainStatus = (typeof trainStatuses)[number];
@@ -98,7 +99,45 @@ const trainFieldsSchema = z.strictObject({
   capacity: z.number().int().min(1, "Capacity must be at least 1"),
 });
 
-export const createTrainSchema = trainFieldsSchema;
+export const createTrainSchema = trainFieldsSchema
+  .omit({ capacity: true })
+  .extend({
+    // Capacity is derived from the submitted coaches. It stays accepted so a
+    // stale client can be rejected instead of silently producing a mismatch.
+    capacity: z.number().int().min(1).optional(),
+    coaches: z
+      .array(coachConfigSchema)
+      .min(1, "Add at least one coach")
+      .max(30, "A train may have at most 30 coaches"),
+  })
+  .superRefine((train, context) => {
+    const seenCodes = new Set<string>();
+    let totalSeats = 0;
+
+    train.coaches.forEach((coach, index) => {
+      totalSeats += coach.seatCount;
+
+      if (seenCodes.has(coach.code)) {
+        context.addIssue({
+          code: "custom",
+          message: `Coach ${coach.code} appears more than once`,
+          path: ["coaches", index, "code"],
+        });
+      }
+      seenCodes.add(coach.code);
+    });
+
+    if (train.capacity !== undefined && train.capacity !== totalSeats) {
+      context.addIssue({
+        code: "custom",
+        message: `Capacity must equal the ${totalSeats} configured seats`,
+        path: ["capacity"],
+      });
+    }
+  });
+
+/** Body accepted by `POST /api/v1/trains` after validation. */
+export type CreateTrainInput = z.infer<typeof createTrainSchema>;
 
 /** Body accepted by `PATCH /api/v1/trains/:number` (admin update; partial). */
 export const updateTrainSchema = trainFieldsSchema

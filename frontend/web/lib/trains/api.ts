@@ -1,4 +1,9 @@
-import type { Train, TrainInput, TrainUpdate } from "./types"
+import type {
+  Train,
+  TrainCreateInput,
+  TrainCreateMeta,
+  TrainUpdate,
+} from "./types"
 
 /**
  * The Express backend. The browser calls it directly; `backend/src/app.ts`
@@ -11,6 +16,15 @@ const backendUrl =
 /** Reads the error message from an RFC 7807 response. */
 async function errorMessage(response: Response, fallback: string) {
   const body = await response.json().catch(() => null)
+
+  if (Array.isArray(body?.errors) && body.errors.length > 0) {
+    const messages = body.errors
+      .map((issue: { message?: string }) => issue.message)
+      .filter((message: unknown): message is string => Boolean(message))
+
+    if (messages.length > 0) return messages.slice(0, 3).join(" ")
+  }
+
   return typeof body?.detail === "string" ? body.detail : fallback
 }
 
@@ -30,8 +44,10 @@ export async function fetchTrains(): Promise<Train[]> {
   return body.data ?? []
 }
 
-/** Sends a train insert to the Express API (09 §5). */
-export async function createTrain(input: TrainInput): Promise<Train> {
+/** Sends a train insert with its coach and seat composition (09 §5.2). */
+export async function createTrain(
+  input: TrainCreateInput
+): Promise<{ train: Train; meta: TrainCreateMeta | null }> {
   const response = await fetch(`${backendUrl}/api/v1/trains`, {
     method: "POST",
     headers: {
@@ -47,12 +63,15 @@ export async function createTrain(input: TrainInput): Promise<Train> {
     throw new Error(await errorMessage(response, "Could not add the train."))
   }
 
-  const body = (await response.json()) as { data?: Train }
+  const body = (await response.json()) as {
+    data?: Train
+    meta?: TrainCreateMeta
+  }
   if (!body.data) {
     throw new Error("Could not add the train.")
   }
 
-  return body.data
+  return { train: body.data, meta: body.meta ?? null }
 }
 
 /** Sends a partial train update to the Express API (09 §5), keyed by `_id`. */

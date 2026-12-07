@@ -129,7 +129,62 @@ export const updateCoachSchema = z.strictObject({
   status: z.enum(coachStatuses).optional(),
 });
 
+/**
+ * A seat number is a positive whole number written without leading zeroes.
+ * `01` and `1` therefore describe the same seat and cannot both be used.
+ */
+const seatNumberValue = z
+  .string()
+  .trim()
+  .regex(/^[0-9]{1,3}$/, "Seat numbers must be whole numbers from 1 to 999")
+  .transform((value) => String(Number(value)))
+  .refine((value) => Number(value) >= 1, "Seat numbers start at 1");
+
+/**
+ * One coach in a train's composition, accepted by the Add Train form. The
+ * standalone coach endpoint takes the same identity fields plus an explicit
+ * layout.
+ *
+ * When `seatNumbers` is omitted the server generates `1..seatCount`; when it
+ * is supplied it must list exactly `seatCount` distinct values.
+ */
+export const coachConfigSchema = z
+  .strictObject({
+    code: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z][0-9]{1,2}$/, "Coach code looks like A1 or B12"),
+    classCode: z.enum(travelClassCodes),
+    seatCount: z.number().int().min(1).max(120),
+    seatNumbers: z.array(seatNumberValue).min(1).max(120).optional(),
+  })
+  .superRefine((coach, context) => {
+    if (!coach.seatNumbers) return;
+
+    if (coach.seatNumbers.length !== coach.seatCount) {
+      context.addIssue({
+        code: "custom",
+        message: `Provide exactly ${coach.seatCount} seat numbers`,
+        path: ["seatNumbers"],
+      });
+    }
+
+    const seen = new Set<string>();
+    coach.seatNumbers.forEach((seatNumber, index) => {
+      if (seen.has(seatNumber)) {
+        context.addIssue({
+          code: "custom",
+          message: `Seat ${seatNumber} is listed more than once`,
+          path: ["seatNumbers", index],
+        });
+      }
+      seen.add(seatNumber);
+    });
+  });
+
 export type CreateCoachInput = z.infer<typeof createCoachSchema>;
+export type CoachConfigInput = z.infer<typeof coachConfigSchema>;
 export type UpdateCoachInput = z.infer<typeof updateCoachSchema>;
 
 export const coaches = () => db.collection<ICoach>("coaches");

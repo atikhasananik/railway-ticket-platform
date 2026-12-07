@@ -1,6 +1,6 @@
 # Screen Specification — Railway Ticket Booking System
 
-**Document status:** Draft for review — version 0.5
+**Document status:** Draft for review — version 0.7
 **Date:** 2026-12-07
 **Author:** Senior Product Designer / UI/UX Architect
 **Inputs:** `docs/agile/06-ux-design.md` v0.2, `docs/design/design-system.md`, `docs/requirements/02-requirements.md`, `docs/agile/04-business-rules.md`
@@ -1312,7 +1312,7 @@ requires a reason and is audited. Secrets and API keys are never displayed.
 | Region | Content |
 |---|---|
 | List | Train name, number, type, classes, default coach composition, status |
-| Form | Name, number, type, classes, composition |
+| Form | Name, number, type, classes, and Coach & Seat Configuration: dynamic coaches with coach number, class, seat count, and automatic or custom seat numbers. Capacity is derived from the configured seats |
 | Detail | Services using the train, composition history |
 | Status | P — requires page-register approval; the `trains` collection exists |
 
@@ -1476,3 +1476,4 @@ product backlog and page register are updated.
 | 0.4 | 2026-12-07 | Provisional P-05 passenger and P-06 review screens shipped at `/trains/[id]/passengers` and `/trains/[id]/review`; validation and the draft are client-only, no booking/hold/payment/ticket is created, identity (DQ-17) and phone (DQ-22) fields are omitted, and Confirm and pay stays disabled until DQ-10, CP-01, CP-03, and the booking engine exist | Frontend |
 | 0.5 | 2026-12-07 | P-04 now uses the real coach/seat composition and live server availability; P-05 and P-06 read the server hold, show assigned seats, the countdown, and server totals, and release seats explicitly. Whole-run inventory is interim; payment and ticket issuance stay blocked | Frontend |
 | 0.6 | 2026-12-07 | P-21 Help shipped at `/help` with topic and FAQ filtering; P-45 About shipped provisionally at `/about` at the owner's request with illustrative route and fare examples. Public routes moved under the `(public-route)` layout, which now owns the header, footer, and mobile tab bar | Frontend |
+| 0.7 | 2026-12-07 | P-46 Add Train now includes the Coach & Seat Configuration section: dynamic coaches, class, seat count, automatic or custom seat numbers, and derived capacity | Frontend |

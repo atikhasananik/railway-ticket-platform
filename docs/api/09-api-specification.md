@@ -1,7 +1,7 @@
 # 09 — API Specification
 
 **Project:** Railway Ticket Booking System (working title)
-**Document status:** Draft for review — version 0.13
+**Document status:** Draft for review — version 0.14
 **Date:** 2026-12-07
 **Prepared by:** Senior Backend Architect
 **Inputs:** `02-requirements.md` v0.3, `03-user-stories.md` v0.1, `04-business-rules.md` v0.1, `05-workflows-and-edge-cases.md` v0.1, `06-ux-design.md` v0.1, `07-system-architecture.md` v0.2, `08-database-design.md` v0.1
@@ -391,11 +391,13 @@ Every error body uses `application/problem+json`:
 | Purpose | Insert a new train into the catalogue (P-46 insert form) |
 | Authentication | Admin |
 | Required role and permissions | Admin |
-| Request parameters | Body: `number` (1–6 characters), `name`, `operatorName`, `origin`, `destination`, `departureTime`, `arrivalTime`, `fare` (integer BDT ≥ 0), `capacity` (integer ≥ 1) |
-| Response | `201` `{ "data": { … } }` — the created train, with `status: "active"`, empty `defaultComposition`, and `schemaVersion: 1` |
+| Request parameters | Body: `number` (1–6 characters), `name`, `operatorName`, `origin`, `destination`, `departureTime`, `arrivalTime`, `fare` (integer BDT ≥ 0), optional `capacity` (integer ≥ 1), and `coaches` (1–30 entries). Each coach has `code` (`A1`/`B12`), `classCode` (`AC_BERTH`, `AC_SEAT`, `SNIGDHA`, or `SHOVON_CHAIR`), `seatCount` (integer 1–120), and optional `seatNumbers` (1–120 whole numbers from 1–999, unique within the coach). Omit `seatNumbers` to have the server generate `1..seatCount`. |
+| Response | `201` `{ "data": { … }, "meta": { "coachCount": 3, "seatCount": 70 } }` — the created train with server-computed `capacity`, `defaultComposition`, `status: "active"`, and `schemaVersion: 1` |
 | Status codes | `201`, `400`, `401`, `403`, `409` |
-| Validation rules | Train number unique; number, name, operator name, origin, destination, departure time, arrival time, fare, and capacity required |
+| Validation rules | Train number unique; number, name, operator name, origin, destination, departure time, arrival time, fare, and at least one coach required; coach codes unique within the train; every coach has a valid class and a positive seat count; seat numbers are unique within their coach and must equal `seatCount` in number; `capacity`, when supplied, must equal the total configured seats; unknown keys rejected |
 | Possible error responses | `validation_failed`, `conflict`, `authentication_failed`, `authorisation_denied` |
+
+**Atomic creation.** The train, its coaches, and its seats are written in one MongoDB transaction, so a failure leaves no partial inventory. Where transactions are unavailable (a standalone server), the service compensates by deleting any seats, coaches, and train it created before rethrowing the error. Layout (`rows`, `columns`, `aisleAfter`, `orientation`) and coach sequence are derived server-side; the client cannot submit them.
 
 ### 5.3 PATCH /api/v1/trains/{id}
 
@@ -1288,3 +1290,4 @@ the booking lifecycle lives in **Bookings** and **Payments**.
 | 0.11 | 2026-12-06 | Added `GET /api/v1/trains/search` (public) with optional `from`, `to`, and `passengers` query filters applied in MongoDB; invalid `passengers` → `400 validation_failed` | Backend |
 | 0.12 | 2026-12-06 | Added `GET /api/v1/trains/{id}` (public) for the P-04 seat page; unknown/malformed `_id` → `404 not_found`; returns catalogue facts only, not seat availability | Backend |
 | 0.13 | 2026-12-07 | Implemented the seat-hold flow ahead of services: `GET /api/v1/trains/{id}/coaches` (composition plus live availability), Admin coach create/patch, and `POST`/`GET`/`PATCH`/`DELETE` under `/api/v1/holds` with a ten-minute provisional `CP-01` TTL, atomic `seatLegs` claims, expiry sweep, and RFC 7807 conflict labels | Backend |
+| 0.14 | 2026-12-07 | `POST /api/v1/trains` now creates the train, coaches, and seats in one atomic workflow: required `coaches[]` with class, seat count, and optional custom seat numbers; server-derived capacity, layout, and `defaultComposition`; duplicate and count validation; response `meta`; transaction with compensating cleanup fallback | Backend |

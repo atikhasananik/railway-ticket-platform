@@ -14,6 +14,8 @@ type TrainFormFieldsProps = {
   errors: TrainFormErrors
   onUpdate: (field: TrainFormField, value: string) => void
   onTouch: (field: TrainFormField) => void
+  /** The Add Train page derives capacity from the coach configuration. */
+  showCapacity?: boolean
 }
 
 /** Shared train field grid used by the add-train page and the edit dialog. */
@@ -22,6 +24,7 @@ export function TrainFormFields({
   errors,
   onUpdate,
   onTouch,
+  showCapacity = true,
 }: TrainFormFieldsProps) {
   return (
     <div className="grid gap-4 md:grid-cols-2">
@@ -153,21 +156,23 @@ export function TrainFormFields({
         />
       </Field>
 
-      <Field id="train-capacity" label="Capacity" error={errors.capacity}>
-        <Input
-          id="train-capacity"
-          name="capacity"
-          type="number"
-          min={1}
-          value={values.capacity}
-          onChange={(event) => onUpdate("capacity", event.target.value)}
-          onBlur={() => onTouch("capacity")}
-          placeholder="0"
-          autoComplete="off"
-          className={inputClass(Boolean(errors.capacity))}
-          required
-        />
-      </Field>
+      {showCapacity ? (
+        <Field id="train-capacity" label="Capacity" error={errors.capacity}>
+          <Input
+            id="train-capacity"
+            name="capacity"
+            type="number"
+            min={1}
+            value={values.capacity}
+            onChange={(event) => onUpdate("capacity", event.target.value)}
+            onBlur={() => onTouch("capacity")}
+            placeholder="0"
+            autoComplete="off"
+            className={inputClass(Boolean(errors.capacity))}
+            required
+          />
+        </Field>
+      ) : null}
     </div>
   )
 }

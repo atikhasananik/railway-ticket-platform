@@ -48,6 +48,36 @@ export type TrainInput = {
   capacity: number
 }
 
+/** Coach classes supported by the catalogue and the coach endpoints. */
+export const coachClassCodes = [
+  "AC_BERTH",
+  "AC_SEAT",
+  "SNIGDHA",
+  "SHOVON_CHAIR",
+] as const
+
+export type CoachClassCode = (typeof coachClassCodes)[number]
+
+/** One coach in the Add Train composition. */
+export type CoachConfigInput = {
+  code: string
+  classCode: CoachClassCode
+  seatCount: number
+  /** Omit to let the server generate 1..seatCount. */
+  seatNumbers?: string[]
+}
+
+/** Body accepted by `POST /api/v1/trains` for the Add Train form. */
+export type TrainCreateInput = TrainInput & {
+  coaches: CoachConfigInput[]
+}
+
+/** Result metadata returned by `POST /api/v1/trains`. */
+export type TrainCreateMeta = {
+  coachCount: number
+  seatCount: number
+}
+
 /** RFC 7807 data reduced to what the page renders. */
 export type TrainsError = {
   status: number

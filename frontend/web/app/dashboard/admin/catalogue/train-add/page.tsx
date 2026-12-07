@@ -5,12 +5,12 @@ import { TrainAddForm } from "@/components/dashboard/trains/TrainAddForm"
 export const metadata: Metadata = {
   title: "Add train — Railway",
   description:
-    "Register a new train in the operator catalogue with its journey and fare.",
+    "Register a new train with its coaches and seat inventory in one workflow.",
 }
 
 /**
- * P-46 add-train page. The form submits to the Express API as an Admin and
- * navigates back to the train catalogue after a successful insert.
+ * P-46 add-train page. The form submits the train, coaches, and generated seat
+ * inventory to the Express API as an Admin, then returns to the catalogue.
  */
 export default function TrainAddPage() {
   return (

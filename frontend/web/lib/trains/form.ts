@@ -37,7 +37,10 @@ function isValidDate(value: string): boolean {
  * field is touched or a submit is attempted; the server validates again
  * authoritatively.
  */
-export function validateTrainForm(values: TrainFormValues): TrainFormErrors {
+export function validateTrainForm(
+  values: TrainFormValues,
+  options: { requireCapacity?: boolean } = {}
+): TrainFormErrors {
   const errors: TrainFormErrors = {}
 
   const number = values.number.trim()
@@ -87,10 +90,14 @@ export function validateTrainForm(values: TrainFormValues): TrainFormErrors {
   else if (!Number.isInteger(Number(fare)) || Number(fare) < 0)
     errors.fare = "Fare must be a whole number of BDT, 0 or more."
 
-  const capacity = values.capacity.trim()
-  if (!capacity) errors.capacity = "Capacity is required."
-  else if (!Number.isInteger(Number(capacity)) || Number(capacity) < 1)
-    errors.capacity = "Capacity must be a whole number of at least 1."
+  // On the Add Train page capacity comes from the coach configuration, so the
+  // capacity field is not part of the form.
+  if (options.requireCapacity !== false) {
+    const capacity = values.capacity.trim()
+    if (!capacity) errors.capacity = "Capacity is required."
+    else if (!Number.isInteger(Number(capacity)) || Number(capacity) < 1)
+      errors.capacity = "Capacity must be a whole number of at least 1."
+  }
 
   return errors
 }
@@ -124,7 +131,10 @@ export function trainToFormValues(train: Train): TrainFormValues {
 }
 
 /** Converts validated form values into the API input. */
-export function formValuesToInput(values: TrainFormValues): TrainInput {
+export function formValuesToInput(
+  values: TrainFormValues,
+  capacity = Number(values.capacity)
+): TrainInput {
   return {
     number: values.number.trim(),
     name: values.name.trim(),
@@ -134,7 +144,7 @@ export function formValuesToInput(values: TrainFormValues): TrainInput {
     departureTime: new Date(values.departureTime).toISOString(),
     arrivalTime: new Date(values.arrivalTime).toISOString(),
     fare: Number(values.fare),
-    capacity: Number(values.capacity),
+    capacity,
   }
 }
 

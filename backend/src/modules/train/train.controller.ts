@@ -107,7 +107,10 @@ export async function createTrain(
       return;
     }
 
-    response.status(201).json({ data: result.train });
+    response.status(201).json({
+      data: result.train,
+      meta: { coachCount: result.coachCount, seatCount: result.seatCount },
+    });
   } catch (error) {
     next(error);
   }

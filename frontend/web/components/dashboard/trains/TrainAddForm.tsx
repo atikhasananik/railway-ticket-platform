@@ -13,8 +13,15 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { CoachConfiguration } from "@/components/dashboard/trains/CoachConfiguration"
 import { TrainFormFields } from "@/components/dashboard/trains/TrainFormFields"
 import { createTrain } from "@/lib/trains/api"
+import {
+  coachRowsToInput,
+  createInitialCoachRows,
+  validateCoaches,
+  type CoachFormRow,
+} from "@/lib/trains/coach-form"
 import {
   emptyTrainFormValues,
   formValuesToInput,
@@ -30,6 +37,7 @@ const trainsPage = "/dashboard/admin/catalogue/trains"
 export function TrainAddForm() {
   const router = useRouter()
   const [values, setValues] = useState<TrainFormValues>(emptyTrainFormValues)
+  const [coaches, setCoaches] = useState<CoachFormRow[]>(createInitialCoachRows)
   const [touched, setTouched] = useState<
     Partial<Record<TrainFormField, boolean>>
   >({})
@@ -37,11 +45,19 @@ export function TrainAddForm() {
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
-  const errors = validateTrainForm(values)
-  const hasErrors = Object.keys(errors).length > 0
+  // Capacity is derived from the coach inventory, so the field itself is not
+  // part of the Add Train form.
+  const errors = validateTrainForm(values, { requireCapacity: false })
+  const coachValidation = validateCoaches(coaches)
+  const hasErrors = Object.keys(errors).length > 0 || coachValidation.hasErrors
 
   function update(field: TrainFormField, value: string) {
     setValues((current) => ({ ...current, [field]: value }))
+  }
+
+  function updateCoaches(next: CoachFormRow[]) {
+    setCoaches(next)
+    setError(null)
   }
 
   function touch(field: TrainFormField) {
@@ -64,9 +80,15 @@ export function TrainAddForm() {
     setSaving(true)
 
     try {
-      const train = await createTrain(formValuesToInput(values))
+      const result = await createTrain({
+        ...formValuesToInput(values, coachValidation.totalSeats),
+        coaches: coachRowsToInput(coaches),
+      })
+      const seatCount = result.meta?.seatCount ?? coachValidation.totalSeats
 
-      toast.success(`Train ${train.number} added.`)
+      toast.success(
+        `Train ${result.train.number} added with ${seatCount} seats.`
+      )
       router.refresh()
       router.push(trainsPage)
     } catch (caught) {
@@ -90,8 +112,8 @@ export function TrainAddForm() {
               Add train
             </CardTitle>
             <CardDescription className="max-w-2xl font-body text-body-md text-muted-foreground">
-              Register a new train in the operator catalogue. It starts as
-              Active.
+              Register a new train and its coach and seat inventory in one
+              workflow. It starts as Active.
             </CardDescription>
           </div>
           <Button
@@ -112,6 +134,14 @@ export function TrainAddForm() {
             errors={visibleErrors}
             onUpdate={update}
             onTouch={touch}
+            showCapacity={false}
+          />
+
+          <CoachConfiguration
+            rows={coaches}
+            validation={coachValidation}
+            showErrors={submitted}
+            onChange={updateCoaches}
           />
 
           {error ? (

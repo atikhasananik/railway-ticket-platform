@@ -2,12 +2,13 @@ import { ObjectId } from "mongodb";
 
 import { seatLegs } from "../booking/booking.model.ts";
 import { trains } from "../train/train.model.ts";
-import type { ITrain } from "../train/train.model.ts";
+import type { IDefaultComposition, ITrain } from "../train/train.model.ts";
 import {
   coaches,
   seats,
   travelClassLabel,
   type BerthType,
+  type CoachConfigInput,
   type CreateCoachInput,
   type ICoach,
   type ICoachLayout,
@@ -109,23 +110,36 @@ function berthType(classCode: string, row: number): BerthType {
 }
 
 /**
- * Builds the seat documents for one coach from its declared layout. The layout
- * is presentation data; the generated rows are the inventory.
+ * Builds the seat documents for one coach. Seat numbers are `1..seatCount`
+ * unless the admin supplied an explicit list; the layout only decides how the
+ * seats are arranged for display.
  */
 export function buildSeatDocuments(
   trainId: ObjectId,
   coach: ICoach,
+  seatNumbers?: string[],
 ): ISeat[] {
   const now = new Date();
   const { rows, columns, aisleAfter } = coach.layout;
+  const numbers =
+    seatNumbers ??
+    Array.from({ length: coach.seatCount }, (_, index) => String(index + 1));
+
+  if (numbers.length !== coach.seatCount) {
+    throw new Error(
+      `Coach ${coach.code} expects ${coach.seatCount} seats but ${numbers.length} seat numbers were supplied`,
+    );
+  }
+
   const documents: ISeat[] = [];
 
-  for (let index = 0; index < coach.seatCount; index += 1) {
+  for (let index = 0; index < numbers.length; index += 1) {
     const row = Math.floor(index / columns) + 1;
     const column = (index % columns) + 1;
-    const seatNumber = String(index + 1).padStart(2, "0");
+    const seatNumber = numbers[index] as string;
 
     documents.push({
+      _id: new ObjectId(),
       trainId,
       coachId: coach._id as ObjectId,
       seatNumber,
@@ -142,6 +156,76 @@ export function buildSeatDocuments(
   }
 
   return documents;
+}
+
+/**
+ * The seat map is a presentation grid; four seats across with an aisle after
+ * the second column is the default used for admin-configured coaches.
+ */
+export function defaultCoachLayout(
+  seatCount: number,
+  sequence: number,
+): ICoachLayout {
+  const columns = 4;
+
+  return {
+    rows: Math.ceil(seatCount / columns),
+    columns,
+    aisleAfter: 2,
+    orientation: sequence % 2 === 0 ? "backward" : "forward",
+  };
+}
+
+export type BuiltComposition = {
+  coaches: ICoach[];
+  seats: ISeat[];
+  composition: IDefaultComposition[];
+};
+
+/**
+ * Turns the validated coach configuration from the Add Train form into the
+ * documents written for a new train. Nothing is persisted here, so the caller
+ * can insert all three collections in one transaction.
+ */
+export function buildCompositionDocuments(
+  trainId: ObjectId,
+  inputs: CoachConfigInput[],
+  now = new Date(),
+): BuiltComposition {
+  const coachDocuments: ICoach[] = [];
+  const seatDocuments: ISeat[] = [];
+  const composition: IDefaultComposition[] = [];
+
+  inputs.forEach((input, index) => {
+    const sequence = index + 1;
+    const layout = defaultCoachLayout(input.seatCount, sequence);
+    const coach: ICoach = {
+      _id: new ObjectId(),
+      trainId,
+      code: input.code,
+      classCode: input.classCode,
+      sequence,
+      seatCount: input.seatCount,
+      layout,
+      status: "active",
+      createdAt: now,
+      updatedAt: now,
+      schemaVersion: 1,
+    };
+
+    coachDocuments.push(coach);
+    seatDocuments.push(
+      ...buildSeatDocuments(trainId, coach, input.seatNumbers),
+    );
+    composition.push({
+      coachCode: coach.code,
+      classCode: coach.classCode,
+      seatCount: coach.seatCount,
+      layout,
+    });
+  });
+
+  return { coaches: coachDocuments, seats: seatDocuments, composition };
 }
 
 /**
