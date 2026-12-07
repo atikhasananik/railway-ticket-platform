@@ -1,8 +1,9 @@
 "use client"
 
 import Link from "next/link"
-import { motion, useReducedMotion, useSpring } from "motion/react"
+import { motion, useSpring } from "motion/react"
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion"
 import { easing } from "@/lib/motion/tokens"
 import { cn } from "@/lib/utils"
 
@@ -26,7 +27,7 @@ export function MagneticLink({
   wrapperClassName,
   strength = 6,
 }: MagneticLinkProps) {
-  const reduce = useReducedMotion()
+  const reduce = usePrefersReducedMotion()
   const x = useSpring(0, { stiffness: 320, damping: 30, mass: 0.9 })
   const y = useSpring(0, { stiffness: 320, damping: 30, mass: 0.9 })
 

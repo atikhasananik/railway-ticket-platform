@@ -1,8 +1,9 @@
 "use client"
 
-import { motion, useInView, useReducedMotion } from "motion/react"
+import { motion, useInView } from "motion/react"
 import { useRef } from "react"
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion"
 import { easing } from "@/lib/motion/tokens"
 
 type RouteLineProps = {
@@ -19,7 +20,7 @@ const stations = [6, 100, 194] as const
 export function RouteLine({ className }: RouteLineProps) {
   const ref = useRef<SVGSVGElement>(null)
   const inView = useInView(ref, { amount: 0.6 })
-  const reduce = useReducedMotion()
+  const reduce = usePrefersReducedMotion()
   const moving = inView && !reduce
 
   return (

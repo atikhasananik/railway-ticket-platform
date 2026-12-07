@@ -2,8 +2,9 @@
 
 import { useState } from "react"
 import { ArrowLeftRight, Circle, MapPin, Search } from "lucide-react"
-import { motion, useReducedMotion } from "motion/react"
+import { motion } from "motion/react"
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion"
 import { easing } from "@/lib/motion/tokens"
 import { Button } from "@/components/ui/button"
 
@@ -16,7 +17,7 @@ export function SearchCard() {
   const [from, setFrom] = useState("Dhaka")
   const [to, setTo] = useState("Chittagong")
   const [swaps, setSwaps] = useState(0)
-  const reduce = useReducedMotion()
+  const reduce = usePrefersReducedMotion()
 
   function swapStations() {
     setFrom(to)
@@ -33,7 +34,7 @@ export function SearchCard() {
         data-motion=""
         className="rounded-xl border border-border bg-surface p-gutter-xl shadow-md"
         initial={reduce ? { opacity: 0 } : { opacity: 0, y: 24 }}
-        animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
+        animate={{ opacity: 1, y: 0 }}
         transition={
           reduce
             ? { duration: 0.15, ease: "easeOut" }

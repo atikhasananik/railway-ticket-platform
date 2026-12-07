@@ -1,15 +1,11 @@
 "use client"
 
 import { ArrowDown, BadgeCheck, Ticket } from "lucide-react"
-import {
-  motion,
-  useInView,
-  useReducedMotion,
-  type Transition,
-} from "motion/react"
+import { motion, useInView, type Transition } from "motion/react"
 import Image from "next/image"
 import { Fragment, useRef } from "react"
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion"
 import { MagneticLink } from "@/components/animations/MagneticLink"
 import { RouteLine } from "@/components/animations/RouteLine"
 import { heroHighlights } from "@/config/home"
@@ -23,7 +19,7 @@ const headlineWords = headline.split(" ")
  * sequence. Reduced motion collapses every step to a single short fade.
  */
 function useHeroEntrance() {
-  const reduce = useReducedMotion()
+  const reduce = usePrefersReducedMotion()
 
   function enter(delay: number, seconds = 0.6): Transition {
     return reduce
@@ -42,7 +38,7 @@ function useHeroEntrance() {
 function HeroAtmosphere() {
   const ref = useRef<HTMLDivElement>(null)
   const inView = useInView(ref, { amount: 0.2 })
-  const reduce = useReducedMotion()
+  const reduce = usePrefersReducedMotion()
   const drift = inView && !reduce
 
   return (
@@ -108,9 +104,7 @@ export function HeroSection() {
             ? { opacity: 0 }
             : { scale: 1.06, clipPath: "inset(0 0 100% 0)" }
         }
-        animate={
-          reduce ? { opacity: 1 } : { scale: 1, clipPath: "inset(0 0 0% 0)" }
-        }
+        animate={{ scale: 1, clipPath: "inset(0 0 0% 0)", opacity: 1 }}
         transition={imageTransition}
       >
         <Image
@@ -141,7 +135,7 @@ export function HeroSection() {
               data-motion=""
               className="inline-flex items-center gap-2 self-start rounded-full border border-surface/25 bg-surface/15 px-3 py-1.5 text-on-scrim"
               initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12 }}
-              animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
+              animate={{ opacity: 1, y: 0 }}
               transition={enter(0.24, 0.5)}
             >
               <BadgeCheck className="size-4 text-amber" aria-hidden="true" />
@@ -157,7 +151,7 @@ export function HeroSection() {
                     data-motion=""
                     className="inline-block"
                     initial={reduce ? { opacity: 0 } : { opacity: 0, y: 18 }}
-                    animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                    animate={{ opacity: 1, y: 0 }}
                     transition={enter(0.32 + index * 0.045, 0.56)}
                   >
                     {word}
@@ -171,7 +165,7 @@ export function HeroSection() {
               data-motion=""
               className="max-w-xl font-body text-body-md text-pretty text-on-scrim/90"
               initial={reduce ? { opacity: 0 } : { opacity: 0, y: 16 }}
-              animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
+              animate={{ opacity: 1, y: 0 }}
               transition={enter(0.68, 0.6)}
             >
               Search live intercity schedules, compare AC Chair, Snigdha, and
@@ -183,7 +177,7 @@ export function HeroSection() {
               data-motion=""
               className="flex flex-wrap items-center gap-gutter-md pt-1"
               initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12 }}
-              animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
+              animate={{ opacity: 1, y: 0 }}
               transition={enter(0.8, 0.5)}
             >
               <MagneticLink
@@ -213,7 +207,7 @@ export function HeroSection() {
             aria-label="Service highlights"
             className="relative hidden flex-col gap-gutter-md rounded-xl border border-surface/20 bg-navy/85 p-gutter-xl text-on-scrim lg:flex"
             initial={reduce ? { opacity: 0 } : { opacity: 0, y: 18 }}
-            animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
+            animate={{ opacity: 1, y: 0 }}
             transition={enter(0.42, 0.7)}
           >
             <span className="font-label text-label-sm tracking-wider text-on-scrim/75 uppercase">
@@ -230,7 +224,7 @@ export function HeroSection() {
                     : "flex items-start gap-gutter-md border-t border-surface/15 pt-gutter-md"
                 }
                 initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12 }}
-                animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                animate={{ opacity: 1, y: 0 }}
                 transition={enter(0.54 + index * 0.08, 0.5)}
               >
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/25 text-on-scrim">

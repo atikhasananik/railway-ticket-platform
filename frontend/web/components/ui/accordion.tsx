@@ -1,10 +1,11 @@
 "use client"
 
 import { ChevronDown } from "lucide-react"
-import { motion, useReducedMotion, type Transition } from "motion/react"
+import { motion, type Transition } from "motion/react"
 import { createContext, useContext, useMemo, useState } from "react"
 import type { ReactNode } from "react"
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion"
 import { duration, easing } from "@/lib/motion/tokens"
 import { cn } from "cn"
 
@@ -187,7 +188,7 @@ export function AccordionContent({
   children,
 }: AccordionContentProps) {
   const { open } = useAccordionItemContext()
-  const reduce = useReducedMotion()
+  const reduce = usePrefersReducedMotion()
 
   const transition: Transition = reduce
     ? { duration: 0 }

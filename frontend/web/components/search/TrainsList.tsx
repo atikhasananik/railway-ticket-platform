@@ -1,3 +1,6 @@
+import { HoverLift } from "@/components/animations/HoverLift"
+import { Reveal } from "@/components/animations/Reveal"
+import { Stagger, StaggerItem } from "@/components/animations/Stagger"
 import { TrainCard } from "@/components/search/TrainCard"
 import type { Train } from "@/lib/trains/types"
 
@@ -27,20 +30,28 @@ export function TrainsList({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-0.5">
+      <Reveal className="flex flex-col gap-0.5" y={12}>
         <h2 className="font-title text-title-md text-foreground tabular-nums">
           {trains.length} {trains.length === 1 ? "train" : "trains"}
         </h2>
         <p className="font-label text-label-sm text-muted-foreground">
           Seats are confirmed when you reserve.
         </p>
-      </div>
+      </Reveal>
 
-      <div className="flex flex-col gap-4">
+      <Stagger
+        className="flex flex-col gap-4"
+        amount={0.05}
+        staggerChildren={0.05}
+      >
         {trains.map((train) => (
-          <TrainCard key={train._id} train={train} passengers={passengers} />
+          <StaggerItem key={train._id}>
+            <HoverLift>
+              <TrainCard train={train} passengers={passengers} />
+            </HoverLift>
+          </StaggerItem>
         ))}
-      </div>
+      </Stagger>
     </div>
   )
 }

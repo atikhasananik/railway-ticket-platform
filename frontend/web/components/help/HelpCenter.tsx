@@ -2,7 +2,10 @@
 
 import { useMemo, useState } from "react"
 import { Mail, Search, X } from "lucide-react"
+import { motion } from "motion/react"
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion"
+import { Reveal } from "@/components/animations/Reveal"
 import {
   Accordion,
   AccordionContent,
@@ -13,6 +16,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { helpFaqs, helpTopics, supportEmail } from "@/config/help"
+import { duration, easing } from "@/lib/motion/tokens"
 import { cn } from "@/lib/utils"
 
 /**
@@ -23,6 +27,7 @@ import { cn } from "@/lib/utils"
 export function HelpCenter() {
   const [query, setQuery] = useState("")
   const [topicId, setTopicId] = useState<string | null>(null)
+  const reduce = usePrefersReducedMotion()
 
   const term = query.trim().toLowerCase()
   const activeTopic = helpTopics.find((topic) => topic.id === topicId)
@@ -54,7 +59,7 @@ export function HelpCenter() {
     <>
       <section className="border-b border-border bg-navy text-on-navy">
         <div className="mx-auto flex max-w-7xl flex-col gap-gutter-xl px-gutter-md py-section-lg md:px-gutter-2xl">
-          <div className="flex max-w-2xl flex-col gap-gutter-sm">
+          <Reveal className="flex max-w-2xl flex-col gap-gutter-sm" y={16}>
             <h1 className="font-headline text-display-lg-mobile text-on-navy md:text-display-lg">
               How can we help?
             </h1>
@@ -62,9 +67,9 @@ export function HelpCenter() {
               Answers about booking, payment, tickets, and refunds. Start with a
               question, or browse a topic below.
             </p>
-          </div>
+          </Reveal>
 
-          <div className="relative w-full max-w-2xl">
+          <Reveal delay={0.08} className="relative w-full max-w-2xl" y={12}>
             <label htmlFor="help-search" className="sr-only">
               Search help
             </label>
@@ -90,7 +95,7 @@ export function HelpCenter() {
                 <X className="size-4" aria-hidden="true" />
               </button>
             ) : null}
-          </div>
+          </Reveal>
         </div>
       </section>
 
@@ -99,7 +104,7 @@ export function HelpCenter() {
         className="mx-auto flex w-full max-w-7xl flex-col gap-gutter-xl px-gutter-md py-section md:px-gutter-2xl"
       >
         <div className="flex flex-wrap items-end justify-between gap-gutter-md">
-          <div className="flex flex-col gap-1">
+          <Reveal className="flex flex-col gap-1" y={16}>
             <h2
               id="help-topics-heading"
               className="font-headline text-headline-md text-foreground"
@@ -109,7 +114,7 @@ export function HelpCenter() {
             <p className="font-body text-body-md text-muted-foreground">
               Choose a topic to narrow the answers below.
             </p>
-          </div>
+          </Reveal>
           {filtered ? (
             <Button
               type="button"
@@ -125,16 +130,35 @@ export function HelpCenter() {
 
         {topics.length > 0 ? (
           <div className="grid grid-cols-1 gap-gutter-lg sm:grid-cols-2 lg:grid-cols-5">
-            {topics.map(({ id, title, description, icon: Icon }) => {
+            {topics.map(({ id, title, description, icon: Icon }, index) => {
               const active = topicId === id
               const count = helpFaqs.filter((faq) => faq.topicId === id).length
 
               return (
-                <button
+                <motion.button
                   key={id}
                   type="button"
                   aria-pressed={active}
                   onClick={() => setTopicId(active ? null : id)}
+                  initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: reduce ? 0.15 : 0.32,
+                    ease: reduce ? "easeOut" : easing.settle,
+                    delay: reduce ? 0 : Math.min(index * 0.04, 0.2),
+                  }}
+                  whileHover={
+                    reduce
+                      ? undefined
+                      : {
+                          y: -2,
+                          transition: {
+                            duration: duration.instant,
+                            ease: easing.standard,
+                          },
+                        }
+                  }
+                  whileTap={reduce ? undefined : { scale: 0.99 }}
                   className={cn(
                     "flex h-full flex-col items-start gap-gutter-sm rounded-xl border bg-card p-gutter-xl text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:outline-none",
                     active
@@ -154,7 +178,7 @@ export function HelpCenter() {
                   <span className="mt-auto pt-gutter-sm font-label text-label-sm text-primary tabular-nums">
                     {count} {count === 1 ? "answer" : "answers"}
                   </span>
-                </button>
+                </motion.button>
               )
             })}
           </div>
@@ -171,7 +195,7 @@ export function HelpCenter() {
         className="border-t border-border bg-surface py-section"
       >
         <div className="mx-auto flex max-w-3xl flex-col gap-gutter-lg px-gutter-md md:px-gutter-2xl">
-          <div className="flex flex-col gap-1">
+          <Reveal className="flex flex-col gap-1" y={16}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2
                 id="help-faq-heading"
@@ -188,50 +212,61 @@ export function HelpCenter() {
                 Matching “{query.trim()}”
               </p>
             ) : null}
-          </div>
+          </Reveal>
 
-          {faqs.length > 0 ? (
-            <Accordion
-              key={accordionKey}
-              type="single"
-              collapsible
-              defaultValue={[faqs[0].id]}
-              className="rounded-xl border border-border bg-card"
-            >
-              {faqs.map((faq) => (
-                <AccordionItem
-                  key={faq.id}
-                  value={faq.id}
-                  className="px-gutter-xl py-0"
-                >
-                  <AccordionTrigger value={faq.id} className="py-gutter-lg">
-                    {faq.question}
-                  </AccordionTrigger>
-                  <AccordionContent value={faq.id} className="pb-gutter-lg">
-                    {faq.answer}
-                  </AccordionContent>
-                </AccordionItem>
-              ))}
-            </Accordion>
-          ) : (
-            <div className="flex flex-col items-start gap-gutter-md rounded-xl border border-dashed border-border bg-background px-6 py-10">
-              <h3 className="font-title text-title-md text-foreground">
-                No answers match “{query.trim() || activeTopic?.title}”
-              </h3>
-              <p className="max-w-md font-body text-body-md text-muted-foreground">
-                Try a shorter word, choose another topic, or clear the filters
-                to see every answer.
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={clearFilters}
-                className="h-10 rounded-md px-4"
+          <motion.div
+            key={accordionKey}
+            data-motion=""
+            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              duration: reduce ? 0.15 : 0.28,
+              ease: reduce ? "easeOut" : easing.settle,
+            }}
+          >
+            {faqs.length > 0 ? (
+              <Accordion
+                key={accordionKey}
+                type="single"
+                collapsible
+                defaultValue={[faqs[0].id]}
+                className="rounded-xl border border-border bg-card"
               >
-                Clear filters
-              </Button>
-            </div>
-          )}
+                {faqs.map((faq) => (
+                  <AccordionItem
+                    key={faq.id}
+                    value={faq.id}
+                    className="px-gutter-xl py-0"
+                  >
+                    <AccordionTrigger value={faq.id} className="py-gutter-lg">
+                      {faq.question}
+                    </AccordionTrigger>
+                    <AccordionContent value={faq.id} className="pb-gutter-lg">
+                      {faq.answer}
+                    </AccordionContent>
+                  </AccordionItem>
+                ))}
+              </Accordion>
+            ) : (
+              <div className="flex flex-col items-start gap-gutter-md rounded-xl border border-dashed border-border bg-background px-6 py-10">
+                <h3 className="font-title text-title-md text-foreground">
+                  No answers match “{query.trim() || activeTopic?.title}”
+                </h3>
+                <p className="max-w-md font-body text-body-md text-muted-foreground">
+                  Try a shorter word, choose another topic, or clear the filters
+                  to see every answer.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={clearFilters}
+                  className="h-10 rounded-md px-4"
+                >
+                  Clear filters
+                </Button>
+              </div>
+            )}
+          </motion.div>
 
           <p className="font-label text-label-sm text-muted-foreground">
             Where a booking policy is still open, the exact rule for your fare
@@ -241,7 +276,7 @@ export function HelpCenter() {
       </section>
 
       <section className="bg-background py-section">
-        <div className="mx-auto w-full max-w-7xl px-gutter-md md:px-gutter-2xl">
+        <Reveal className="mx-auto w-full max-w-7xl px-gutter-md md:px-gutter-2xl">
           <Card className="gap-gutter-xl rounded-xl border-0 bg-navy p-gutter-xl text-on-navy ring-0 sm:flex-row sm:items-center sm:justify-between sm:p-gutter-2xl">
             <div className="flex max-w-xl flex-col gap-1">
               <h2 className="font-headline text-headline-sm text-on-navy">
@@ -262,7 +297,7 @@ export function HelpCenter() {
               Contact support
             </Button>
           </Card>
-        </div>
+        </Reveal>
       </section>
     </>
   )

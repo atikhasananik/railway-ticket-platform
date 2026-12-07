@@ -1,7 +1,10 @@
 "use client"
 
+import { motion } from "motion/react"
 import { Fragment } from "react"
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion"
+import { duration, easing } from "@/lib/motion/tokens"
 import type { CompositionCoach, CompositionSeat } from "@/lib/seats/types"
 import { cn } from "@/lib/utils"
 
@@ -31,6 +34,7 @@ export function SeatMap({
   onToggle,
   disabled = false,
 }: SeatMapProps) {
+  const reduce = usePrefersReducedMotion()
   const { rows, columns, aisleAfter, orientation } = coach.layout
   const seatByCell = new Map<string, CompositionSeat>()
 
@@ -108,7 +112,7 @@ export function SeatMap({
                       ) : null}
 
                       {seat ? (
-                        <button
+                        <motion.button
                           type="button"
                           onClick={() => onToggle(seat)}
                           disabled={disabled || unavailable}
@@ -117,6 +121,23 @@ export function SeatMap({
                             selected ? "selected" : seat.status
                           }`}
                           title={seatTitle(seat)}
+                          whileHover={
+                            reduce || disabled || unavailable
+                              ? undefined
+                              : { scale: 1.06 }
+                          }
+                          whileTap={
+                            reduce || disabled || unavailable
+                              ? undefined
+                              : { scale: 0.94 }
+                          }
+                          animate={
+                            reduce ? undefined : { scale: selected ? 1.04 : 1 }
+                          }
+                          transition={{
+                            duration: duration.instant + 0.06,
+                            ease: easing.standard,
+                          }}
                           className={cn(
                             "flex size-9 shrink-0 items-center justify-center rounded-md border font-mono text-[11px] tabular-nums transition-colors sm:size-10 sm:text-xs",
                             "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none",
@@ -125,7 +146,7 @@ export function SeatMap({
                           )}
                         >
                           {seat.seatNumber}
-                        </button>
+                        </motion.button>
                       ) : (
                         <span
                           aria-hidden="true"

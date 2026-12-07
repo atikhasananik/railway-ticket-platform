@@ -11,7 +11,9 @@ import {
   Ticket,
   TriangleAlert,
 } from "lucide-react"
+import { AnimatePresence, motion } from "motion/react"
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion"
 import { Button } from "@/components/ui/button"
 import {
   Select,
@@ -20,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { duration, easing } from "@/lib/motion/tokens"
 import { SeatApiError, createSeatHold, fetchComposition } from "@/lib/seats/api"
 import { formatMoneyMinor } from "@/lib/seats/format"
 import type {
@@ -262,6 +265,7 @@ export function SeatSelection({
   const [conflict, setConflict] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const pendingRef = useRef(false)
+  const reduce = usePrefersReducedMotion()
 
   const selectedClass =
     live.classes.find((option) => option.classCode === classCode) ??
@@ -667,8 +671,14 @@ export function SeatSelection({
           )}
 
           {conflict ? (
-            <div
+            <motion.div
               role="alert"
+              initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: reduce ? 0.15 : duration.base + 0.05,
+                ease: reduce ? "easeOut" : easing.standard,
+              }}
               className="flex gap-3 rounded-lg border border-destructive/30 bg-danger-surface px-4 py-3 text-on-danger-surface"
             >
               <TriangleAlert
@@ -685,19 +695,33 @@ export function SeatSelection({
                   Pick another seat to continue.
                 </p>
               </div>
-            </div>
+            </motion.div>
           ) : null}
 
           {notice ? (
-            <div className="flex gap-3 rounded-lg border border-border bg-info-surface px-4 py-3 text-on-info-surface">
+            <motion.div
+              initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: reduce ? 0.15 : duration.base + 0.05,
+                ease: reduce ? "easeOut" : easing.standard,
+              }}
+              className="flex gap-3 rounded-lg border border-border bg-info-surface px-4 py-3 text-on-info-surface"
+            >
               <Info aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
               <p className="font-label text-label-md">{notice}</p>
-            </div>
+            </motion.div>
           ) : null}
 
           {error ? (
-            <div
+            <motion.div
               role="alert"
+              initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: reduce ? 0.15 : duration.base + 0.05,
+                ease: reduce ? "easeOut" : easing.standard,
+              }}
               className="flex flex-col gap-3 rounded-lg border border-destructive/30 bg-danger-surface px-4 py-3 text-on-danger-surface sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="flex gap-3">
@@ -728,7 +752,7 @@ export function SeatSelection({
               >
                 Try again
               </Button>
-            </div>
+            </motion.div>
           ) : null}
         </section>
       </div>
@@ -794,22 +818,38 @@ export function SeatSelection({
 
             {selectedSeats.length > 0 ? (
               <ul className="flex flex-wrap gap-1.5">
-                {selectedSeats.map((seat) => (
-                  <li key={seat.id}>
-                    <button
-                      type="button"
-                      onClick={() => toggleSeat(seat)}
-                      disabled={retired}
-                      aria-label={`Remove seat ${seat.displayLabel}`}
-                      className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-primary/5 px-2 py-1 font-mono text-xs text-primary hover:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                <AnimatePresence initial={false}>
+                  {selectedSeats.map((seat) => (
+                    <motion.li
+                      key={seat.id}
+                      layout={!reduce}
+                      initial={
+                        reduce ? { opacity: 0 } : { opacity: 0, scale: 0.9 }
+                      }
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={
+                        reduce ? { opacity: 0 } : { opacity: 0, scale: 0.9 }
+                      }
+                      transition={{
+                        duration: duration.instant + 0.03,
+                        ease: easing.standard,
+                      }}
                     >
-                      {seat.displayLabel}
-                      <span aria-hidden="true" className="text-[10px]">
-                        ×
-                      </span>
-                    </button>
-                  </li>
-                ))}
+                      <button
+                        type="button"
+                        onClick={() => toggleSeat(seat)}
+                        disabled={retired}
+                        aria-label={`Remove seat ${seat.displayLabel}`}
+                        className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-primary/5 px-2 py-1 font-mono text-xs text-primary hover:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      >
+                        {seat.displayLabel}
+                        <span aria-hidden="true" className="text-[10px]">
+                          ×
+                        </span>
+                      </button>
+                    </motion.li>
+                  ))}
+                </AnimatePresence>
               </ul>
             ) : (
               <p className="rounded-md border border-dashed border-border px-3 py-2 font-label text-label-sm text-muted-foreground">

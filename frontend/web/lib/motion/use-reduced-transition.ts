@@ -1,7 +1,8 @@
 "use client"
 
 import type { Transition } from "motion/react"
-import { useReducedMotion } from "motion/react"
+
+import { usePrefersReducedMotion } from "./use-prefers-reduced-motion"
 
 /**
  * Under reduced motion, Motion keeps opacity animations but drops
@@ -9,7 +10,7 @@ import { useReducedMotion } from "motion/react"
  * collapse every entrance to one short fade.
  */
 export function useReducedTransition(transition: Transition): Transition {
-  const reduce = useReducedMotion()
+  const reduce = usePrefersReducedMotion()
 
   return reduce ? { duration: 0.15, ease: "easeOut" } : transition
 }

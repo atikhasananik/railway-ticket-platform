@@ -15,6 +15,7 @@ export const easing: Record<"standard" | "settle" | "cinematic", Bezier> = {
 export const duration = {
   instant: 0.12,
   base: 0.2,
+  page: 0.3,
   reveal: 0.48,
   cinematic: 1.1,
 } as const
@@ -33,8 +34,16 @@ export const transition = {
 
 /** Entrance travel distance, in pixels. */
 export const distance = {
+  page: 8,
   mobile: 16,
   desktop: 24,
+} as const
+
+/** Shared interaction responses. Keep them small: feedback, not decoration. */
+export const interaction = {
+  hoverLift: -3,
+  hoverScale: 1.01,
+  tapScale: 0.985,
 } as const
 
 /** Stagger intervals, in seconds. */

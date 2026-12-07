@@ -1,7 +1,7 @@
 # Design System — Railway Ticket Booking System
 
-**Document status:** Draft for review — version 0.1
-**Date:** 2026-12-02
+**Document status:** Draft for review — version 0.2
+**Date:** 2026-12-07
 **Author:** Senior Product Designer / Design Systems Architect
 **Inputs:** `docs/agile/06-ux-design.md` v0.2, `docs/requirements/02-requirements.md`, `docs/architecture/07-system-architecture.md`, `docs/agile/product-backlog.md`
 **Companion documents:** `docs/design/screen-specification.md`, `docs/design/google-stitch-prompt-pack.md`
@@ -376,17 +376,36 @@ Common mappings:
 
 ## 7. Motion
 
-| Token | Duration | Easing | Use |
-|---|---|---|---|
-| `motion-fast` | 120 ms | `ease-out` | Hover, focus, small state changes |
-| `motion-base` | 200 ms | `ease-out` | Accordion, sheet, tab change |
-| `motion-slow` | 320 ms | `ease-in-out` | Page-level reveal, success check |
+The motion language is **Departure**: arrivals decelerate, exits accelerate, nothing overshoots.
+Canonical values live in `frontend/web/lib/motion/tokens.ts` and shared variants in
+`frontend/web/lib/motion/variants.ts`; components consume those tokens instead of inventing
+per-component values.
+
+| Token | Code token | Duration | Easing | Use |
+|---|---|---|---|---|
+| `motion-fast` | `duration.instant` | 120 ms | `cubic-bezier(0.3, 0, 0.2, 1)` | Hover, focus, press, small state changes |
+| `motion-base` | `duration.base` | 200 ms | `cubic-bezier(0.3, 0, 0.2, 1)` | Accordion, sheet, tab change, alert entrance |
+| `motion-page` | `duration.page` | 300 ms | `cubic-bezier(0.22, 1, 0.36, 1)` | Route entrance |
+| `motion-slow` | `duration.reveal` | 480 ms | `cubic-bezier(0.22, 1, 0.36, 1)` | Scroll reveal and stagger item |
+| `motion-cinematic` | `duration.cinematic` | 1100 ms | `cubic-bezier(0.16, 1, 0.3, 1)` | Hero image and ambient decoration settle |
+
+Springs: `soft` (stiffness 320, damping 30, mass 0.9) for pointer lift; `snappy`
+(420 / 34 / 0.7) for small interactive feedback. Stagger: 60 ms per line, 70 ms per item, 90 ms per
+card; long result lists may tighten to 50 ms so content becomes readable quickly.
 
 Rules:
 
-- No decorative motion on the booking path.
+- Motion is feedback, not decoration. Entrance, hover, and state transitions are allowed; looping or
+  attention-seeking motion outside the hero is not.
+- No decorative motion on the booking path. Booking screens may use only functional feedback: seat
+  hover, press, and selected state, alert entrance, and selected-seat chips. Motion never delays or
+  gates a form, seat selection, hold, payment, or confirmation action.
 - Never animate price, fare, or hold-timer digits; they change in place.
-- Respect `prefers-reduced-motion`; remove transforms and keep opacity changes under 150 ms.
+- Route changes use an entrance-only transition through App Router `template.tsx`, so the header,
+  footer, and dashboard sidebar persist and content is never blocked.
+- Respect `prefers-reduced-motion`; remove transforms and keep opacity changes under 150 ms. Use the
+  shared `usePrefersReducedMotion` and `useReducedTransition` helpers rather than ad-hoc checks.
+- Animate `transform` and `opacity` only; do not animate layout properties.
 - Skeleton shimmer is subtle and disabled under reduced motion.
 - Success animation is optional and never the only success signal.
 - No parallax, autoplay video, or scroll-jacking.
@@ -836,3 +855,4 @@ introduce parallel token names.
 | Version | Date | Change | Author |
 |---|---|---|---|
 | 0.1 | 2026-12-02 | Initial visual design system: brand, colour, type, spacing, components, data display, accessibility, tokens | Senior Product Designer / Design Systems Architect |
+| 0.2 | 2026-12-07 | §7 motion aligned with the shipped "Departure" system: code tokens, page and cinematic durations, springs, stagger intervals, entrance-only route transitions, and the functional-feedback exception on the booking path | Frontend |

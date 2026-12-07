@@ -1,8 +1,8 @@
 # 06 — UX Design
 
 **Project:** Railway Ticket Booking System (working title)
-**Document status:** Draft for review — version 0.2
-**Date:** 2026-11-30
+**Document status:** Draft for review — version 0.4
+**Date:** 2026-12-07
 **Prepared by:** Senior Product Designer / Frontend Architect
 **Inputs:** `01-project-discovery.md` rev 1.2, `02-requirements.md` v0.3, `03-user-stories.md` v0.1, `04-business-rules.md` v0.1, `05-workflows-and-edge-cases.md` v0.1, `07-system-architecture.md` v0.2
 
@@ -1049,6 +1049,9 @@ feature, not a fallback:
 | Requirement | Implementation |
 |---|---|
 | Reduced motion | Honour `prefers-reduced-motion`; no essential information is conveyed by animation |
+| Motion allowance | Entrance, hover, and state feedback only, using the `design-system.md` §7 tokens; no looping or attention-seeking motion outside the hero |
+| Booking-path motion | Only functional feedback (seat hover, press, and selected state, alert entrance, selected-seat chips); motion never delays or gates a form, seat selection, hold, payment, or confirmation |
+| Money and timers | Price, fare, and hold-timer digits change in place and are never animated |
 | Zoom | Usable at 200% without loss of content or function |
 | Reflow | No two-dimensional scrolling at 320 CSS px for passenger content |
 | Orientation | Both orientations supported; no orientation lock |
@@ -1727,3 +1730,4 @@ These are reversible design choices, recorded so they can be challenged in revie
 | 0.1 | 2026-11-29 | Initial UX structure: navigation for three roles plus conditional inspection, 44 pages and routes, page responsibilities, 8 journeys, 19 forms, state model, responsive and accessibility specifications, 12 wireframes, 11 design decisions, 20 open UX questions | Product Design |
 | 0.2 | 2026-11-30 | Added §10.4 Component library: adoption map of design components to shadcn/ui components, product-specific components, composition rules, deferred items; scope note clarified | Product Design |
 | 0.3 | 2026-12-07 | Registered P-45 `/about` in the public page register at the owner's request; status stays provisional pending formal approval | Frontend |
+| 0.4 | 2026-12-07 | §8.9 records the motion allowance: entrance and state feedback only, functional feedback permitted on the booking path, money and timer digits never animated | Frontend |

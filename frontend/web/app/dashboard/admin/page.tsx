@@ -14,6 +14,9 @@ import {
   type DistributionSegment,
 } from "@/components/dashboard/Distribution"
 import { TrendChart } from "@/components/dashboard/TrendChart"
+import { HoverLift } from "@/components/animations/HoverLift"
+import { Reveal } from "@/components/animations/Reveal"
+import { Stagger, StaggerItem } from "@/components/animations/Stagger"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -145,26 +148,28 @@ function StatCard({
   return (
     <Link
       href={href}
-      className="group rounded-xl focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
+      className="group h-full rounded-xl focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
     >
-      <Card className="h-full gap-0 py-0 transition-shadow duration-150 group-hover:shadow-sm">
-        <CardContent className="flex h-full flex-col gap-1.5 p-5">
-          <span className="font-label text-label-sm text-muted-foreground">
-            {label}
-          </span>
-          <span className="font-headline text-headline-sm text-foreground tabular-nums">
-            {value}
-          </span>
-          <span
-            className={cn(
-              "font-label text-label-sm tabular-nums",
-              statToneClasses[tone]
-            )}
-          >
-            {hint}
-          </span>
-        </CardContent>
-      </Card>
+      <HoverLift className="h-full">
+        <Card className="h-full gap-0 py-0 transition-shadow duration-150 group-hover:shadow-sm">
+          <CardContent className="flex h-full flex-col gap-1.5 p-5">
+            <span className="font-label text-label-sm text-muted-foreground">
+              {label}
+            </span>
+            <span className="font-headline text-headline-sm text-foreground tabular-nums">
+              {value}
+            </span>
+            <span
+              className={cn(
+                "font-label text-label-sm tabular-nums",
+                statToneClasses[tone]
+              )}
+            >
+              {hint}
+            </span>
+          </CardContent>
+        </Card>
+      </HoverLift>
     </Link>
   )
 }
@@ -185,7 +190,7 @@ function Panel({
   contentClassName?: string
 }) {
   return (
-    <Card className={cn("gap-0 py-0", className)}>
+    <Card className={cn("h-full gap-0 py-0", className)}>
       <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-border px-5 py-4">
         <CardTitle className="font-title text-title-md text-foreground">
           {title}
@@ -273,7 +278,7 @@ function RecentTable({ columns, rows }: { columns: Column[]; rows: Row[] }) {
 export default function AdminDashboardPage() {
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <Reveal className="flex flex-wrap items-end justify-between gap-4" y={16}>
         <div>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="font-headline text-headline-lg-mobile text-foreground sm:text-headline-lg">
@@ -309,277 +314,295 @@ export default function AdminDashboardPage() {
             className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground"
           />
         </div>
-      </div>
+      </Reveal>
 
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-amber/40 bg-warning-surface px-4 py-3 font-label text-label-md sm:px-5">
-        <span className="inline-flex items-center gap-2 font-semibold text-on-warning-surface">
-          <TriangleAlert aria-hidden="true" className="size-4" />
-          Needs attention
-        </span>
-        <Link
-          href="/dashboard/admin/deliveries"
-          className="text-foreground underline decoration-amber/60 underline-offset-4 transition-colors duration-150 hover:text-primary hover:decoration-primary"
-        >
-          3 deliveries failed
-        </Link>
-        <Link
-          href="/dashboard/admin/reconciliation"
-          className="text-foreground underline decoration-amber/60 underline-offset-4 transition-colors duration-150 hover:text-primary hover:decoration-primary"
-        >
-          2 settlements unmatched
-        </Link>
-        <Link
-          href="/dashboard/admin/refunds"
-          className="text-foreground underline decoration-amber/60 underline-offset-4 transition-colors duration-150 hover:text-primary hover:decoration-primary"
-        >
-          1 refund failed
-        </Link>
-      </div>
+      <Reveal delay={0.05} y={12}>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-amber/40 bg-warning-surface px-4 py-3 font-label text-label-md sm:px-5">
+          <span className="inline-flex items-center gap-2 font-semibold text-on-warning-surface">
+            <TriangleAlert aria-hidden="true" className="size-4" />
+            Needs attention
+          </span>
+          <Link
+            href="/dashboard/admin/deliveries"
+            className="text-foreground underline decoration-amber/60 underline-offset-4 transition-colors duration-150 hover:text-primary hover:decoration-primary"
+          >
+            3 deliveries failed
+          </Link>
+          <Link
+            href="/dashboard/admin/reconciliation"
+            className="text-foreground underline decoration-amber/60 underline-offset-4 transition-colors duration-150 hover:text-primary hover:decoration-primary"
+          >
+            2 settlements unmatched
+          </Link>
+          <Link
+            href="/dashboard/admin/refunds"
+            className="text-foreground underline decoration-amber/60 underline-offset-4 transition-colors duration-150 hover:text-primary hover:decoration-primary"
+          >
+            1 refund failed
+          </Link>
+        </div>
+      </Reveal>
 
-      <section
+      <Stagger
+        as="section"
         aria-label="Key figures"
         className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        amount={0.05}
+        staggerChildren={0.05}
       >
         {stats.map((stat) => (
-          <StatCard key={stat.label} {...stat} />
+          <StaggerItem key={stat.label} className="h-full">
+            <StatCard {...stat} />
+          </StaggerItem>
         ))}
-      </section>
+      </Stagger>
 
-      <section aria-label="Trends" className="grid gap-4 lg:grid-cols-2">
-        <Panel
-          title="Booking trend (7 days)"
-          href="/dashboard/admin/reports"
-          actionLabel="View table"
-          contentClassName="px-5 pt-4 pb-5"
+      <Reveal>
+        <section aria-label="Trends" className="grid gap-4 lg:grid-cols-2">
+          <Panel
+            title="Booking trend (7 days)"
+            href="/dashboard/admin/reports"
+            actionLabel="View table"
+            contentClassName="px-5 pt-4 pb-5"
+          >
+            <TrendChart
+              label="Daily bookings over the last seven days, rising from 268 to 431."
+              data={bookingTrend}
+              labels={trendLabels}
+            />
+          </Panel>
+
+          <Panel
+            title="Revenue trend (BDT)"
+            href="/dashboard/admin/reports"
+            actionLabel="View table"
+            contentClassName="px-5 pt-4 pb-5"
+          >
+            <TrendChart
+              label="Daily revenue in BDT over the last seven days, rising from 38,600 to 51,200."
+              data={revenueTrend}
+              labels={trendLabels}
+              tone="navy"
+            />
+          </Panel>
+        </section>
+      </Reveal>
+
+      <Reveal>
+        <section
+          aria-label="Distribution"
+          className="grid gap-4 lg:grid-cols-2"
         >
-          <TrendChart
-            label="Daily bookings over the last seven days, rising from 268 to 431."
-            data={bookingTrend}
-            labels={trendLabels}
-          />
-        </Panel>
+          <Panel title="Booking status" contentClassName="px-5 py-5">
+            <StatusBars segments={bookingStates} />
+          </Panel>
 
-        <Panel
-          title="Revenue trend (BDT)"
-          href="/dashboard/admin/reports"
-          actionLabel="View table"
-          contentClassName="px-5 pt-4 pb-5"
+          <Panel title="Payment status" contentClassName="px-5 py-5">
+            <PaymentDonut segments={paymentStates} />
+          </Panel>
+        </section>
+      </Reveal>
+
+      <Reveal>
+        <section
+          aria-label="Recent activity"
+          className="grid gap-4 xl:grid-cols-2"
         >
-          <TrendChart
-            label="Daily revenue in BDT over the last seven days, rising from 38,600 to 51,200."
-            data={revenueTrend}
-            labels={trendLabels}
-            tone="navy"
-          />
-        </Panel>
-      </section>
+          <Panel title="Recent bookings" href="/dashboard/admin/bookings">
+            <RecentTable
+              columns={[
+                { label: "Reference" },
+                { label: "Route" },
+                { label: "Total", align: "right" },
+                { label: "State", align: "right" },
+              ]}
+              rows={[
+                {
+                  key: "RM-7K4Q2P",
+                  cells: [
+                    <Reference key="ref">RM-7K4Q2P</Reference>,
+                    "Dhaka → Chattogram",
+                    "৳2,500",
+                    <StatusBadge key="status" status="Confirmed" />,
+                  ],
+                },
+                {
+                  key: "RM-7K4Q2Q",
+                  cells: [
+                    <Reference key="ref">RM-7K4Q2Q</Reference>,
+                    "Dhaka → Sylhet",
+                    "৳1,250",
+                    <StatusBadge key="status" status="Pending" />,
+                  ],
+                },
+                {
+                  key: "RM-7K4Q2R",
+                  cells: [
+                    <Reference key="ref">RM-7K4Q2R</Reference>,
+                    "Dhaka → Rajshahi",
+                    "৳900",
+                    <StatusBadge key="status" status="Cancelled" />,
+                  ],
+                },
+              ]}
+            />
+          </Panel>
 
-      <section aria-label="Distribution" className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Booking status" contentClassName="px-5 py-5">
-          <StatusBars segments={bookingStates} />
-        </Panel>
+          <Panel title="Recent payments" href="/dashboard/admin/reconciliation">
+            <RecentTable
+              columns={[
+                { label: "Reference" },
+                { label: "Method" },
+                { label: "Amount", align: "right" },
+                { label: "State", align: "right" },
+              ]}
+              rows={[
+                {
+                  key: "pay_01J8X4C2",
+                  cells: [
+                    <Reference key="ref">pay_01J8X4C2</Reference>,
+                    "SSLCommerz",
+                    "৳2,500",
+                    <StatusBadge key="status" status="Verified" />,
+                  ],
+                },
+                {
+                  key: "pay_01J8X4C3",
+                  cells: [
+                    <Reference key="ref">pay_01J8X4C3</Reference>,
+                    "SSLCommerz",
+                    "৳1,250",
+                    <StatusBadge key="status" status="Pending" />,
+                  ],
+                },
+                {
+                  key: "pay_01J8X4C4",
+                  cells: [
+                    <Reference key="ref">pay_01J8X4C4</Reference>,
+                    "SSLCommerz",
+                    "৳1,800",
+                    <StatusBadge key="status" status="Failed" />,
+                  ],
+                },
+              ]}
+            />
+          </Panel>
 
-        <Panel title="Payment status" contentClassName="px-5 py-5">
-          <PaymentDonut segments={paymentStates} />
-        </Panel>
-      </section>
+          <Panel title="New users" href="/dashboard/admin/users">
+            <RecentTable
+              columns={[
+                { label: "User" },
+                { label: "Joined" },
+                { label: "Role", align: "right" },
+              ]}
+              rows={[
+                {
+                  key: "nusrat",
+                  cells: [
+                    <div key="user" className="flex flex-col leading-tight">
+                      <span className="font-label text-label-md text-foreground">
+                        Nusrat Jahan
+                      </span>
+                      <span className="font-label text-label-sm text-muted-foreground">
+                        nusrat@example.com
+                      </span>
+                    </div>,
+                    "Today",
+                    <StatusBadge key="role" status="Passenger" />,
+                  ],
+                },
+                {
+                  key: "rahim",
+                  cells: [
+                    <div key="user" className="flex flex-col leading-tight">
+                      <span className="font-label text-label-md text-foreground">
+                        Rahim Uddin
+                      </span>
+                      <span className="font-label text-label-sm text-muted-foreground">
+                        rahim@example.com
+                      </span>
+                    </div>,
+                    "Yesterday",
+                    <StatusBadge key="role" status="Passenger" />,
+                  ],
+                },
+                {
+                  key: "tanvir",
+                  cells: [
+                    <div key="user" className="flex flex-col leading-tight">
+                      <span className="font-label text-label-md text-foreground">
+                        Tanvir Ahmed
+                      </span>
+                      <span className="font-label text-label-sm text-muted-foreground">
+                        tanvir@example.com
+                      </span>
+                    </div>,
+                    "2 days ago",
+                    <StatusBadge key="role" status="Operator" />,
+                  ],
+                },
+              ]}
+            />
+          </Panel>
 
-      <section
-        aria-label="Recent activity"
-        className="grid gap-4 xl:grid-cols-2"
-      >
-        <Panel title="Recent bookings" href="/dashboard/admin/bookings">
-          <RecentTable
-            columns={[
-              { label: "Reference" },
-              { label: "Route" },
-              { label: "Total", align: "right" },
-              { label: "State", align: "right" },
-            ]}
-            rows={[
-              {
-                key: "RM-7K4Q2P",
-                cells: [
-                  <Reference key="ref">RM-7K4Q2P</Reference>,
-                  "Dhaka → Chattogram",
-                  "৳2,500",
-                  <StatusBadge key="status" status="Confirmed" />,
-                ],
-              },
-              {
-                key: "RM-7K4Q2Q",
-                cells: [
-                  <Reference key="ref">RM-7K4Q2Q</Reference>,
-                  "Dhaka → Sylhet",
-                  "৳1,250",
-                  <StatusBadge key="status" status="Pending" />,
-                ],
-              },
-              {
-                key: "RM-7K4Q2R",
-                cells: [
-                  <Reference key="ref">RM-7K4Q2R</Reference>,
-                  "Dhaka → Rajshahi",
-                  "৳900",
-                  <StatusBadge key="status" status="Cancelled" />,
-                ],
-              },
-            ]}
-          />
-        </Panel>
+          <Panel title="Audit activity" href="/dashboard/admin/audit">
+            <RecentTable
+              columns={[
+                { label: "Actor" },
+                { label: "Action" },
+                { label: "Time", align: "right" },
+              ]}
+              rows={[
+                {
+                  key: "audit-1",
+                  cells: [
+                    "Nusrat Jahan",
+                    "Changed refund policy",
+                    <span
+                      key="time"
+                      className="text-muted-foreground tabular-nums"
+                    >
+                      10:42
+                    </span>,
+                  ],
+                },
+                {
+                  key: "audit-2",
+                  cells: [
+                    "Tanvir Ahmed",
+                    "Re-sent ticket RM-7K4Q2P",
+                    <span
+                      key="time"
+                      className="text-muted-foreground tabular-nums"
+                    >
+                      09:18
+                    </span>,
+                  ],
+                },
+                {
+                  key: "audit-3",
+                  cells: [
+                    "System",
+                    "Reconciled 42 payments",
+                    <span
+                      key="time"
+                      className="text-muted-foreground tabular-nums"
+                    >
+                      08:00
+                    </span>,
+                  ],
+                },
+              ]}
+            />
+          </Panel>
+        </section>
+      </Reveal>
 
-        <Panel title="Recent payments" href="/dashboard/admin/reconciliation">
-          <RecentTable
-            columns={[
-              { label: "Reference" },
-              { label: "Method" },
-              { label: "Amount", align: "right" },
-              { label: "State", align: "right" },
-            ]}
-            rows={[
-              {
-                key: "pay_01J8X4C2",
-                cells: [
-                  <Reference key="ref">pay_01J8X4C2</Reference>,
-                  "SSLCommerz",
-                  "৳2,500",
-                  <StatusBadge key="status" status="Verified" />,
-                ],
-              },
-              {
-                key: "pay_01J8X4C3",
-                cells: [
-                  <Reference key="ref">pay_01J8X4C3</Reference>,
-                  "SSLCommerz",
-                  "৳1,250",
-                  <StatusBadge key="status" status="Pending" />,
-                ],
-              },
-              {
-                key: "pay_01J8X4C4",
-                cells: [
-                  <Reference key="ref">pay_01J8X4C4</Reference>,
-                  "SSLCommerz",
-                  "৳1,800",
-                  <StatusBadge key="status" status="Failed" />,
-                ],
-              },
-            ]}
-          />
-        </Panel>
-
-        <Panel title="New users" href="/dashboard/admin/users">
-          <RecentTable
-            columns={[
-              { label: "User" },
-              { label: "Joined" },
-              { label: "Role", align: "right" },
-            ]}
-            rows={[
-              {
-                key: "nusrat",
-                cells: [
-                  <div key="user" className="flex flex-col leading-tight">
-                    <span className="font-label text-label-md text-foreground">
-                      Nusrat Jahan
-                    </span>
-                    <span className="font-label text-label-sm text-muted-foreground">
-                      nusrat@example.com
-                    </span>
-                  </div>,
-                  "Today",
-                  <StatusBadge key="role" status="Passenger" />,
-                ],
-              },
-              {
-                key: "rahim",
-                cells: [
-                  <div key="user" className="flex flex-col leading-tight">
-                    <span className="font-label text-label-md text-foreground">
-                      Rahim Uddin
-                    </span>
-                    <span className="font-label text-label-sm text-muted-foreground">
-                      rahim@example.com
-                    </span>
-                  </div>,
-                  "Yesterday",
-                  <StatusBadge key="role" status="Passenger" />,
-                ],
-              },
-              {
-                key: "tanvir",
-                cells: [
-                  <div key="user" className="flex flex-col leading-tight">
-                    <span className="font-label text-label-md text-foreground">
-                      Tanvir Ahmed
-                    </span>
-                    <span className="font-label text-label-sm text-muted-foreground">
-                      tanvir@example.com
-                    </span>
-                  </div>,
-                  "2 days ago",
-                  <StatusBadge key="role" status="Operator" />,
-                ],
-              },
-            ]}
-          />
-        </Panel>
-
-        <Panel title="Audit activity" href="/dashboard/admin/audit">
-          <RecentTable
-            columns={[
-              { label: "Actor" },
-              { label: "Action" },
-              { label: "Time", align: "right" },
-            ]}
-            rows={[
-              {
-                key: "audit-1",
-                cells: [
-                  "Nusrat Jahan",
-                  "Changed refund policy",
-                  <span
-                    key="time"
-                    className="text-muted-foreground tabular-nums"
-                  >
-                    10:42
-                  </span>,
-                ],
-              },
-              {
-                key: "audit-2",
-                cells: [
-                  "Tanvir Ahmed",
-                  "Re-sent ticket RM-7K4Q2P",
-                  <span
-                    key="time"
-                    className="text-muted-foreground tabular-nums"
-                  >
-                    09:18
-                  </span>,
-                ],
-              },
-              {
-                key: "audit-3",
-                cells: [
-                  "System",
-                  "Reconciled 42 payments",
-                  <span
-                    key="time"
-                    className="text-muted-foreground tabular-nums"
-                  >
-                    08:00
-                  </span>,
-                ],
-              },
-            ]}
-          />
-        </Panel>
-      </section>
-
-      <p className="font-label text-label-sm text-muted-foreground">
-        Sample data for design review. Figures are not production records.
-      </p>
+      <Reveal y={10}>
+        <p className="font-label text-label-sm text-muted-foreground">
+          Sample data for design review. Figures are not production records.
+        </p>
+      </Reveal>
     </div>
   )
 }

@@ -2,8 +2,9 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { motion, useReducedMotion } from "motion/react"
+import { motion } from "motion/react"
 
+import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion"
 import { mobileTabs } from "@/config/navigation"
 import { easing, spring } from "@/lib/motion/tokens"
 import { useReducedTransition } from "@/lib/motion/use-reduced-transition"
@@ -17,7 +18,7 @@ type MobileTabBarProps = {
 export function MobileTabBar({ activeHref }: MobileTabBarProps = {}) {
   const pathname = usePathname()
   const currentHref = activeHref ?? pathname ?? "/"
-  const reduce = useReducedMotion()
+  const reduce = usePrefersReducedMotion()
   const navTransition = useReducedTransition({
     duration: 0.42,
     ease: easing.settle,
