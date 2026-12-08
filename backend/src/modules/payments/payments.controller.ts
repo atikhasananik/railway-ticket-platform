@@ -136,7 +136,10 @@ function redirectToResult(
     query.set("booking", result.bookingReference);
   }
 
-  response.redirect(303, `${origin}/dashboard?${query.toString()}`);
+  response.redirect(
+    303,
+    `${origin}/payment/result?${query.toString()}`,
+  );
 }
 
 /**

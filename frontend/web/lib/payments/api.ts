@@ -35,9 +35,9 @@ export async function initPayment(
   })
 
   if (!response.ok) {
-    const problem = (await response.json().catch(() => null)) as
-      | ProblemBody
-      | null
+    const problem = (await response
+      .json()
+      .catch(() => null)) as ProblemBody | null
     throw new Error(
       typeof problem?.detail === "string"
         ? problem.detail
