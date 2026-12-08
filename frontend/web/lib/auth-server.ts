@@ -1,6 +1,10 @@
 import { cookies } from "next/headers"
+import { redirect } from "next/navigation"
+import { cache } from "react"
 
-const backendOrigin = process.env.BACKEND_URL ?? "http://localhost:5000"
+import { fetchSession, type ServerSession } from "./auth/session"
+
+export type { ServerSession }
 
 /** Minimal purchaser identity used to prefill the passenger form. */
 export type PurchaserIdentity = {
@@ -9,36 +13,37 @@ export type PurchaserIdentity = {
 }
 
 /**
+ * Reads the signed-in session from the Better Auth service using the current
+ * request cookie. Cached per request so layouts and pages share one lookup.
+ */
+export const loadSession = cache(async (): Promise<ServerSession | null> => {
+  const cookieStore = await cookies()
+  return fetchSession(cookieStore.toString())
+})
+
+/**
+ * Server-side guard for Admin-only dashboard sections. Redirects guests to
+ * sign in and Operators to their dashboard home. The proxy already enforces
+ * this, but the layout guard keeps the page safe if the proxy is bypassed.
+ */
+export async function requireAdminSession(): Promise<ServerSession> {
+  const session = await loadSession()
+  if (!session) redirect("/login?next=/dashboard")
+  if (session.user.role !== "Admin") redirect("/dashboard/admin")
+  return session
+}
+
+/**
  * Reads the signed-in purchaser from the Better Auth session on the server.
  * Returns `null` for guests or when the auth service is unavailable; the form
  * simply starts blank.
  */
 export async function loadPurchaser(): Promise<PurchaserIdentity | null> {
-  const cookieStore = await cookies()
-  const cookie = cookieStore.toString()
-  if (!cookie) return null
+  const session = await loadSession()
+  if (!session) return null
 
-  try {
-    const response = await fetch(`${backendOrigin}/api/v1/auth/get-session`, {
-      headers: {
-        accept: "application/json",
-        cookie,
-      },
-      cache: "no-store",
-    })
+  const { name, email } = session.user
+  if (!name && !email) return null
 
-    if (!response.ok) return null
-
-    const body = (await response.json().catch(() => null)) as {
-      user?: { name?: unknown; email?: unknown }
-    } | null
-
-    const name = typeof body?.user?.name === "string" ? body.user.name : ""
-    const email = typeof body?.user?.email === "string" ? body.user.email : ""
-    if (!name && !email) return null
-
-    return { name, email }
-  } catch {
-    return null
-  }
+  return { name, email }
 }

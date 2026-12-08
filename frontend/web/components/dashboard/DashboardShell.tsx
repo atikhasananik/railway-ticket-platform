@@ -30,9 +30,8 @@ import {
   findDashboardNavItem,
   getDashboardHome,
   getDashboardNav,
-  normalizeDashboardRole,
+  type DashboardRole,
 } from "@/config/dashboard"
-import { authClient } from "@/lib/auth-client"
 
 const sidebarStyle = {
   "--sidebar-width": "16.5rem",
@@ -46,14 +45,15 @@ const sidebarStyle = {
  */
 export function DashboardShell({
   defaultOpen,
+  role,
   children,
 }: {
   defaultOpen: boolean
+  /** Role verified by the dashboard layout from the server session. */
+  role: DashboardRole
   children: ReactNode
 }) {
   const pathname = usePathname()
-  const { data, isPending } = authClient.useSession()
-  const role = normalizeDashboardRole(data?.user?.role)
   const nav = getDashboardNav(role)
   const current = findDashboardNavItem(pathname, nav)
   const homeHref = getDashboardHome(role)
@@ -93,7 +93,7 @@ export function DashboardShell({
           </SidebarHeader>
 
           <SidebarContent>
-            <DashboardNav nav={nav} pathname={pathname} pending={isPending} />
+            <DashboardNav nav={nav} pathname={pathname} />
           </SidebarContent>
 
           <SidebarFooter className="border-t border-sidebar-border">

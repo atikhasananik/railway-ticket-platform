@@ -214,6 +214,40 @@ export function getDashboardHome(role: string | null | undefined) {
     : "/dashboard/admin"
 }
 
+/**
+ * Dashboard sections that only an Admin may open. Operator navigation omits
+ * them, so a direct link must be refused too rather than showing an empty or
+ * forbidden page.
+ */
+const adminOnlyDashboardPrefixes = [
+  "/dashboard/admin/catalogue",
+  "/dashboard/admin/fares",
+  "/dashboard/admin/payments",
+  "/dashboard/admin/quotas",
+  "/dashboard/admin/parameters",
+  "/dashboard/admin/refunds",
+  "/dashboard/admin/users",
+]
+
+/**
+ * True when `role` may open `pathname` inside the dashboard shell. Passengers
+ * have no back-office access; Operators get their documented subset.
+ */
+export function canAccessDashboardPath(
+  role: string | null | undefined,
+  pathname: string
+): boolean {
+  if (!pathname.startsWith("/dashboard")) return true
+
+  const normalized = normalizeDashboardRole(role)
+  if (normalized === "Passenger") return false
+  if (normalized === "Admin") return true
+
+  return !adminOnlyDashboardPrefixes.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  )
+}
+
 export function isDashboardNavItemActive(
   pathname: string,
   item: DashboardNavItem

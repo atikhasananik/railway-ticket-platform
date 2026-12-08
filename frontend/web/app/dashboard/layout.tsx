@@ -1,8 +1,11 @@
 import type { Metadata } from "next"
 import { cookies } from "next/headers"
+import { redirect } from "next/navigation"
 import type { ReactNode } from "react"
 
 import { DashboardShell } from "@/components/dashboard/DashboardShell"
+import { normalizeDashboardRole } from "@/config/dashboard"
+import { loadSession } from "@/lib/auth-server"
 
 export const metadata: Metadata = {
   title: "Dashboard — Railway",
@@ -10,20 +13,31 @@ export const metadata: Metadata = {
 }
 
 /**
- * Shared dashboard shell for every role.
+ * Shared dashboard shell for every back-office role.
  *
- * TODO(security): before launch, resolve the Better Auth session here, redirect
- * unauthenticated visitors to `/login?next=/dashboard`, and enforce the role
- * before rendering. The dashboard is intentionally unprotected while the UI is
- * being built; this layout is the single place the guard should live.
+ * `proxy.ts` performs the fast redirect check; this layout verifies the
+ * session again against Better Auth and is the server-side guard every
+ * dashboard page renders behind. The verified role selects the sidebar
+ * sections, so an Admin, Operator, or Passenger never sees another role's
+ * navigation.
  */
 export default async function DashboardLayout({
   children,
 }: {
   children: ReactNode
 }) {
-  const cookieStore = await cookies()
+  const [session, cookieStore] = await Promise.all([loadSession(), cookies()])
+
+  if (!session) redirect("/login?next=/dashboard")
+
+  const role = normalizeDashboardRole(session.user.role)
+  if (role === "Passenger") redirect("/")
+
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false"
 
-  return <DashboardShell defaultOpen={defaultOpen}>{children}</DashboardShell>
+  return (
+    <DashboardShell defaultOpen={defaultOpen} role={role}>
+      {children}
+    </DashboardShell>
+  )
 }

@@ -1,7 +1,7 @@
 # Screen Specification — Railway Ticket Booking System
 
-**Document status:** Draft for review — version 0.7
-**Date:** 2026-12-07
+**Document status:** Draft for review — version 0.8
+**Date:** 2026-12-08
 **Author:** Senior Product Designer / UI/UX Architect
 **Inputs:** `docs/agile/06-ux-design.md` v0.2, `docs/design/design-system.md`, `docs/requirements/02-requirements.md`, `docs/agile/04-business-rules.md`
 **Companion documents:** `docs/design/design-system.md`, `docs/design/google-stitch-prompt-pack.md`
@@ -1107,6 +1107,9 @@ Status P: requires page-register approval. Until approved, About content can liv
 
 #### Rules
 
+- Every dashboard route requires a verified session. Guests are sent to sign in and returned to the
+  requested page; a Passenger is sent to the public site. The sidebar shows only the sections for
+  the signed-in role, and a direct link to an Admin-only section is refused for an Operator.
 - Revenue is shown only to Admin. Operator sees operational counts, not revenue configuration.
 - Sample/demo data is labelled "Sample data" in non-production environments.
 - Every tile links to a filtered list.
@@ -1477,3 +1480,4 @@ product backlog and page register are updated.
 | 0.5 | 2026-12-07 | P-04 now uses the real coach/seat composition and live server availability; P-05 and P-06 read the server hold, show assigned seats, the countdown, and server totals, and release seats explicitly. Whole-run inventory is interim; payment and ticket issuance stay blocked | Frontend |
 | 0.6 | 2026-12-07 | P-21 Help shipped at `/help` with topic and FAQ filtering; P-45 About shipped provisionally at `/about` at the owner's request with illustrative route and fare examples. Public routes moved under the `(public-route)` layout, which now owns the header, footer, and mobile tab bar | Frontend |
 | 0.7 | 2026-12-07 | P-46 Add Train now includes the Coach & Seat Configuration section: dynamic coaches, class, seat count, automatic or custom seat numbers, and derived capacity | Frontend |
+| 0.8 | 2026-12-08 | Dashboard routes are guarded by a verified Better Auth session in `proxy.ts` and again in the dashboard layout; the verified role selects the sidebar sections and refuses Admin-only sections to Operators | Frontend |
