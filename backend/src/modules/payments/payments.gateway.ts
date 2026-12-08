@@ -1,15 +1,18 @@
 /**
  * The only file that talks to the SSLCommerz SDK.
  *
- * Keeping the SDK here means the rest of the backend works with one simple
- * function, `openCheckout`, and never has to know the gateway's field names.
+ * Two jobs live here:
+ * 1. `openCheckout` starts a hosted checkout page.
+ * 2. `validateCheckout` asks SSLCommerz whether a payment is really valid.
+ *
+ * The rest of the backend only sees plain functions and plain objects.
  */
 // @ts-expect-error sslcommerz-lts does not ship TypeScript declarations.
 import SSLCommerzPayment from "sslcommerz-lts";
 
 /**
- * The fields we send to SSLCommerz. Their names use snake_case because that is
- * what the gateway expects; our own code keeps camelCase.
+ * The fields we send when starting a checkout. Their names use snake_case
+ * because that is what the gateway expects; our own code keeps camelCase.
  */
 export type SslCommerzCheckoutPayload = {
   total_amount: number;
@@ -33,22 +36,36 @@ export type SslCommerzCheckoutPayload = {
   value_a: string;
 };
 
-/** The parts of the gateway reply that we actually read. */
+/** The parts of the checkout reply that we actually read. */
 type SslCommerzInitResponse = {
   GatewayPageURL?: string;
   failedreason?: string;
 };
 
 /**
- * Starts a hosted checkout and returns the page the browser should open.
- *
- * Throws when the store credentials are missing or SSLCommerz rejects the
- * request. The service catches the error and stores a failed attempt, so a
- * gateway problem never leaves a half-finished payment in the database.
+ * The Order Validation API reply. SSLCommerz sends many more fields, but these
+ * are the ones we compare with our own payment record.
  */
-export async function openCheckout(
-  payload: SslCommerzCheckoutPayload,
-): Promise<string> {
+export type SslCommerzValidationResponse = {
+  status?: string;
+  tran_id?: string;
+  val_id?: string;
+  amount?: string | number;
+  currency?: string;
+  bank_tran_id?: string;
+  risk_level?: string;
+  risk_title?: string;
+  error?: string;
+};
+
+/** The two SDK methods this backend uses. */
+type SslCommerzClient = {
+  init(payload: SslCommerzCheckoutPayload): Promise<unknown>;
+  validate(payload: { val_id: string }, url?: string): Promise<unknown>;
+};
+
+/** Reads the gateway credentials once, so both calls use the same rules. */
+function createClient(): SslCommerzClient {
   const storeId = process.env.SSLCOMMERZ_STORE_ID?.trim();
   const storePassword = process.env.SSLCOMMERZ_STORE_PASSWORD?.trim();
 
@@ -58,11 +75,22 @@ export async function openCheckout(
     );
   }
 
-  // The sandbox and live gateways use different credentials, so the flag must
-  // be the string "true" to switch to live. Anything else stays in sandbox.
+  // Sandbox and live use different gateways. Only the exact string "true"
+  // switches to live, so a typo cannot accidentally charge real money.
   const isLive = process.env.SSLCOMMERZ_STORE_IS_LIVE === "true";
-  const sslcz = new SSLCommerzPayment(storeId, storePassword, isLive);
+  return new SSLCommerzPayment(storeId, storePassword, isLive);
+}
 
+/**
+ * Starts a hosted checkout and returns the page the browser should open.
+ *
+ * Throws when credentials are missing or SSLCommerz rejects the request. The
+ * service catches the error and stores a failed attempt.
+ */
+export async function openCheckout(
+  payload: SslCommerzCheckoutPayload,
+): Promise<string> {
+  const sslcz = createClient();
   const reply = (await sslcz.init(payload)) as SslCommerzInitResponse;
 
   if (!reply?.GatewayPageURL) {
@@ -71,4 +99,35 @@ export async function openCheckout(
   }
 
   return reply.GatewayPageURL;
+}
+
+/**
+ * Asks SSLCommerz's server-to-server Order Validation API about one payment.
+ *
+ * `val_id` is the value SSLCommerz sends back after the passenger pays. We
+ * never trust the browser callback alone; this call is the real proof.
+ */
+export async function validateCheckout(
+  valId: string,
+): Promise<SslCommerzValidationResponse> {
+  const sslcz = createClient();
+  // `SSLCOMMERZ_VALIDATION_URL` is only used for local sandbox tests, where a
+  // mock gateway can answer a validation. It is ignored in production.
+  const validationUrl =
+    process.env.SSLCOMMERZ_VALIDATION_URL &&
+    process.env.NODE_ENV !== "production"
+      ? process.env.SSLCOMMERZ_VALIDATION_URL
+      : undefined;
+
+  const reply = (await sslcz.validate(
+    { val_id: valId },
+    validationUrl,
+  )) as SslCommerzValidationResponse | Error;
+
+  // The SDK returns the raw error object when the network call fails.
+  if (reply instanceof Error) {
+    throw reply;
+  }
+
+  return reply;
 }

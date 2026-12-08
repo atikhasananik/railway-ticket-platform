@@ -103,4 +103,21 @@ export const initPaymentSchema = z.strictObject({
     .regex(bookingReferencePattern, "Use a booking reference like RM-ABC123"),
 });
 
+/**
+ * Body sent by SSLCommerz to the success/fail/cancel/IPN endpoints.
+ *
+ * SSLCommerz sends many extra fields, so this schema only reads the six values
+ * we need and ignores the rest. `val_id` is the value used for server-side
+ * validation; fail and cancel callbacks may not include it.
+ */
+export const paymentCallbackSchema = z.object({
+  tran_id: z.string().trim().min(1, "Send the transaction id"),
+  val_id: z.string().trim().optional(),
+  status: z.string().trim().optional(),
+  amount: z.union([z.string(), z.number()]).optional(),
+  currency: z.string().trim().optional(),
+});
+
+export type PaymentCallbackInput = z.infer<typeof paymentCallbackSchema>;
+
 export const paymentsCollection = db.collection<IPayment>("payments");

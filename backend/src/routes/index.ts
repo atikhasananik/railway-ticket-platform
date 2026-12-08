@@ -3,7 +3,10 @@ import { Router } from "express";
 import availabilityRouter from "../modules/availability/availability.routes.ts";
 import { authRouter } from "../modules/auth/auth.routes.ts";
 import { holdsRouter } from "../modules/booking/hold.routes.ts";
-import { paymentsRouter } from "../modules/payments/payments.routes.ts";
+import {
+  paymentCallbacksRouter,
+  paymentsRouter,
+} from "../modules/payments/payments.routes.ts";
 import { trainRouter } from "../modules/train/train.routes.ts";
 import {
   adminUsersRouter,
@@ -16,6 +19,7 @@ router.use("/trains", trainRouter);
 router.use("/holds", holdsRouter);
 router.use("/availability", availabilityRouter);
 router.use("/payments", paymentsRouter);
+router.use(paymentCallbacksRouter);
 router.use("/auth", authRouter);
 router.use("/users", usersRouter);
 router.use("/admin/users", adminUsersRouter);

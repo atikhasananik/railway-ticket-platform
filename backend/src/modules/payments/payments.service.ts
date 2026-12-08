@@ -61,13 +61,6 @@ function isDuplicateKeyError(error: unknown): boolean {
   );
 }
 
-function frontendOrigin(): string {
-  return (process.env.FRONTEND_ORIGIN ?? "http://localhost:3000").replace(
-    /\/$/,
-    "",
-  );
-}
-
 /**
  * The gateway must call us on a public URL. Localhost is fine for sandbox
  * experiments but must be replaced with the deployed API origin later.
@@ -79,6 +72,52 @@ function backendOrigin(): string {
   );
 }
 
+/** Public status shown to the passenger; never includes a Mongo `_id`. */
+export type PaymentStatus = {
+  bookingReference: string;
+  bookingState: string;
+  paymentState: string | null;
+  tranId: string | null;
+  amountMinor: number;
+  currency: string;
+  confirmed: boolean;
+};
+
+export type PaymentStatusResult =
+  | { ok: true; status: PaymentStatus }
+  | { ok: false; code: "not_found" | "forbidden" };
+
+/**
+ * Current booking/payment state for the passenger-facing result page.
+ * It reads only server data and exposes no MongoDB identifiers.
+ */
+export async function getPaymentStatus(
+  user: SessionUser,
+  bookingReference: string,
+): Promise<PaymentStatusResult> {
+  const booking = await bookings().findOne({ reference: bookingReference });
+  if (!booking) return { ok: false, code: "not_found" };
+  if (booking.purchaserId !== user.id) return { ok: false, code: "forbidden" };
+
+  const payment = await paymentsCollection.findOne(
+    { bookingId: booking._id },
+    { sort: { createdAt: -1 } },
+  );
+
+  return {
+    ok: true,
+    status: {
+      bookingReference: booking.reference,
+      bookingState: booking.state,
+      paymentState: payment?.state ?? null,
+      tranId: payment?.tranId ?? null,
+      amountMinor: payment?.amountMinor ?? booking.totalMinor,
+      currency: payment?.currency ?? booking.currency,
+      confirmed: booking.state === "Confirmed",
+    },
+  };
+}
+
 /**
  * Builds the SSLCommerz request from the booking the server just loaded.
  * Nothing here comes from the browser, so a client cannot change the price.
@@ -87,8 +126,7 @@ function buildCheckoutPayload(
   booking: WithId<IBooking>,
   tranId: string,
 ): SslCommerzCheckoutPayload {
-  const origin = frontendOrigin();
-  const reference = encodeURIComponent(booking.reference);
+  const backend = backendOrigin();
   const contact = booking.contact;
 
   // The service only calls this after checking that contact exists.
@@ -100,10 +138,12 @@ function buildCheckoutPayload(
     total_amount: minorToMajor(booking.totalMinor),
     currency: booking.currency,
     tran_id: tranId,
-    success_url: `${origin}/dashboard?payment=success&booking=${reference}`,
-    fail_url: `${origin}/dashboard?payment=failed&booking=${reference}`,
-    cancel_url: `${origin}/dashboard?payment=cancelled&booking=${reference}`,
-    ipn_url: `${backendOrigin()}/api/v1/payments/ipn`,
+    // SSLCommerz sends the browser back to these backend routes. The backend
+    // validates the payment first, then redirects to the passenger-facing app.
+    success_url: `${backend}/api/v1/success`,
+    fail_url: `${backend}/api/v1/fail`,
+    cancel_url: `${backend}/api/v1/cancel`,
+    ipn_url: `${backend}/api/v1/ipn`,
     shipping_method: "No",
     product_name: `${booking.trainName} (${booking.classCode}) ticket`,
     product_category: "Travel",
@@ -337,5 +377,6 @@ export async function ensurePaymentIndexes(): Promise<void> {
 
 export default {
   initPayment,
+  getPaymentStatus,
   ensurePaymentIndexes,
 };
