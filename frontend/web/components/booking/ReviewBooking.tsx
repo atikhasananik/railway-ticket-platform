@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import Link from "next/link"
 import { LockKeyhole, TimerOff } from "lucide-react"
 
@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { formatDate } from "@/lib/format"
 import { genderLabel, type Gender } from "@/lib/booking/draft"
+import { initPayment } from "@/lib/payments/api"
 import { formatMoneyMinor } from "@/lib/seats/format"
 import type { SeatHold } from "@/lib/seats/types"
 import type { Train } from "@/lib/trains/types"
@@ -27,6 +28,9 @@ type ReviewBookingProps = {
  */
 export function ReviewBooking({ train, hold }: ReviewBookingProps) {
   const [expired, setExpired] = useState(hold.remainingSeconds <= 0)
+  const [paying, setPaying] = useState(false)
+  const [paymentError, setPaymentError] = useState<string | null>(null)
+  const payingRef = useRef(false)
 
   const passengerCount = hold.seats.length
   const fare = formatMoneyMinor(hold.fareMinor)
@@ -40,6 +44,27 @@ export function ReviewBooking({ train, hold }: ReviewBookingProps) {
   const passengersHref = `/trains/${train._id}/passengers?hold=${encodeURIComponent(
     hold.reference
   )}`
+
+  async function handleConfirmAndPay() {
+    if (payingRef.current || expired) return
+
+    payingRef.current = true
+    setPaying(true)
+    setPaymentError(null)
+
+    try {
+      await initPayment(hold.reference)
+    } catch (error) {
+      setPaymentError(
+        error instanceof Error
+          ? error.message
+          : "Could not start the payment. Try again."
+      )
+    } finally {
+      payingRef.current = false
+      setPaying(false)
+    }
+  }
 
   if (expired) {
     return (
@@ -281,12 +306,14 @@ export function ReviewBooking({ train, hold }: ReviewBookingProps) {
 
             <Button
               type="button"
-              disabled
+              onClick={handleConfirmAndPay}
+              disabled={paying || expired}
+              aria-busy={paying}
               aria-describedby="review-pay-reason"
               className="mt-4 h-12 w-full gap-2 rounded-md"
             >
               <LockKeyhole aria-hidden="true" className="size-4" />
-              Confirm and pay
+              {paying ? "Starting payment…" : "Confirm and pay"}
             </Button>
             <p
               id="review-pay-reason"
@@ -295,6 +322,15 @@ export function ReviewBooking({ train, hold }: ReviewBookingProps) {
               Payment is not connected yet, so the hold cannot be confirmed.
               Your seats stay held for the countdown above.
             </p>
+
+            {paymentError ? (
+              <p
+                role="alert"
+                className="mt-2 text-center font-label text-label-sm text-on-danger-surface"
+              >
+                {paymentError}
+              </p>
+            ) : null}
 
             <Link
               href={passengersHref}
