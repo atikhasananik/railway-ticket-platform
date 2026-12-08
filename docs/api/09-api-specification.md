@@ -1,7 +1,7 @@
 # 09 — API Specification
 
 **Project:** Railway Ticket Booking System (working title)
-**Document status:** Draft for review — version 0.15
+**Document status:** Draft for review — version 0.16
 **Date:** 2026-12-08
 **Prepared by:** Senior Backend Architect
 **Inputs:** `02-requirements.md` v0.3, `03-user-stories.md` v0.1, `04-business-rules.md` v0.1, `05-workflows-and-edge-cases.md` v0.1, `06-ux-design.md` v0.1, `07-system-architecture.md` v0.2, `08-database-design.md` v0.1
@@ -541,11 +541,11 @@ Every error body uses `application/problem+json`:
 | Purpose | Composition plus live availability for the P-04 seat map |
 | Authentication | Public |
 | Required role and permissions | None |
-| Request parameters | Path: `id` (train `_id`) |
-| Response | `200` `{ "data": { "trainId", "trainNumber", "trainName", "fareMinor", "currency", "classes": [ … ], "coaches": [ … ], "generatedAt" } }` |
-| Status codes | `200`, `404` |
-| Validation rules | Malformed or unknown `_id` → `404`; availability derived from `seatLegs` (`sold` → booked, unexpired `held` → held, expired holds free); seat docs with status `blocked`/`removed` are never sellable |
-| Possible error responses | `not_found` |
+| Request parameters | Path: `id` (train `_id`); query: `travelDate` (`YYYY-MM-DD`, required) |
+| Response | `200` `{ "data": { "trainId", "trainNumber", "trainName", "travelDate", "fareMinor", "currency", "classes": [ … ], "coaches": [ … ], "generatedAt" } }` |
+| Status codes | `200`, `400`, `404` |
+| Validation rules | Malformed or unknown `_id` → `404`; `travelDate` must be a real calendar date and cannot be in the past → `400 validation_failed`; availability is derived from `seatLegs` scoped to `(trainId, travelDate)` (`sold` → booked, unexpired `held` → held, expired holds free); seat docs with status `blocked`/`removed` are never sellable |
+| Possible error responses | `validation_failed`, `not_found` |
 
 Each coach carries `id`, `code`, `classCode`, `classLabel`, `sequence`, `seatCount`, `layout`,
 `counts` (`available`, `held`, `booked`, `blocked`), and `seats[]` with `id`, `seatNumber`,
@@ -554,7 +554,8 @@ Each coach carries `id`, `code`, `classCode`, `classLabel`, `sequence`, `seatCou
 carries that class's `fareMinor`, resolved from `classFares`. The top-level `fareMinor` is the
 lowest class fare for the train ("from" fare); trains created before class pricing fall back to
 `trains.fare` for every class. A class with no resolvable fare is returned with `fareMinor: null`
-and cannot be held.
+and cannot be held. `travelDate` echoes the requested run and scopes every seat status; a seat
+booked for one date remains available on other dates.
 
 ### 8.4 POST /api/v1/trains/{id}/coaches
 
@@ -710,6 +711,8 @@ and cannot be held.
 > passengers in the same request. `POST /api/v1/bookings` remains the target contract once
 > payment and journey segments exist. A hold is a booking in `Held` with `seatLegs`; there is no
 > separate holds collection. Expiry is ten minutes (provisional `CP-01`, see the decision log).
+> Since 2026-12-08 a hold also carries `travelDate`; inventory is scoped per date until dated
+> `services` exist (provisional, blocked on `DQ-23`).
 
 ### 10.3 POST /api/v1/holds
 
@@ -719,16 +722,16 @@ and cannot be held.
 | Purpose | Atomically claim one coach's seats for the signed-in passenger and start the hold timer |
 | Authentication | Passenger (session cookie) |
 | Required role and permissions | Signed-in user; the hold records them as `purchaserId` |
-| Request body | `{ "trainId": "…", "coachId": "…", "seatIds": ["…", "…"] }` |
-| Response | `201` `{ "data": { "reference", "state": "Held", "seats", "fareMinor", "totalMinor", "currency", "expiresAt", "remainingSeconds", … } }` |
+| Request body | `{ "trainId": "…", "travelDate": "YYYY-MM-DD", "coachId": "…", "seatIds": ["…", "…"] }` |
+| Response | `201` `{ "data": { "reference", "state": "Held", "travelDate", "seats", "fareMinor", "totalMinor", "currency", "expiresAt", "remainingSeconds", … } }` |
 | Status codes | `201`, `400`, `401`, `409`, `422` |
-| Validation rules | 1..9 distinct seats per request (technical guard, not `CP-03`); every seat must belong to the coach and train and be `available`; train must be `active` and have a fare; totals computed by the server |
+| Validation rules | `travelDate` is a real calendar date and cannot be in the past; 1..9 distinct seats per request (technical guard, not `CP-03`); every seat must belong to the coach and train and be `available` for that date; train must be `active` and have a fare; totals computed by the server |
 | Possible error responses | `validation_failed`, `authentication_failed`, `resource_unavailable`, `fare_unavailable`, `state_not_permitted` |
 
-The unique `(trainId, seatId)` index on `seatLegs` is the concurrency guarantee. A failed
-multi-seat claim deletes its partial legs and returns `409` with one `errors[].message` per lost
-seat, e.g. `"C1-01 was just taken"`. Expired holds are taken over with a conditional update
-before an insert is attempted.
+The unique `(trainId, seatId, travelDate)` index on `seatLegs` is the concurrency guarantee for a
+dated run. A failed multi-seat claim deletes its partial legs and returns `409` with one
+`errors[].message` per lost seat, e.g. `"C1-01 was just taken"`. Expired holds are taken over with
+a conditional update before an insert is attempted.
 
 ### 10.4 GET /api/v1/holds/{reference}
 
@@ -1294,3 +1297,4 @@ the booking lifecycle lives in **Bookings** and **Payments**.
 | 0.13 | 2026-12-07 | Implemented the seat-hold flow ahead of services: `GET /api/v1/trains/{id}/coaches` (composition plus live availability), Admin coach create/patch, and `POST`/`GET`/`PATCH`/`DELETE` under `/api/v1/holds` with a ten-minute provisional `CP-01` TTL, atomic `seatLegs` claims, expiry sweep, and RFC 7807 conflict labels | Backend |
 | 0.14 | 2026-12-07 | `POST /api/v1/trains` now creates the train, coaches, and seats in one atomic workflow: required `coaches[]` with class, seat count, and optional custom seat numbers; server-derived capacity, layout, and `defaultComposition`; duplicate and count validation; response `meta`; transaction with compensating cleanup fallback | Backend |
 | 0.15 | 2026-12-08 | Added provisional per-class fares: `classFares[]` (`classCode`, whole-BDT `fare`) on create and update, full class coverage enforced, `fare` derived as the lowest class fare, lone `fare` patches rejected on class-priced trains, and composition `classes[].fareMinor` resolved per class with a legacy `trains.fare` fallback. Full fare schedules remain blocked on `DQ-23` | Backend |
+| 0.16 | 2026-12-08 | Added provisional dated inventory: `travelDate` (`YYYY-MM-DD`) is required on composition reads and hold creation and echoed by composition/hold responses; availability, holds, and seat legs are scoped to `(trainId, seatId, travelDate)`; past dates return `400 validation_failed`; dated `services`, journey segments, and service-scoped fares remain blocked on `DQ-23` | Backend |

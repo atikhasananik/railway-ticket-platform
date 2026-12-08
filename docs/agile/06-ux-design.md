@@ -1,7 +1,7 @@
 # 06 — UX Design
 
 **Project:** Railway Ticket Booking System (working title)
-**Document status:** Draft for review — version 0.4
+**Document status:** Draft for review — version 0.5
 **Date:** 2026-12-07
 **Prepared by:** Senior Product Designer / Frontend Architect
 **Inputs:** `01-project-discovery.md` rev 1.2, `02-requirements.md` v0.3, `03-user-stories.md` v0.1, `04-business-rules.md` v0.1, `05-workflows-and-edge-cases.md` v0.1, `07-system-architecture.md` v0.2
@@ -641,6 +641,7 @@ Not a form in the classic sense, but it has required input.
 
 | Input | Required | Behaviour |
 |---|---|---|
+| Travel date | Yes | Calendar date for this dated run. Defaults to the train's scheduled departure date when it is today or later, otherwise today. Past dates are disabled. Changing it reloads availability and clears the current seat selection. |
 | One seat per passenger | Yes, when DQ-10 requires assigned seats | Counter shows selected of required |
 | Accept automatic allocation | Alternative | One action assigns the required number |
 | Accessible alternative | Always available | "Choose from a list" view with the same data as the map |
@@ -1731,3 +1732,4 @@ These are reversible design choices, recorded so they can be challenged in revie
 | 0.2 | 2026-11-30 | Added §10.4 Component library: adoption map of design components to shadcn/ui components, product-specific components, composition rules, deferred items; scope note clarified | Product Design |
 | 0.3 | 2026-12-07 | Registered P-45 `/about` in the public page register at the owner's request; status stays provisional pending formal approval | Frontend |
 | 0.4 | 2026-12-07 | §8.9 records the motion allowance: entrance and state feedback only, functional feedback permitted on the booking path, money and timer digits never animated | Frontend |
+| 0.5 | 2026-12-08 | F-07 adds the travel-date input to P-04: required, defaults from the scheduled departure date or today, rejects past dates, and reloads date-scoped availability while clearing the selection | Frontend |

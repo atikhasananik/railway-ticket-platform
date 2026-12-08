@@ -107,9 +107,9 @@ export function PassengerDetailsForm({
   const coachQuery = hold.coachCode
     ? `&coach=${encodeURIComponent(hold.coachCode)}`
     : ""
-  const seatsHref = `/trains/${train._id}/seats?class=${encodeURIComponent(
-    hold.classCode
-  )}${coachQuery}&passengers=${passengerCount}`
+  const seatsHref = `/trains/${train._id}/seats?date=${encodeURIComponent(
+    hold.travelDate
+  )}&class=${encodeURIComponent(hold.classCode)}${coachQuery}&passengers=${passengerCount}`
 
   function updatePassenger(index: number, changes: Partial<PassengerDraft>) {
     setPassengerValues((current) =>
@@ -228,6 +228,7 @@ export function PassengerDetailsForm({
       <div className="flex flex-col gap-6">
         <JourneySummary
           train={train}
+          travelDate={hold.travelDate}
           classLabel={hold.classLabel}
           coachCode={hold.coachCode}
           changeHref={seatsHref}

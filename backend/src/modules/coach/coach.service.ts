@@ -66,6 +66,8 @@ export type TrainComposition = {
   trainId: string;
   trainNumber: string;
   trainName: string;
+  /** Calendar date the availability was computed for (`YYYY-MM-DD`). */
+  travelDate: string;
   fareMinor: number | null;
   currency: "BDT";
   classes: CompositionClass[];
@@ -354,12 +356,14 @@ export async function updateCoachForTrain(
 }
 
 /**
- * Composition plus live availability for one train run. Occupancy is derived
- * from seat legs: sold seats are booked, unexpired held seats are held, and
- * expired holds are treated as free even before the sweeper removes them.
+ * Composition plus live availability for one train on one travel date.
+ * Occupancy is derived from seat legs scoped to that date: sold seats are
+ * booked, unexpired held seats are held, and expired holds are treated as free
+ * even before the sweeper removes them.
  */
 export async function getTrainComposition(
   trainId: string,
+  travelDate: string,
 ): Promise<CompositionResult> {
   const _trainId = toObjectId(trainId);
   if (!_trainId) return { ok: false, code: "not_found" };
@@ -380,6 +384,7 @@ export async function getTrainComposition(
     seatLegs()
       .find({
         trainId: _trainId,
+        travelDate,
         $or: [
           { state: "sold" },
           { state: "held", expiresAt: { $gt: now } },
@@ -474,6 +479,7 @@ export async function getTrainComposition(
       trainId: _trainId.toHexString(),
       trainNumber: train.number,
       trainName: train.name,
+      travelDate,
       fareMinor,
       currency: "BDT",
       classes: [...classesByCode.values()],

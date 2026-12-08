@@ -4,6 +4,10 @@ import type { ObjectId } from "mongodb";
 import { z } from "zod";
 
 import { db } from "../../config/db.ts";
+import {
+  isPastTravelDate,
+  isTravelDate,
+} from "../../lib/travel-date.ts";
 
 /**
  * CP-01 was Blocked with no value. On 2026-12-07 the product owner chose a
@@ -69,6 +73,8 @@ export interface IBooking {
   trainId: ObjectId;
   trainNumber: string;
   trainName: string;
+  /** Calendar date the seats are held for (`YYYY-MM-DD`). */
+  travelDate: string;
   coachId: ObjectId;
   coachCode: string;
   classCode: string;
@@ -87,13 +93,15 @@ export interface IBooking {
 }
 
 /**
- * One occupied seat on one run. `trainId` is the dated run in the current
- * catalogue, so the whole journey is the inventory unit until services and
- * journey segments exist.
+ * One occupied seat on one dated run. `trainId` plus `travelDate` is the
+ * provisional dated-run identity; the whole journey remains the inventory
+ * unit until services and journey segments exist.
  */
 export interface ISeatLeg {
   _id?: ObjectId;
   trainId: ObjectId;
+  /** Calendar date of this occupancy (`YYYY-MM-DD`). */
+  travelDate: string;
   coachId: ObjectId;
   seatId: ObjectId;
   seatNumber: string;
@@ -114,6 +122,16 @@ const objectIdString = z
 
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
 
+/** One calendar travel date; past dates are rejected. */
+export const travelDateSchema = z
+  .string()
+  .trim()
+  .refine(isTravelDate, "Use a valid travel date (YYYY-MM-DD)")
+  .refine(
+    (value) => !isPastTravelDate(value),
+    "Travel date cannot be in the past",
+  );
+
 function isPastOrToday(value: string): boolean {
   const parsed = new Date(`${value}T00:00:00Z`);
   if (Number.isNaN(parsed.getTime())) return false;
@@ -126,6 +144,7 @@ function isPastOrToday(value: string): boolean {
 /** Body accepted by `POST /api/v1/holds`. */
 export const createHoldSchema = z.strictObject({
   trainId: objectIdString,
+  travelDate: travelDateSchema,
   coachId: objectIdString,
   seatIds: z
     .array(objectIdString)

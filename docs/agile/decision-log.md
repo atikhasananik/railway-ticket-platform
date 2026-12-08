@@ -1,6 +1,6 @@
 # Decision Log — Railway Ticket Booking System
 
-**Document status:** Draft for review — version 0.3
+**Document status:** Draft for review — version 0.4
 **Date:** 2026-12-08
 
 ---
@@ -41,7 +41,7 @@ Policy values (hold duration, refund percentages, quotas, purchase limits, reten
 
 ## 6. Status
 
-Draft for review — version 0.3. Awaiting review and approval.
+Draft for review — version 0.4. Awaiting review and approval.
 
 ## 7. Provisional implementation decisions (2026-12-07, extended 2026-12-08)
 
@@ -54,6 +54,7 @@ when the owning register (`DQ-*` / `CP-*`) is approved.
 | DQ-10 | Assigned seats, not class quotas | Provisionally decided | `coaches` hold the composition and generated `seats` are individually selectable. The quota alternative is not implemented. |
 | CP-01 | Seat hold time-to-live = 10 minutes | Provisional owner decision | Applies to `bookings.holdExpiresAt` and `seatLegs.expiresAt`; the UI countdown uses the server expiry. Replace with the baselined parameter when approved. |
 | Hold representation | A hold is a booking in `Held` plus its `seatLegs` | Implemented per 08 §3.12 | No separate `holds` or `reservations` collection; a second source of truth would drift. |
-| Inventory scope | One inventory unit per train run (`trains._id`) | Interim | Dated `services` and journey segments do not exist yet; whole-run occupancy stands in until they do. |
+| Inventory scope | One inventory unit per train and travel date (`trainId` + `travelDate`) | Interim (2026-12-08) | Dated `services` and journey segments do not exist yet. A seat booked for one date remains available on other dates; the unique key is `(trainId, seatId, travelDate)`. Whole-run, per-date occupancy stands in until dated services exist. |
+| Travel date semantics | UTC calendar date (`YYYY-MM-DD`), required at the seat step | Provisional (2026-12-08) | The seat page defaults to the train's scheduled departure date when today or later, otherwise today. Past dates are rejected; today is allowed. No upper booking horizon is enforced because `BR-01` is unset. The `services`/local-timezone model remains the target (`NFR-21`), so this is not the final service-date design. |
 | Fare source | `trains.classFares` (one whole BDT fare per travel class); legacy `trains.fare` otherwise | Provisional (2026-12-08) | `trains.fare` remains the advertised "from" fare and is derived as the lowest class fare. This is a partial step toward the versioned `fares` schedule; versions, effective windows, and route/service scopes remain blocked on `DQ-23`, and the server computes and returns every total. |
 | Public route shell | Public routes live under the `(public-route)` App Router group | Implemented | The group layout owns the header, footer, and mobile tab bar; the root layout keeps only fonts, providers, and the toaster. `/about` (P-45) is shipped provisionally and its route/fare examples are labelled illustrative. |

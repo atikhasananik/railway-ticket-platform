@@ -40,6 +40,7 @@ export type HoldSummary = {
   trainId: string;
   trainNumber: string;
   trainName: string;
+  travelDate: string;
   coachId: string;
   coachCode: string;
   classCode: string;
@@ -118,6 +119,7 @@ function summaryFromBooking(
     trainId: booking.trainId.toHexString(),
     trainNumber: booking.trainNumber,
     trainName: booking.trainName,
+    travelDate: booking.travelDate ?? "",
     coachId: booking.coachId.toHexString(),
     coachCode: booking.coachCode,
     classCode: booking.classCode,
@@ -193,10 +195,10 @@ async function expireBooking(booking: WithId<IBooking>): Promise<void> {
 }
 
 /**
- * Atomically claims every requested seat for one booking. The unique
- * `(trainId, seatId)` index decides concurrent claims; expired holds are taken
- * over with a conditional update before an insert is attempted. A partial
- * claim is always rolled back.
+ * Atomically claims every requested seat for one booking on one travel date.
+ * The unique `(trainId, seatId, travelDate)` index decides concurrent claims;
+ * expired holds are taken over with a conditional update before an insert is
+ * attempted. A partial claim is always rolled back.
  */
 export async function createHold(
   user: SessionUser,
@@ -311,6 +313,7 @@ export async function createHold(
     trainId,
     trainNumber: train.number,
     trainName: train.name,
+    travelDate: parsed.data.travelDate,
     coachId,
     coachCode: coach.code,
     classCode: coach.classCode,
@@ -332,12 +335,14 @@ export async function createHold(
     const takeover = await seatLegs().updateOne(
       {
         trainId,
+        travelDate: parsed.data.travelDate,
         seatId: seat.seatId,
         state: "held",
         expiresAt: { $lte: now },
       },
       {
         $set: {
+          travelDate: parsed.data.travelDate,
           coachId,
           bookingId: inserted._id,
           purchaserId: user.id,
@@ -352,6 +357,7 @@ export async function createHold(
     try {
       await seatLegs().insertOne({
         trainId,
+        travelDate: parsed.data.travelDate,
         coachId,
         seatId: seat.seatId,
         seatNumber: seat.seatNumber,
@@ -398,6 +404,7 @@ export async function createHold(
       trainId,
       trainNumber: train.number,
       trainName: train.name,
+      travelDate: parsed.data.travelDate,
       coachId,
       coachCode: coach.code,
       classCode: coach.classCode,
@@ -630,16 +637,43 @@ export function startHoldSweeper(intervalMs = 30_000): NodeJS.Timeout {
   return timer;
 }
 
+/** Drops pre-date indexes before the date-scoped ones replace them. */
+async function dropLegacyIndexes(): Promise<void> {
+  const legacy = [
+    {
+      collection: seatLegs(),
+      names: ["ux_seatlegs_occupancy", "ix_seatlegs_availability"],
+    },
+    { collection: bookings(), names: ["ix_bookings_train_state"] },
+  ];
+
+  for (const { collection, names } of legacy) {
+    for (const name of names) {
+      try {
+        await collection.dropIndex(name);
+      } catch (error) {
+        if ((error as { codeName?: string }).codeName !== "IndexNotFound") {
+          throw error;
+        }
+      }
+    }
+  }
+}
+
 /** Creates the booking/occupancy indexes that enforce the guarantees. */
 export async function ensureBookingIndexes(): Promise<void> {
+  await dropLegacyIndexes();
+
   await Promise.all([
+    // Occupancy is unique per train, seat, and travel date. This is the
+    // concurrency guarantee for a dated run.
     seatLegs().createIndex(
-      { trainId: 1, seatId: 1 },
-      { unique: true, name: "ux_seatlegs_occupancy" },
+      { trainId: 1, seatId: 1, travelDate: 1 },
+      { unique: true, name: "ux_seatlegs_occupancy_by_date" },
     ),
     seatLegs().createIndex(
-      { trainId: 1, state: 1, expiresAt: 1 },
-      { name: "ix_seatlegs_availability" },
+      { trainId: 1, travelDate: 1, state: 1, expiresAt: 1 },
+      { name: "ix_seatlegs_availability_by_date" },
     ),
     seatLegs().createIndex(
       { bookingId: 1, state: 1 },
@@ -669,8 +703,8 @@ export async function ensureBookingIndexes(): Promise<void> {
       },
     ),
     bookings().createIndex(
-      { trainId: 1, state: 1 },
-      { name: "ix_bookings_train_state" },
+      { trainId: 1, travelDate: 1, state: 1 },
+      { name: "ix_bookings_train_date_state" },
     ),
   ]);
 }

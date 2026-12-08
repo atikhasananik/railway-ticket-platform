@@ -4,12 +4,12 @@ import { ArrowLeft } from "lucide-react"
 import { notFound } from "next/navigation"
 
 import { CheckoutStepper } from "@/components/seats/CheckoutStepper"
-import { JourneyBanner } from "@/components/seats/JourneyBanner"
-import { SeatSelection } from "@/components/seats/SeatSelection"
+import { SeatStep } from "@/components/seats/SeatStep"
 import { SeatsUnavailable } from "@/components/seats/SeatsUnavailable"
 import { loadPurchaser } from "@/lib/auth-server"
 import { loadComposition } from "@/lib/seats/server"
 import type { SearchParams } from "@/lib/search"
+import { resolveTravelDate, todayTravelDate } from "@/lib/travel-date"
 import { loadTrainById } from "@/lib/trains/server"
 
 export const metadata: Metadata = {
@@ -56,9 +56,8 @@ export default async function SeatsPage({
   const { id } = await params
   const query = await searchParams
 
-  const [result, compositionResult, purchaser] = await Promise.all([
+  const [result, purchaser] = await Promise.all([
     loadTrainById(id),
-    loadComposition(id),
     loadPurchaser(),
   ])
 
@@ -67,12 +66,17 @@ export default async function SeatsPage({
     return <SeatsUnavailable error={result.error} />
   }
 
+  const train = result.train
+  const passengers = readPassengers(query)
+  const travelDate = resolveTravelDate(
+    firstValue(query.date) || undefined,
+    train.departureTime
+  )
+  const compositionResult = await loadComposition(id, travelDate)
+
   if (!compositionResult.composition) {
     return <SeatsUnavailable error={compositionResult.error} />
   }
-
-  const train = result.train
-  const passengers = readPassengers(query)
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-5 py-6 sm:px-8 sm:py-8">
@@ -99,15 +103,10 @@ export default async function SeatsPage({
 
       <CheckoutStepper current={2} />
 
-      <JourneyBanner train={train} />
-
-      <SeatSelection
-        trainId={train._id}
-        trainNumber={train.number}
-        trainName={train.name}
-        origin={train.origin ?? ""}
-        destination={train.destination ?? ""}
-        status={train.status}
+      <SeatStep
+        train={train}
+        travelDate={travelDate}
+        minTravelDate={todayTravelDate()}
         passengers={passengers}
         composition={compositionResult.composition}
         initialClassCode={firstValue(query.class)}

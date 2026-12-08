@@ -4,6 +4,7 @@ import { useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
+  CalendarDays,
   CircleAlert,
   Info,
   Loader2,
@@ -15,6 +16,7 @@ import { AnimatePresence, motion } from "motion/react"
 
 import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import {
   Select,
   SelectContent,
@@ -22,6 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { formatDate } from "@/lib/format"
 import { duration, easing } from "@/lib/motion/tokens"
 import { SeatApiError, createSeatHold, fetchComposition } from "@/lib/seats/api"
 import { formatMoneyMinor } from "@/lib/seats/format"
@@ -32,6 +35,7 @@ import type {
   SeatsError,
   TrainComposition,
 } from "@/lib/seats/types"
+import { isPastTravelDate, isTravelDate } from "@/lib/travel-date"
 import type { TrainStatus } from "@/lib/trains/types"
 import { cn } from "@/lib/utils"
 
@@ -59,6 +63,12 @@ type SeatSelectionProps = {
   destination: string
   status: TrainStatus
   passengers: number
+  /** Date resolved by the page; availability is scoped to it. */
+  travelDate: string
+  /** Called when a valid new date is accepted, so the journey header follows. */
+  onTravelDateChange: (travelDate: string) => void
+  /** Earliest date the date picker accepts (today). */
+  minTravelDate: string
   composition: TrainComposition
   /** Class carried back from the passenger step, if any. */
   initialClassCode?: string
@@ -219,6 +229,9 @@ export function SeatSelection({
   destination,
   status,
   passengers,
+  travelDate,
+  onTravelDateChange,
+  minTravelDate,
   composition,
   initialClassCode,
   initialCoachCode,
@@ -265,6 +278,7 @@ export function SeatSelection({
   const [conflict, setConflict] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const pendingRef = useRef(false)
+  const dateRequestRef = useRef(0)
   const reduce = usePrefersReducedMotion()
 
   const selectedClass =
@@ -286,11 +300,11 @@ export function SeatSelection({
   const totalMinor =
     live.fareMinor === null ? null : live.fareMinor * selectedIds.length
   const total = formatMoneyMinor(totalMinor)
-  const loginNext = `/trains/${trainId}/seats?class=${encodeURIComponent(
-    classCode
-  )}${selectedCoach ? `&coach=${encodeURIComponent(selectedCoach.code)}` : ""}&passengers=${partySize}&seats=${encodeURIComponent(
-    selectedIds.join(",")
-  )}`
+  const loginNext = `/trains/${trainId}/seats?date=${encodeURIComponent(
+    travelDate
+  )}&class=${encodeURIComponent(classCode)}${
+    selectedCoach ? `&coach=${encodeURIComponent(selectedCoach.code)}` : ""
+  }&passengers=${partySize}&seats=${encodeURIComponent(selectedIds.join(","))}`
 
   function chooseClass(nextClass: string) {
     setClassCode(nextClass)
@@ -373,11 +387,69 @@ export function SeatSelection({
     setSelectedIds([...selectedIds, seat.id])
   }
 
+  /**
+   * Changing the date reloads availability for that dated run and clears the
+   * selection, because seats belong to a single travel date. The URL keeps the
+   * date so a reload or sign-in redirect returns to the same run.
+   */
+  async function changeTravelDate(next: string) {
+    if (next === travelDate) return
+
+    if (!isTravelDate(next) || isPastTravelDate(next)) {
+      setError({
+        status: 400,
+        title: "Choose a valid travel date",
+        detail: "The travel date must be a real date and cannot be in the past.",
+      })
+      return
+    }
+
+    onTravelDateChange(next)
+    setSelectedIds([])
+    setError(null)
+    setConflict(null)
+    setNotice(null)
+
+    const previous = travelDate
+
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href)
+      url.searchParams.set("date", next)
+      window.history.replaceState(null, "", url)
+    }
+
+    const request = ++dateRequestRef.current
+    setRefreshing(true)
+
+    try {
+      const nextComposition = await fetchComposition(trainId, next)
+      if (request !== dateRequestRef.current) return
+
+      setLive(nextComposition)
+      setNotice(`Showing seat availability for ${formatDate(next)}.`)
+    } catch (dateError) {
+      if (request !== dateRequestRef.current) return
+
+      // The map still belongs to the previous date, so keep the header and URL
+      // in step with it instead of showing the failed date over stale seats.
+      onTravelDateChange(previous)
+      if (typeof window !== "undefined") {
+        const url = new URL(window.location.href)
+        url.searchParams.set("date", previous)
+        window.history.replaceState(null, "", url)
+      }
+
+      setError(toSeatsError(dateError, "Could not load that travel date."))
+    } finally {
+      if (request === dateRequestRef.current) setRefreshing(false)
+    }
+  }
+
   async function refreshSeats(quiet = false) {
     setRefreshing(true)
 
     try {
-      const next = await fetchComposition(trainId)
+      const next = await fetchComposition(trainId, travelDate)
       setLive(next)
 
       const currentCoach = next.coaches.find(
@@ -419,6 +491,7 @@ export function SeatSelection({
     try {
       const hold = await createSeatHold({
         trainId,
+        travelDate,
         coachId: selectedCoach.id,
         seatIds: selectedIds,
       })
@@ -492,6 +565,60 @@ export function SeatSelection({
         ) : null}
 
         <section
+          aria-labelledby="seat-date-heading"
+          aria-busy={refreshing}
+          className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6"
+        >
+          <div className="flex flex-col gap-1">
+            <h2
+              id="seat-date-heading"
+              className="font-title text-title-md text-foreground"
+            >
+              1. Choose your travel date
+            </h2>
+            <p className="font-body text-label-md text-muted-foreground">
+              Seats are tracked per date. Changing the date shows that
+              day&apos;s availability and clears seats selected for another
+              date.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-2 sm:max-w-xs">
+            <label
+              htmlFor="seat-travel-date"
+              className="font-label text-label-lg text-foreground"
+            >
+              Travel date
+            </label>
+            <Input
+              id="seat-travel-date"
+              type="date"
+              min={minTravelDate}
+              value={travelDate}
+              onChange={(event) => void changeTravelDate(event.target.value)}
+              disabled={refreshing}
+              className="h-11 rounded-md"
+            />
+            <p className="flex items-center gap-2 font-label text-label-sm text-muted-foreground">
+              {refreshing ? (
+                <>
+                  <Loader2
+                    aria-hidden="true"
+                    className="size-3.5 animate-spin"
+                  />
+                  Updating availability…
+                </>
+              ) : (
+                <>
+                  <CalendarDays aria-hidden="true" className="size-3.5" />
+                  Showing {formatDate(travelDate)}. Past dates cannot be booked.
+                </>
+              )}
+            </p>
+          </div>
+        </section>
+
+        <section
           aria-labelledby="seat-class-heading"
           className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6"
         >
@@ -500,10 +627,11 @@ export function SeatSelection({
               id="seat-class-heading"
               className="font-title text-title-md text-foreground"
             >
-              1. Choose your class
+              2. Choose your class
             </h2>
             <p className="font-body text-label-md text-muted-foreground">
-              Classes come from this train&apos;s coach configuration.
+              Classes and availability come from this train&apos;s coach
+              configuration for {formatDate(travelDate)}.
             </p>
           </div>
 
@@ -529,7 +657,7 @@ export function SeatSelection({
               id="seat-coach-heading"
               className="font-title text-title-md text-foreground"
             >
-              2. Choose a coach
+              3. Choose a coach
             </h2>
             <p className="font-body text-label-md text-muted-foreground">
               {selectedClass?.label ?? "This class"} has {classCoaches.length}{" "}
@@ -567,7 +695,7 @@ export function SeatSelection({
                 id="seat-map-heading"
                 className="font-title text-title-md text-foreground"
               >
-                3. Choose your seats
+                4. Choose your seats
               </h2>
               <p className="font-body text-label-md text-muted-foreground">
                 Select {partySize} seat{partySize === 1 ? "" : "s"} for this
@@ -774,6 +902,12 @@ export function SeatSelection({
           </div>
 
           <dl className="flex flex-col gap-3 border-t border-border px-5 py-4 font-label text-label-md">
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-muted-foreground">Travel date</dt>
+              <dd className="text-right text-foreground">
+                {formatDate(travelDate)}
+              </dd>
+            </div>
             <div className="flex items-center justify-between gap-3">
               <dt className="text-muted-foreground">Class</dt>
               <dd className="text-right text-foreground">

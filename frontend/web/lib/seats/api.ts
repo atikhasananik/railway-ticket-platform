@@ -68,12 +68,15 @@ async function request<T>(
   return (await response.json()) as T
 }
 
-/** Classes, coaches, seats, and live availability for one train. */
+/** Classes, coaches, seats, and live availability for one train and date. */
 export async function fetchComposition(
-  trainId: string
+  trainId: string,
+  travelDate: string
 ): Promise<TrainComposition> {
   const body = await request<{ data: TrainComposition }>(
-    `/api/v1/trains/${encodeURIComponent(trainId)}/coaches`,
+    `/api/v1/trains/${encodeURIComponent(
+      trainId
+    )}/coaches?travelDate=${encodeURIComponent(travelDate)}`,
     {},
     "Could not load the seat map."
   )
@@ -83,6 +86,7 @@ export async function fetchComposition(
 
 export type CreateHoldInput = {
   trainId: string
+  travelDate: string
   coachId: string
   seatIds: string[]
 }

@@ -7,6 +7,8 @@ import type { Train } from "@/lib/trains/types"
 
 type JourneySummaryProps = {
   train: Train
+  /** Calendar date the hold belongs to (`YYYY-MM-DD`). */
+  travelDate: string
   classLabel: string
   coachCode: string | null
   /** Where "Change" returns to, when the step allows editing the journey. */
@@ -16,6 +18,7 @@ type JourneySummaryProps = {
 /** Compact journey card used on the passenger and review steps. */
 export function JourneySummary({
   train,
+  travelDate,
   classLabel,
   coachCode,
   changeHref,
@@ -33,7 +36,7 @@ export function JourneySummary({
             {train.name} {train.number}
           </h2>
           <p className="font-label text-label-sm text-muted-foreground">
-            {train.operatorName} · {formatDate(train.departureTime)}
+            {train.operatorName} · Travel date {formatDate(travelDate)}
           </p>
         </div>
         {changeHref ? (

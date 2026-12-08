@@ -56,6 +56,8 @@ export type TrainComposition = {
   trainId: string
   trainNumber: string
   trainName: string
+  /** Calendar date the availability and fares apply to (`YYYY-MM-DD`). */
+  travelDate: string
   fareMinor: number | null
   currency: "BDT"
   classes: CompositionClass[]
@@ -84,6 +86,8 @@ export type SeatHold = {
   trainId: string
   trainNumber: string
   trainName: string
+  /** Calendar date the held seats belong to (`YYYY-MM-DD`). */
+  travelDate: string
   coachId: string
   coachCode: string
   classCode: string

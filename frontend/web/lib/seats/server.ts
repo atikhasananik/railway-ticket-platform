@@ -37,13 +37,16 @@ async function readProblem(
   }
 }
 
-/** Public composition read for the seat page. */
+/** Public composition read for the seat page, scoped to one travel date. */
 export async function loadComposition(
-  trainId: string
+  trainId: string,
+  travelDate: string
 ): Promise<CompositionLoadResult> {
   try {
     const response = await fetch(
-      `${backendOrigin}/api/v1/trains/${encodeURIComponent(trainId)}/coaches`,
+      `${backendOrigin}/api/v1/trains/${encodeURIComponent(
+        trainId
+      )}/coaches?travelDate=${encodeURIComponent(travelDate)}`,
       {
         headers: { accept: "application/json" },
         cache: "no-store",

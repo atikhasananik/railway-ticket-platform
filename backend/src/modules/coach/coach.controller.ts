@@ -1,13 +1,27 @@
 import type { NextFunction, Request, Response } from "express";
+import { z } from "zod";
 
 import { requireAdmin } from "../../lib/require-admin.ts";
 import { sendProblem, sendValidationProblem } from "../../lib/problem.ts";
+import { isPastTravelDate, isTravelDate } from "../../lib/travel-date.ts";
 import { createCoachSchema, updateCoachSchema } from "./coach.model.ts";
 import coachService from "./coach.service.ts";
 
 function param(value: string | string[]): string {
   return Array.isArray(value) ? (value[0] ?? "") : value;
 }
+
+/** `GET /trains/:id/coaches` requires one calendar travel date. */
+const compositionQuerySchema = z.object({
+  travelDate: z
+    .string()
+    .trim()
+    .refine(isTravelDate, "Use a valid travel date (YYYY-MM-DD)")
+    .refine(
+      (value) => !isPastTravelDate(value),
+      "Travel date cannot be in the past",
+    ),
+});
 
 /**
  * `GET /api/v1/trains/:id/coaches` — class, coach, seat, and live availability
@@ -19,8 +33,15 @@ export async function getComposition(
   next: NextFunction,
 ): Promise<void> {
   try {
+    const parsed = compositionQuerySchema.safeParse(request.query);
+    if (!parsed.success) {
+      sendValidationProblem(response, parsed.error.issues, "query");
+      return;
+    }
+
     const result = await coachService.getTrainComposition(
       param(request.params.id),
+      parsed.data.travelDate,
     );
 
     if (!result.ok) {

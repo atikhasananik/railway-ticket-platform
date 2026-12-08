@@ -1,7 +1,7 @@
 # 08 — Database Design
 
 **Project:** Railway Ticket Booking System (working title)
-**Document status:** Draft for review — version 0.5
+**Document status:** Draft for review — version 0.6
 **Date:** 2026-12-08
 **Prepared by:** Senior Database Architect (MongoDB)
 **Inputs:** `02-requirements.md` v0.3, `03-user-stories.md` v0.1, `04-business-rules.md` v0.1, `05-workflows-and-edge-cases.md` v0.1, `06-ux-design.md` v0.1, `07-system-architecture.md` v0.2
@@ -1009,6 +1009,19 @@ train can run with different carriages.
 **Purpose:** the occupancy record for one seat on one segment of one service. This collection
 is the double-booking guarantee.
 
+> **Implemented shape (2026-12-08).** Until `services` exist, one seat is occupied once per
+> train and **travel date**, not once per service segment. The implemented fields are:
+>
+> | Field | Type | Rules |
+> |---|---|---|
+> | `trainId` | ObjectId | Reference to `trains._id`; replaces `serviceId` |
+> | `travelDate` | string | `YYYY-MM-DD`; required; scopes occupancy to one dated run |
+> | `coachId`, `seatId`, `seatNumber` | mixed | Denormalised seat facts for the seat map |
+> | `state`, `bookingId`, `purchaserId`, `expiresAt` | mixed | Hold lifecycle as below |
+>
+> The unique key is `(trainId, seatId, travelDate)`. The service/segment fields below remain
+> the target model; do not treat the interim shape as its replacement.
+
 **Fields**
 
 | Field | Type | Req | Rules |
@@ -1058,6 +1071,17 @@ db.seatLegs.createIndex(
 )
 ```
 
+> **Implemented indexes (2026-12-08).** The date-scoped equivalents replace the pre-date
+> indexes at startup; `ensureBookingIndexes()` drops `ux_seatlegs_occupancy` and
+> `ix_seatlegs_availability` if they still exist.
+>
+> | Name | Key | Options | Purpose |
+> |---|---|---|---|
+> | `ux_seatlegs_occupancy_by_date` | `{ trainId: 1, seatId: 1, travelDate: 1 }` | unique | Prevents double sale on a dated run |
+> | `ix_seatlegs_availability_by_date` | `{ trainId: 1, travelDate: 1, state: 1, expiresAt: 1 }` | — | Date-scoped availability |
+> | `ix_seatlegs_booking` | `{ bookingId: 1, state: 1 }` | — | Confirm and release |
+> | `ttl_seatlegs_holds` | `{ expiresAt: 1 }` | TTL 0 seconds, partial `{ state: "held" }` | Cleanup only |
+
 **Timestamps:** `createdAt`, `updatedAt`, `expiresAt`, `soldAt`.
 
 **Example**
@@ -1102,6 +1126,12 @@ db.seatLegs.createIndex(
 
 **Purpose:** one purchase, its passengers, its journey, and the immutable facts the money and
 the ticket depend on.
+
+> **Implemented shape (2026-12-08).** An interim hold/booking stores `trainId`, `trainNumber`,
+> `trainName`, `travelDate` (`YYYY-MM-DD`), `coachId`, `coachCode`, `classCode`, `seats[]`,
+> server-computed `fareMinor`/`totalMinor`, and the hold lifecycle fields. `serviceId`,
+> `serviceSnapshot`, `journey`, and `fareSnapshot` are not populated yet; `travelDate` stands
+> in for `serviceSnapshot.serviceDate` until dated `services` exist.
 
 **Fields**
 
@@ -1192,6 +1222,10 @@ the ticket depend on.
 | `ix_bookings_state_hold` | `{ state: 1, holdExpiresAt: 1 }` | partial `{ state: { $in: ["Held", "PaymentPending"] } }` | Expiry sweep |
 | `ix_bookings_service_state` | `{ serviceId: 1, state: 1 }` | — | Manifest and service reports |
 | `ix_bookings_created` | `{ createdAt: -1 }` | — | Daily reporting and audit |
+
+> **Implemented index (2026-12-08).** `ix_bookings_train_date_state` on
+> `{ trainId: 1, travelDate: 1, state: 1 }` supports dated hold and booking queries. The
+> pre-date `ix_bookings_train_state` is dropped at startup.
 
 **Timestamps:** `createdAt`, `updatedAt`, `holdExpiresAt`, `confirmedAt`, `cancellation.at`.
 
@@ -1871,12 +1905,14 @@ references `outbox._id`.
 
 ## 4. Journey-segment seat allocation
 
-> **Interim implementation note (2026-12-07).** Dated `services` and journey segments do not
-> exist in the current catalogue. The implemented inventory is scoped to the train document
-> (`trains._id`) stored in `trainId`, and one seat can be occupied once per run rather than once
-> per segment. `coaches`, `seats`, and `seatLegs` therefore carry `trainId` in place of
-> `serviceId`, and `seatLegs` has no `segmentIndex`. The segment model below remains the target
-> once services exist; do not treat the interim shape as a replacement.
+> **Interim implementation note (2026-12-07, updated 2026-12-08).** Dated `services` and journey
+> segments do not exist in the current catalogue. The implemented inventory is scoped to the
+> train document (`trains._id`) stored in `trainId` and to one `travelDate` (`YYYY-MM-DD`), and
+> one seat can be occupied once per dated run rather than once per segment. `coaches` and
+> `seats` carry `trainId` in place of `serviceId`; `seatLegs` carries `trainId` and
+> `travelDate` and has no `segmentIndex`. A seat booked for one travel date stays available on
+> other dates. The segment model below remains the target once services exist; do not treat the
+> interim shape as a replacement.
 
 ### 4.1 Segment arithmetic
 
@@ -2496,3 +2532,4 @@ keep a per-service composition reference.
 | 0.3 | 2026-12-07 | Recorded the interim train-scoped occupancy implementation: `coaches.trainId`, generated `seats`, hold-as-booking plus `seatLegs`, ten-minute provisional `CP-01`, and the segment model retained as the target | Database Architecture |
 | 0.4 | 2026-12-07 | Add Train now writes train, coaches, and seats atomically with compensating cleanup fallback; capacity, layout, and composition are server-derived; seat numbers are canonical 1–999 and may be customised | Database Architecture |
 | 0.5 | 2026-12-08 | Recorded provisional per-class pricing: `classFares` stores one whole-BDT fare per travel class, `fare` is derived as the lowest class fare, and legacy trains without `classFares` keep their single fare; documented the implemented train fields. Full fare schedules remain blocked on `DQ-23` | Database Architecture |
+| 0.6 | 2026-12-08 | Recorded provisional dated inventory: `seatLegs` and `bookings` carry `travelDate` (`YYYY-MM-DD`), the occupancy unique key is `(trainId, seatId, travelDate)`, and date-scoped availability/booking indexes replace the pre-date ones at startup. Dated `services` and segment scoping remain blocked on `DQ-23` | Database Architecture |

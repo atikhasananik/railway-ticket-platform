@@ -7,9 +7,15 @@ import type { Train } from "@/lib/trains/types"
 
 /**
  * Departure-board style journey header. Facts come straight from the train
- * record; a missing field renders as `—` rather than an invented value.
+ * record, except the date, which is the travel date selected on this page.
  */
-export function JourneyBanner({ train }: { train: Train }) {
+export function JourneyBanner({
+  train,
+  travelDate,
+}: {
+  train: Train
+  travelDate: string
+}) {
   const duration = formatDuration(train.departureTime, train.arrivalTime)
   const retired = train.status === "retired"
 
@@ -34,7 +40,7 @@ export function JourneyBanner({ train }: { train: Train }) {
             {train.name}
           </h2>
           <p className="font-label text-label-md text-on-navy/65">
-            {train.operatorName} · {formatDate(train.departureTime)}
+            {train.operatorName} · Travel date {formatDate(travelDate)}
           </p>
         </div>
 

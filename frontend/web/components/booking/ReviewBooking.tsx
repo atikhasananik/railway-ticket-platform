@@ -34,9 +34,9 @@ export function ReviewBooking({ train, hold }: ReviewBookingProps) {
   const coachQuery = hold.coachCode
     ? `&coach=${encodeURIComponent(hold.coachCode)}`
     : ""
-  const seatsHref = `/trains/${train._id}/seats?class=${encodeURIComponent(
-    hold.classCode
-  )}${coachQuery}&passengers=${passengerCount}`
+  const seatsHref = `/trains/${train._id}/seats?date=${encodeURIComponent(
+    hold.travelDate
+  )}&class=${encodeURIComponent(hold.classCode)}${coachQuery}&passengers=${passengerCount}`
   const passengersHref = `/trains/${train._id}/passengers?hold=${encodeURIComponent(
     hold.reference
   )}`
@@ -80,6 +80,7 @@ export function ReviewBooking({ train, hold }: ReviewBookingProps) {
 
         <JourneySummary
           train={train}
+          travelDate={hold.travelDate}
           classLabel={hold.classLabel}
           coachCode={hold.coachCode}
           changeHref={seatsHref}

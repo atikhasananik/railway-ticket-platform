@@ -1,6 +1,6 @@
 # Screen Specification — Railway Ticket Booking System
 
-**Document status:** Draft for review — version 0.9
+**Document status:** Draft for review — version 0.10
 **Date:** 2026-12-08
 **Author:** Senior Product Designer / UI/UX Architect
 **Inputs:** `docs/agile/06-ux-design.md` v0.2, `docs/design/design-system.md`, `docs/requirements/02-requirements.md`, `docs/agile/04-business-rules.md`
@@ -435,13 +435,14 @@ and the fare pinned to the bottom.
 #### Content order
 
 1. Checkout header and step indicator.
-2. Coach/class tabs.
-3. Seat legend, sticky above the map.
-4. Seat map with aisle, window markers, and seat states.
-5. "Choose from list" alternative.
-6. "Accept automatic allocation" secondary action.
-7. Sticky selection summary: seats, position, fare, count, Continue.
-8. Segment notice: "Seats are shown for Dhaka → Chattogram only."
+2. Travel date field; changing it reloads availability for that date and clears the selection.
+3. Coach/class tabs.
+4. Seat legend, sticky above the map.
+5. Seat map with aisle, window markers, and seat states.
+6. "Choose from list" alternative.
+7. "Accept automatic allocation" secondary action.
+8. Sticky selection summary: travel date, seats, position, fare, count, Continue.
+9. Segment notice: "Seats are shown for Dhaka → Chattogram only."
 
 #### Mobile
 
@@ -473,18 +474,26 @@ and the fare pinned to the bottom.
 #### Rules
 
 - Seat availability is per journey segment.
+- Until journey segments exist, availability is per travel date: a seat booked for one date
+  remains available on other dates.
 - One seat per passenger when assigned seating applies.
 - The list view has identical validation and is not a degraded fallback.
 - Never imply a seat is available for the entire train route.
 
-**Implemented (2026-12-07).** P-04 ships at `/trains/[id]/seats` with real data: the class
-list, coach list, and seat map come from the train's coach configuration, and availability is
-server-derived from `seatLegs`. States are available, selected, held, booked/blocked, with a
-legend and live counts. Continuing calls `POST /api/v1/holds`; a `409` refreshes the map and
-clears lost seats, and a guest is sent to sign in with the selected seats preserved in `?seats=`.
-The countdown is display-only and never overrides the server. Automatic allocation, the
-"choose from list" alternative, and per-segment scoping are not implemented while journey
-segments do not exist; inventory is whole-run per train.
+**Implemented (2026-12-07; dated 2026-12-08).** P-04 ships at `/trains/[id]/seats` with real
+data: the class list, coach list, and seat map come from the train's coach configuration, and
+availability is server-derived from `seatLegs`. A required travel-date field appears above the
+class list; it defaults to the train's scheduled departure date when that is today or later,
+otherwise today, and rejects past dates. Changing it refetches `GET /trains/{id}/coaches` with
+`?travelDate=`, updates the journey header and summary, clears the seat selection, and keeps
+`?date=` in the URL so reloads and sign-in redirects return to the same run. States are
+available, selected, held, booked/blocked, with a legend and live counts. Continuing calls
+`POST /api/v1/holds` with the selected date; a `409` refreshes the map and clears lost seats,
+and a guest is sent to sign in with the selected seats and date preserved. P-05 and P-06 show
+the held travel date and keep it in their "Change" links. The countdown is display-only and
+never overrides the server. Automatic allocation, the "choose from list" alternative, and
+per-segment scoping are not implemented while journey segments do not exist; inventory is
+whole-run per train and travel date.
 
 ---
 
@@ -1482,3 +1491,4 @@ product backlog and page register are updated.
 | 0.7 | 2026-12-07 | P-46 Add Train now includes the Coach & Seat Configuration section: dynamic coaches, class, seat count, automatic or custom seat numbers, and derived capacity | Frontend |
 | 0.8 | 2026-12-08 | Dashboard routes are guarded by a verified Better Auth session in `proxy.ts` and again in the dashboard layout; the verified role selects the sidebar sections and refuses Admin-only sections to Operators | Frontend |
 | 0.9 | 2026-12-08 | P-46 adds one fare per travel class to the Coach & Seat Configuration, shared by every coach of that class; capacity and the advertised "from" fare are server-derived, and existing trains without class fares keep the single train fare | Frontend |
+| 0.10 | 2026-12-08 | P-04 adds a required travel-date field above the class list. Changing it refetches date-scoped availability, clears the selection, updates the banner and summary, and preserves `?date=` across reloads and sign-in; P-05 and P-06 show the held date and keep it in change links. Inventory is now per train and travel date until dated services exist | Frontend |
