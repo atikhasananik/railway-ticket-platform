@@ -2,15 +2,27 @@ const backendUrl =
   process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:5000"
 
 export type PaymentInit = {
+  /** Public booking id, for example `RM-ABC123`. */
+  bookingReference: string
+  /** Our own unique payment attempt id. */
+  tranId: string
   /** SSLCommerz hosted checkout URL. */
-  url: string
+  checkoutUrl: string
+}
+
+type ProblemBody = {
+  detail?: unknown
 }
 
 /**
- * Starts an SSLCommerz attempt for one booking. The booking reference is the
- * public booking id; the server uses it to verify the gateway callback.
+ * Starts an SSLCommerz attempt for one held booking.
+ *
+ * Only the public booking reference is sent. The backend loads the booking
+ * itself, so the browser cannot change the amount or the booking state.
  */
-export async function initPayment(bookingId: string): Promise<PaymentInit> {
+export async function initPayment(
+  bookingReference: string
+): Promise<PaymentInit> {
   const response = await fetch(`${backendUrl}/api/v1/payments/init`, {
     method: "POST",
     headers: {
@@ -19,20 +31,42 @@ export async function initPayment(bookingId: string): Promise<PaymentInit> {
     },
     credentials: "include",
     cache: "no-store",
-    body: JSON.stringify({ bookingId }),
+    body: JSON.stringify({ bookingReference }),
   })
 
   if (!response.ok) {
-    throw new Error("Could not start the payment. Try again.")
+    const problem = (await response.json().catch(() => null)) as
+      | ProblemBody
+      | null
+    throw new Error(
+      typeof problem?.detail === "string"
+        ? problem.detail
+        : "Could not start the payment. Try again."
+    )
   }
 
   const body = (await response.json().catch(() => null)) as {
-    url?: unknown
+    data?: {
+      bookingReference?: unknown
+      tranId?: unknown
+      checkoutUrl?: unknown
+    }
   } | null
 
-  if (typeof body?.url !== "string" || body.url.length === 0) {
+  const data = body?.data
+
+  if (
+    typeof data?.bookingReference !== "string" ||
+    typeof data.tranId !== "string" ||
+    typeof data.checkoutUrl !== "string" ||
+    data.checkoutUrl.length === 0
+  ) {
     throw new Error("The payment service did not return a checkout URL.")
   }
 
-  return { url: body.url }
+  return {
+    bookingReference: data.bookingReference,
+    tranId: data.tranId,
+    checkoutUrl: data.checkoutUrl,
+  }
 }

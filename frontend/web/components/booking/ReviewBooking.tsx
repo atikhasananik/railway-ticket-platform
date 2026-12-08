@@ -23,8 +23,9 @@ type ReviewBookingProps = {
 
 /**
  * P-06 review step for a server-held booking. Everything shown here comes from
- * the hold: seats, passengers, and server-computed totals. Payment stays
- * disabled until the SSLCommerz handoff exists.
+ * the hold: seats, passengers, and server-computed totals. The server also
+ * provides the SSLCommerz checkout URL, so the browser never talks to the
+ * gateway directly.
  */
 export function ReviewBooking({ train, hold }: ReviewBookingProps) {
   const [expired, setExpired] = useState(hold.remainingSeconds <= 0)
@@ -53,7 +54,8 @@ export function ReviewBooking({ train, hold }: ReviewBookingProps) {
     setPaymentError(null)
 
     try {
-      await initPayment(hold.reference)
+      const payment = await initPayment(hold.reference)
+      window.location.assign(payment.checkoutUrl)
     } catch (error) {
       setPaymentError(
         error instanceof Error

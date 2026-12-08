@@ -1,5 +1,7 @@
 
 import { ObjectId } from "mongodb";
+import { z } from "zod";
+
 import { db } from "../../config/db.ts";
 
 export type PaymentProvider = "sslcommerz";
@@ -79,4 +81,26 @@ export interface IPayment {
 }
 
 
-export const paymentsCollection = db.collection('payments')
+/**
+ * Booking references look like `RM-ABC123`: the letters use Crockford base32,
+ * so I, L, O and U never appear. The pattern keeps an obvious typo out before
+ * we query MongoDB.
+ */
+export const bookingReferencePattern = /^RM-[0-9A-HJKMNP-TV-Z]{6}$/;
+
+/**
+ * Body accepted by `POST /api/v1/payments/init`.
+ *
+ * The browser sends the public booking reference, never the MongoDB `_id`.
+ * The server then reads the booking itself, so the client cannot change the
+ * amount or the booking state.
+ */
+export const initPaymentSchema = z.strictObject({
+  bookingReference: z
+    .string()
+    .trim()
+    .min(1, "Send the booking reference")
+    .regex(bookingReferencePattern, "Use a booking reference like RM-ABC123"),
+});
+
+export const paymentsCollection = db.collection<IPayment>("payments");
