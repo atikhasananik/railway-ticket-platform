@@ -39,7 +39,7 @@ function isValidDate(value: string): boolean {
  */
 export function validateTrainForm(
   values: TrainFormValues,
-  options: { requireCapacity?: boolean } = {}
+  options: { requireCapacity?: boolean; requireFare?: boolean } = {}
 ): TrainFormErrors {
   const errors: TrainFormErrors = {}
 
@@ -85,10 +85,14 @@ export function validateTrainForm(
   else if (!isValidDate(values.arrivalTime))
     errors.arrivalTime = "Arrival time is not a valid date."
 
-  const fare = values.fare.trim()
-  if (!fare) errors.fare = "Fare is required."
-  else if (!Number.isInteger(Number(fare)) || Number(fare) < 0)
-    errors.fare = "Fare must be a whole number of BDT, 0 or more."
+  // On the Add Train page the fare comes from the class fares in the coach
+  // configuration, so the single train-level fare field is not part of it.
+  if (options.requireFare !== false) {
+    const fare = values.fare.trim()
+    if (!fare) errors.fare = "Fare is required."
+    else if (!Number.isInteger(Number(fare)) || Number(fare) < 0)
+      errors.fare = "Fare must be a whole number of BDT, 0 or more."
+  }
 
   // On the Add Train page capacity comes from the coach configuration, so the
   // capacity field is not part of the form.
@@ -130,11 +134,14 @@ export function trainToFormValues(train: Train): TrainFormValues {
   }
 }
 
-/** Converts validated form values into the API input. */
+/**
+ * Converts validated form values into the API input. The advertised fare is
+ * derived by the server from the class fares, so it is not sent here.
+ */
 export function formValuesToInput(
   values: TrainFormValues,
   capacity = Number(values.capacity)
-): TrainInput {
+): Omit<TrainInput, "fare"> {
   return {
     number: values.number.trim(),
     name: values.name.trim(),
@@ -143,7 +150,6 @@ export function formValuesToInput(
     destination: values.destination.trim(),
     departureTime: new Date(values.departureTime).toISOString(),
     arrivalTime: new Date(values.arrivalTime).toISOString(),
-    fare: Number(values.fare),
     capacity,
   }
 }

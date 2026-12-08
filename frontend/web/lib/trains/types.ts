@@ -17,6 +17,12 @@ export type IDefaultComposition = {
   layout: ICoachLayout
 }
 
+/** One travel class and its whole-BDT fare, shared by every coach of the class. */
+export type ClassFare = {
+  classCode: CoachClassCode
+  fare: number
+}
+
 export type Train = {
   _id: string
   number: string
@@ -26,7 +32,9 @@ export type Train = {
   destination?: string
   departureTime?: string
   arrivalTime?: string
+  /** Lowest advertised fare; derived from `classFares` when present. */
   fare?: number
+  classFares?: ClassFare[]
   capacity?: number
   defaultComposition?: IDefaultComposition[]
   status: TrainStatus
@@ -68,7 +76,10 @@ export type CoachConfigInput = {
 }
 
 /** Body accepted by `POST /api/v1/trains` for the Add Train form. */
-export type TrainCreateInput = TrainInput & {
+export type TrainCreateInput = Omit<TrainInput, "fare"> & {
+  /** Optional legacy fare; new trains price every class instead. */
+  fare?: number
+  classFares: ClassFare[]
   coaches: CoachConfigInput[]
 }
 
@@ -86,8 +97,11 @@ export type TrainsError = {
   code?: string
 }
 
-/** Partial patch for `PATCH /api/v1/trains/:number`. */
-export type TrainUpdate = Partial<TrainInput> & { status?: TrainStatus }
+/** Partial patch for `PATCH /api/v1/trains/:id`. */
+export type TrainUpdate = Partial<TrainInput> & {
+  status?: TrainStatus
+  classFares?: ClassFare[]
+}
 
 /** Query for the public search (`GET /api/v1/trains/search`). */
 export type TrainSearchQuery = {

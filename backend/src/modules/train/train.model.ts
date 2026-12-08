@@ -2,7 +2,11 @@ import { z } from "zod";
 import { ObjectId } from "mongodb";
 
 import { db } from "../../config/db.ts";
-import { coachConfigSchema } from "../coach/coach.model.ts";
+import {
+  coachConfigSchema,
+  travelClassCodes,
+  type TravelClassCode,
+} from "../coach/coach.model.ts";
 
 export const trainStatuses = ["active", "retired"] as const;
 export type TrainStatus = (typeof trainStatuses)[number];
@@ -24,6 +28,12 @@ export interface IDefaultComposition {
   layout: ICoachLayout;
 }
 
+/** One travel class and its whole-BDT fare on this train. */
+export interface IClassFare {
+  classCode: TravelClassCode;
+  fare: number;
+}
+
 export interface ITrain {
   _id?: ObjectId;
   number: string;
@@ -33,7 +43,9 @@ export interface ITrain {
   destination?: string;
   departureTime?: string;
   arrivalTime?: string;
+  /** Lowest advertised fare; derived from `classFares` when present. */
   fare?: number;
+  classFares?: IClassFare[];
   capacity?: number;
   defaultComposition?: IDefaultComposition[];
   status: TrainStatus;
@@ -56,7 +68,38 @@ export type TrainInput = {
 };
 
 /** Input for an Admin train update; every field is optional (partial patch). */
-export type TrainUpdate = Partial<TrainInput> & { status?: TrainStatus };
+export type TrainUpdate = Partial<TrainInput> & {
+  status?: TrainStatus;
+  classFares?: IClassFare[];
+};
+
+/** One whole-BDT fare for a travel class. */
+export const classFareSchema = z.strictObject({
+  classCode: z.enum(travelClassCodes),
+  fare: z.number().int().min(0, "Class fare must not be negative"),
+});
+
+/** Unique class fares for the classes a train actually offers. */
+export const classFaresSchema = z
+  .array(classFareSchema)
+  .min(1, "Add at least one class fare")
+  .max(travelClassCodes.length)
+  .superRefine((fares, context) => {
+    const seen = new Set<string>();
+
+    fares.forEach((classFare, index) => {
+      if (seen.has(classFare.classCode)) {
+        context.addIssue({
+          code: "custom",
+          message: `Class ${classFare.classCode} has more than one fare`,
+          path: [index, "classCode"],
+        });
+      }
+      seen.add(classFare.classCode);
+    });
+  });
+
+export type ClassFare = z.infer<typeof classFareSchema>;
 
 /** Body accepted by `POST /api/v1/trains` (admin create, P-46). */
 const trainFieldsSchema = z.strictObject({
@@ -100,8 +143,12 @@ const trainFieldsSchema = z.strictObject({
 });
 
 export const createTrainSchema = trainFieldsSchema
-  .omit({ capacity: true })
+  .omit({ capacity: true, fare: true })
   .extend({
+    // New clients price every class. `fare` stays accepted for older clients
+    // and legacy creation; the server derives it from `classFares` when given.
+    fare: z.number().int().min(0, "Fare must not be negative").optional(),
+    classFares: classFaresSchema.optional(),
     // Capacity is derived from the submitted coaches. It stays accepted so a
     // stale client can be rejected instead of silently producing a mismatch.
     capacity: z.number().int().min(1).optional(),
@@ -112,10 +159,12 @@ export const createTrainSchema = trainFieldsSchema
   })
   .superRefine((train, context) => {
     const seenCodes = new Set<string>();
+    const classCodes = new Set<string>();
     let totalSeats = 0;
 
     train.coaches.forEach((coach, index) => {
       totalSeats += coach.seatCount;
+      classCodes.add(coach.classCode);
 
       if (seenCodes.has(coach.code)) {
         context.addIssue({
@@ -134,15 +183,60 @@ export const createTrainSchema = trainFieldsSchema
         path: ["capacity"],
       });
     }
+
+    if (train.classFares) {
+      const fareClasses = new Set<string>(
+        train.classFares.map((classFare) => classFare.classCode),
+      );
+
+      for (const classCode of classCodes) {
+        if (!fareClasses.has(classCode)) {
+          context.addIssue({
+            code: "custom",
+            message: `Add a fare for ${classCode}`,
+            path: ["classFares"],
+          });
+        }
+      }
+
+      for (const classFare of train.classFares) {
+        if (!classCodes.has(classFare.classCode)) {
+          context.addIssue({
+            code: "custom",
+            message: `The train has no ${classFare.classCode} coach`,
+            path: ["classFares"],
+          });
+        }
+      }
+
+      const minimum = Math.min(
+        ...train.classFares.map((classFare) => classFare.fare),
+      );
+
+      if (train.fare !== undefined && train.fare !== minimum) {
+        context.addIssue({
+          code: "custom",
+          message: `Fare must equal the lowest class fare (${minimum})`,
+          path: ["fare"],
+        });
+      }
+    } else if (train.fare === undefined) {
+      context.addIssue({
+        code: "custom",
+        message: "Fare is required when class fares are not supplied",
+        path: ["fare"],
+      });
+    }
   });
 
 /** Body accepted by `POST /api/v1/trains` after validation. */
 export type CreateTrainInput = z.infer<typeof createTrainSchema>;
 
 /** Body accepted by `PATCH /api/v1/trains/:number` (admin update; partial). */
-export const updateTrainSchema = trainFieldsSchema
-  .partial()
-  .extend({ status: z.enum(trainStatuses).optional() });
+export const updateTrainSchema = trainFieldsSchema.partial().extend({
+  status: z.enum(trainStatuses).optional(),
+  classFares: classFaresSchema.optional(),
+});
 
 /** Express may hand a repeated query key over as an array; take the first. */
 function firstQueryValue(value: unknown): unknown {

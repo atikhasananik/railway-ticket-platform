@@ -1,8 +1,8 @@
 # 09 — API Specification
 
 **Project:** Railway Ticket Booking System (working title)
-**Document status:** Draft for review — version 0.14
-**Date:** 2026-12-07
+**Document status:** Draft for review — version 0.15
+**Date:** 2026-12-08
 **Prepared by:** Senior Backend Architect
 **Inputs:** `02-requirements.md` v0.3, `03-user-stories.md` v0.1, `04-business-rules.md` v0.1, `05-workflows-and-edge-cases.md` v0.1, `06-ux-design.md` v0.1, `07-system-architecture.md` v0.2, `08-database-design.md` v0.1
 
@@ -391,10 +391,10 @@ Every error body uses `application/problem+json`:
 | Purpose | Insert a new train into the catalogue (P-46 insert form) |
 | Authentication | Admin |
 | Required role and permissions | Admin |
-| Request parameters | Body: `number` (1–6 characters), `name`, `operatorName`, `origin`, `destination`, `departureTime`, `arrivalTime`, `fare` (integer BDT ≥ 0), optional `capacity` (integer ≥ 1), and `coaches` (1–30 entries). Each coach has `code` (`A1`/`B12`), `classCode` (`AC_BERTH`, `AC_SEAT`, `SNIGDHA`, or `SHOVON_CHAIR`), `seatCount` (integer 1–120), and optional `seatNumbers` (1–120 whole numbers from 1–999, unique within the coach). Omit `seatNumbers` to have the server generate `1..seatCount`. |
-| Response | `201` `{ "data": { … }, "meta": { "coachCount": 3, "seatCount": 70 } }` — the created train with server-computed `capacity`, `defaultComposition`, `status: "active"`, and `schemaVersion: 1` |
+| Request parameters | Body: `number` (1–6 characters), `name`, `operatorName`, `origin`, `destination`, `departureTime`, `arrivalTime`, optional `classFares` (1–4 entries, each with `classCode` — `AC_BERTH`, `AC_SEAT`, `SNIGDHA`, or `SHOVON_CHAIR` — and integer `fare` BDT ≥ 0), optional legacy `fare` (integer BDT ≥ 0), optional `capacity` (integer ≥ 1), and `coaches` (1–30 entries). Each coach has `code` (`A1`/`B12`), `classCode`, `seatCount` (integer 1–120), and optional `seatNumbers` (1–120 whole numbers from 1–999, unique within the coach). Omit `seatNumbers` to have the server generate `1..seatCount`. |
+| Response | `201` `{ "data": { … }, "meta": { "coachCount": 3, "seatCount": 70 } }` — the created train with server-computed `fare` (lowest class fare), `capacity`, `defaultComposition`, `status: "active"`, and `schemaVersion: 1` |
 | Status codes | `201`, `400`, `401`, `403`, `409` |
-| Validation rules | Train number unique; number, name, operator name, origin, destination, departure time, arrival time, fare, and at least one coach required; coach codes unique within the train; every coach has a valid class and a positive seat count; seat numbers are unique within their coach and must equal `seatCount` in number; `capacity`, when supplied, must equal the total configured seats; unknown keys rejected |
+| Validation rules | Train number unique; number, name, operator name, origin, destination, departure time, arrival time, and at least one coach required; `classFares` required unless the legacy `fare` is supplied; exactly one fare per class used by the coaches and no fare for a class with no coach; every fare is a whole BDT value ≥ 0; `fare`, when supplied, must equal the lowest class fare and is otherwise derived server-side; coach codes unique within the train; every coach has a valid class and a positive seat count; seat numbers are unique within their coach and must equal `seatCount` in number; `capacity`, when supplied, must equal the total configured seats; unknown keys rejected |
 | Possible error responses | `validation_failed`, `conflict`, `authentication_failed`, `authorisation_denied` |
 
 **Atomic creation.** The train, its coaches, and its seats are written in one MongoDB transaction, so a failure leaves no partial inventory. Where transactions are unavailable (a standalone server), the service compensates by deleting any seats, coaches, and train it created before rethrowing the error. Layout (`rows`, `columns`, `aisleAfter`, `orientation`) and coach sequence are derived server-side; the client cannot submit them.
@@ -410,7 +410,7 @@ Every error body uses `application/problem+json`:
 | Request parameters | Path: `id` (Mongo `_id`); body: any subset of `POST /api/v1/trains` fields plus optional `status` (`active`/`retired`); partial patch |
 | Response | `200` `{ "data": { … } }` — the updated train |
 | Status codes | `200`, `400`, `401`, `403`, `404`, `409` |
-| Validation rules | Only provided keys are updated; omitted fields unchanged; each provided value still validated; `status` limited to `active`/`retired`; `number` in body may rename the train but must remain unique (independent of `_id`); `updatedAt` refreshed server-side (not bumped for a no-op); unknown keys rejected |
+| Validation rules | Only provided keys are updated; omitted fields unchanged; each provided value still validated; `status` limited to `active`/`retired`; `number` in body may rename the train but must remain unique (independent of `_id`); `classFares` replaces the whole set and must cover every class in the train's composition; `fare` is derived as the lowest class fare; a train that already has `classFares` rejects a lone `fare` patch with `400 validation_failed`; `updatedAt` refreshed server-side (not bumped for a no-op); unknown keys rejected |
 | Possible error responses | `validation_failed`, `conflict`, `not_found`, `authentication_failed`, `authorisation_denied` |
 
 ### 5.4 DELETE /api/v1/trains/{id}
@@ -550,9 +550,11 @@ Every error body uses `application/problem+json`:
 Each coach carries `id`, `code`, `classCode`, `classLabel`, `sequence`, `seatCount`, `layout`,
 `counts` (`available`, `held`, `booked`, `blocked`), and `seats[]` with `id`, `seatNumber`,
 `displayLabel`, `row`, `column`, `position`, `berthType`, and live `status`
-(`available`, `held`, `booked`, `blocked`). `classes[]` aggregates seats per travel class and the
-same `fareMinor`; the fare is `trains.fare` converted to integer minor units until a fare
-schedule exists.
+(`available`, `held`, `booked`, `blocked`). `classes[]` aggregates seats per travel class and
+carries that class's `fareMinor`, resolved from `classFares`. The top-level `fareMinor` is the
+lowest class fare for the train ("from" fare); trains created before class pricing fall back to
+`trains.fare` for every class. A class with no resolvable fare is returned with `fareMinor: null`
+and cannot be held.
 
 ### 8.4 POST /api/v1/trains/{id}/coaches
 
@@ -1291,3 +1293,4 @@ the booking lifecycle lives in **Bookings** and **Payments**.
 | 0.12 | 2026-12-06 | Added `GET /api/v1/trains/{id}` (public) for the P-04 seat page; unknown/malformed `_id` → `404 not_found`; returns catalogue facts only, not seat availability | Backend |
 | 0.13 | 2026-12-07 | Implemented the seat-hold flow ahead of services: `GET /api/v1/trains/{id}/coaches` (composition plus live availability), Admin coach create/patch, and `POST`/`GET`/`PATCH`/`DELETE` under `/api/v1/holds` with a ten-minute provisional `CP-01` TTL, atomic `seatLegs` claims, expiry sweep, and RFC 7807 conflict labels | Backend |
 | 0.14 | 2026-12-07 | `POST /api/v1/trains` now creates the train, coaches, and seats in one atomic workflow: required `coaches[]` with class, seat count, and optional custom seat numbers; server-derived capacity, layout, and `defaultComposition`; duplicate and count validation; response `meta`; transaction with compensating cleanup fallback | Backend |
+| 0.15 | 2026-12-08 | Added provisional per-class fares: `classFares[]` (`classCode`, whole-BDT `fare`) on create and update, full class coverage enforced, `fare` derived as the lowest class fare, lone `fare` patches rejected on class-priced trains, and composition `classes[].fareMinor` resolved per class with a legacy `trains.fare` fallback. Full fare schedules remain blocked on `DQ-23` | Backend |

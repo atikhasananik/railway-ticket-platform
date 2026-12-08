@@ -4,6 +4,7 @@ import { Plus, RotateCcw, Trash2 } from "lucide-react"
 import { useRef } from "react"
 
 import { Field, inputClass } from "@/components/auth/form-field"
+import { ClassFareFields } from "@/components/dashboard/trains/ClassFareFields"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -14,17 +15,25 @@ import {
   formatSeatNumbers,
   generateSeatNumbers,
   rowSeatNumbers,
+  usedClassCodes,
+  type ClassFareErrors,
+  type ClassFaresState,
   type CoachFormRow,
   type CoachValidation,
 } from "@/lib/trains/coach-form"
 import { cn } from "@/lib/utils"
+import type { CoachClassCode } from "@/lib/trains/types"
 
 type CoachConfigurationProps = {
   rows: CoachFormRow[]
   validation: CoachValidation
-  /** Coach errors appear only after a submit attempt. */
+  /** Per-class fare text, keyed by class code. */
+  classFares: ClassFaresState
+  classFareErrors: ClassFareErrors
+  /** Coach and fare errors appear only after a submit attempt. */
   showErrors: boolean
   onChange: (rows: CoachFormRow[]) => void
+  onClassFareChange: (classCode: CoachClassCode, value: string) => void
 }
 
 /**
@@ -35,10 +44,14 @@ type CoachConfigurationProps = {
 export function CoachConfiguration({
   rows,
   validation,
+  classFares,
+  classFareErrors,
   showErrors,
   onChange,
+  onClassFareChange,
 }: CoachConfigurationProps) {
   const nextId = useRef(2)
+  const classCodes = usedClassCodes(rows)
 
   function updateRow(id: string, patch: Partial<CoachFormRow>) {
     onChange(rows.map((row) => (row.id === id ? { ...row, ...patch } : row)))
@@ -120,6 +133,14 @@ export function CoachConfiguration({
           {validation.formError}
         </p>
       ) : null}
+
+      <ClassFareFields
+        classCodes={classCodes}
+        fares={classFares}
+        errors={classFareErrors}
+        showErrors={showErrors}
+        onChange={(classCode, value) => onClassFareChange(classCode, value)}
+      />
 
       <ul className="flex flex-col gap-3">
         {rows.map((row, index) => {

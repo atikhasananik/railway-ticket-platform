@@ -97,6 +97,17 @@ export async function createTrain(
     const result = await trainService.createTrain(parsed.data);
 
     if (!result.ok) {
+      if (result.code === "invalid_fare") {
+        sendProblem(
+          response,
+          400,
+          "validation_failed",
+          "Fare configuration is invalid",
+          { detail: "Each travel class needs exactly one whole-BDT fare." },
+        );
+        return;
+      }
+
       sendProblem(
         response,
         409,
@@ -140,6 +151,17 @@ export async function updateTrain(
     if (!result.ok) {
       if (result.code === "not_found") {
         sendProblem(response, 404, "not_found", "Train not found");
+        return;
+      }
+
+      if (result.code === "invalid_fare") {
+        sendProblem(
+          response,
+          400,
+          "validation_failed",
+          "Fare configuration is invalid",
+          { detail: "Send one fare for every class the train offers." },
+        );
         return;
       }
 

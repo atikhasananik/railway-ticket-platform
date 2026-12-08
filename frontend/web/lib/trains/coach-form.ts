@@ -1,4 +1,9 @@
-import type { CoachClassCode, CoachConfigInput } from "./types"
+import type {
+  ClassFare,
+  CoachClassCode,
+  CoachConfigInput,
+  IDefaultComposition,
+} from "./types"
 
 export const MAX_COACHES = 30
 export const MAX_SEATS_PER_COACH = 120
@@ -12,6 +17,89 @@ export const coachClassOptions: Array<{
   { value: "SNIGDHA", label: "Snigdha" },
   { value: "SHOVON_CHAIR", label: "Shovon Chair" },
 ]
+
+/** Display label for a class code chosen in the coach configuration. */
+export function coachClassLabel(code: CoachClassCode): string {
+  return (
+    coachClassOptions.find((option) => option.value === code)?.label ?? code
+  )
+}
+
+/** Editable fare text per travel class, keyed by class code. */
+export type ClassFaresState = Partial<Record<CoachClassCode, string>>
+export type ClassFareErrors = Partial<Record<CoachClassCode, string>>
+
+/** Distinct classes used by the configured coaches, in selection order. */
+export function usedClassCodes(rows: CoachFormRow[]): CoachClassCode[] {
+  const codes: CoachClassCode[] = []
+
+  for (const row of rows) {
+    if (row.classCode && !codes.includes(row.classCode)) {
+      codes.push(row.classCode)
+    }
+  }
+
+  return codes
+}
+
+/** Distinct classes in a saved composition, in coach order. */
+export function compositionClassCodes(
+  composition: IDefaultComposition[] | undefined
+): CoachClassCode[] {
+  const codes: CoachClassCode[] = []
+
+  for (const coach of composition ?? []) {
+    const code = coach.classCode as CoachClassCode
+    if (code && !codes.includes(code)) codes.push(code)
+  }
+
+  return codes
+}
+
+/**
+ * One whole-BDT fare is required for every class the train offers. The server
+ * repeats this rule and owns the stored value.
+ */
+export function validateClassFares(
+  classCodes: CoachClassCode[],
+  fares: ClassFaresState
+): ClassFareErrors {
+  const errors: ClassFareErrors = {}
+
+  for (const code of classCodes) {
+    const value = (fares[code] ?? "").trim()
+
+    if (!value) errors[code] = "Fare is required for this class."
+    else if (!Number.isInteger(Number(value)) || Number(value) < 0)
+      errors[code] = "Fare must be a whole number of BDT, 0 or more."
+  }
+
+  return errors
+}
+
+/** Converts validated fare text into the API payload. */
+export function classFaresToInput(
+  classCodes: CoachClassCode[],
+  fares: ClassFaresState
+): ClassFare[] {
+  return classCodes.map((classCode) => ({
+    classCode,
+    fare: Number((fares[classCode] ?? "").trim()),
+  }))
+}
+
+/** Prefills editable fare text from a stored train's class fares. */
+export function classFaresToState(
+  fares: ClassFare[] | undefined
+): ClassFaresState {
+  const state: ClassFaresState = {}
+
+  for (const classFare of fares ?? []) {
+    state[classFare.classCode] = String(classFare.fare)
+  }
+
+  return state
+}
 
 /** Editable state for one coach card in the Add Train form. */
 export type CoachFormRow = {

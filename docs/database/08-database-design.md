@@ -1,8 +1,8 @@
 # 08 — Database Design
 
 **Project:** Railway Ticket Booking System (working title)
-**Document status:** Draft for review — version 0.4
-**Date:** 2026-12-07
+**Document status:** Draft for review — version 0.5
+**Date:** 2026-12-08
 **Prepared by:** Senior Database Architect (MongoDB)
 **Inputs:** `02-requirements.md` v0.3, `03-user-stories.md` v0.1, `04-business-rules.md` v0.1, `05-workflows-and-edge-cases.md` v0.1, `06-ux-design.md` v0.1, `07-system-architecture.md` v0.2
 
@@ -452,6 +452,13 @@ database-session strategy. No JWT and no client-trusted role.
 | `number` | string | Y | Unique, 1–6 characters, uppercase if alphabetic |
 | `name` | string | Y | Display name |
 | `operatorName` | string | Y | Railway operating organisation |
+| `origin` | string | Y | Display origin for search and the seat page |
+| `destination` | string | Y | Display destination for search and the seat page |
+| `departureTime` | string | Y | ISO 8601 departure timestamp used by the catalogue UI |
+| `arrivalTime` | string | Y | ISO 8601 arrival timestamp; may fall on the next day |
+| `fare` | int | Y | Lowest advertised fare in whole BDT; derived from `classFares` when present |
+| `classFares` | array<object> | N | `classCode`, `fare` (whole BDT); one entry per class the composition offers. Absent on trains created before class pricing |
+| `capacity` | int | Y | Server-derived total configured seats |
 | `defaultComposition` | array<object> | N | `coachCode`, `classCode`, `seatCount`, `layout` |
 | `status` | string | Y | `active` or `retired` |
 | `createdAt` | Date | Y | Insert time |
@@ -464,9 +471,18 @@ database-session strategy. No JWT and no client-trusted role.
 **Validation**
 
 - `number` unique.
+- `classFares` has at most one entry per travel class and covers every class used by
+  `defaultComposition`; a fare for a class with no coach is rejected.
+- `fare` equals the lowest `classFares` entry and is written server-side. Trains without
+  `classFares` keep their original single `fare`, which every class shares.
 - `defaultComposition` is bounded (expected under 30 coaches); each entry has a positive
   `seatCount`.
 - Retiring a train does not change existing schedules or services.
+
+**Provisional class pricing (2026-12-08).** This stores one whole-BDT fare per travel class on
+the train. It is a partial step toward the versioned `fares` collection (§3.10), not a
+replacement: fare versions, effective windows, and route/service scopes remain blocked on
+`DQ-23`.
 
 **Indexes**
 
@@ -485,10 +501,20 @@ database-session strategy. No JWT and no client-trusted role.
   number: "701",
   name: "Subarna Express",
   operatorName: "Bangladesh Railway",
+  origin: "Dhaka",
+  destination: "Cox's Bazar",
+  departureTime: "2026-01-10T06:30:00.000Z",
+  arrivalTime: "2026-01-10T12:10:00.000Z",
+  fare: 950,
+  classFares: [
+    { classCode: "AC_SEAT", fare: 1250 },
+    { classCode: "SNIGDHA", fare: 950 }
+  ],
+  capacity: 80,
   defaultComposition: [
     {
       coachCode: "C",
-      classCode: "AC_CHAIR",
+      classCode: "AC_SEAT",
       seatCount: 48,
       layout: { rows: 12, columns: 4, aisleAfter: 2, orientation: "forward" }
     },
@@ -2469,3 +2495,4 @@ keep a per-service composition reference.
 | 0.2 | 2026-12-04 | `auditLogs.reason` no longer required for role and status changes; actor and before/after values are still recorded | Database Architecture |
 | 0.3 | 2026-12-07 | Recorded the interim train-scoped occupancy implementation: `coaches.trainId`, generated `seats`, hold-as-booking plus `seatLegs`, ten-minute provisional `CP-01`, and the segment model retained as the target | Database Architecture |
 | 0.4 | 2026-12-07 | Add Train now writes train, coaches, and seats atomically with compensating cleanup fallback; capacity, layout, and composition are server-derived; seat numbers are canonical 1–999 and may be customised | Database Architecture |
+| 0.5 | 2026-12-08 | Recorded provisional per-class pricing: `classFares` stores one whole-BDT fare per travel class, `fare` is derived as the lowest class fare, and legacy trains without `classFares` keep their single fare; documented the implemented train fields. Full fare schedules remain blocked on `DQ-23` | Database Architecture |

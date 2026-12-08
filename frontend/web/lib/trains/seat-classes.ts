@@ -51,7 +51,16 @@ export function seatClassLabel(classCode: string): string {
  */
 export function buildSeatClasses(train: Train): SeatClassOption[] {
   const composition = train.defaultComposition ?? []
-  const fare = train.fare ?? null
+  const fareFor = (classCode: string): number | null => {
+    if (train.classFares && train.classFares.length > 0) {
+      return (
+        train.classFares.find((classFare) => classFare.classCode === classCode)
+          ?.fare ?? null
+      )
+    }
+
+    return train.fare ?? null
+  }
 
   if (composition.length === 0) {
     return [
@@ -61,7 +70,7 @@ export function buildSeatClasses(train: Train): SeatClassOption[] {
         label: "General seating",
         coachCode: null,
         seatCount: train.capacity ?? null,
-        fare,
+        fare: fareFor(GENERAL_CLASS_CODE),
       },
     ]
   }
@@ -74,6 +83,6 @@ export function buildSeatClasses(train: Train): SeatClassOption[] {
       : `Coach ${coach.coachCode}`,
     coachCode: coach.coachCode || null,
     seatCount: coach.seatCount ?? null,
-    fare,
+    fare: fareFor(coach.classCode),
   }))
 }

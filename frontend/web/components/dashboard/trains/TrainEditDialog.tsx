@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react"
 import { useState, type FormEvent } from "react"
 import { toast } from "sonner"
 
+import { ClassFareFields } from "@/components/dashboard/trains/ClassFareFields"
 import { TrainFormFields } from "@/components/dashboard/trains/TrainFormFields"
 import { Button } from "@/components/ui/button"
 import {
@@ -16,6 +17,13 @@ import {
 } from "@/components/ui/dialog"
 import { updateTrain } from "@/lib/trains/api"
 import {
+  classFaresToInput,
+  classFaresToState,
+  compositionClassCodes,
+  validateClassFares,
+  type ClassFaresState,
+} from "@/lib/trains/coach-form"
+import {
   diffFormValues,
   formValuesToPatch,
   trainToFormValues,
@@ -24,7 +32,7 @@ import {
   type TrainFormField,
   type TrainFormValues,
 } from "@/lib/trains/form"
-import type { Train } from "@/lib/trains/types"
+import type { CoachClassCode, Train } from "@/lib/trains/types"
 
 type TrainEditDialogProps = {
   train: Train
@@ -38,12 +46,26 @@ export function TrainEditDialog({
   onClose,
   onSaved,
 }: TrainEditDialogProps) {
+  const compositionCodes = compositionClassCodes(train.defaultComposition)
+  const classCodes =
+    compositionCodes.length > 0
+      ? compositionCodes
+      : (train.classFares ?? []).map((classFare) => classFare.classCode)
+  // Trains created before class pricing keep the single train-level fare.
+  const classPriced = (train.classFares?.length ?? 0) > 0
+
   const [values, setValues] = useState<TrainFormValues>(() =>
     trainToFormValues(train)
   )
   // Snapshot of the prefilled values, used to send only changed fields.
   const [initialValues] = useState<TrainFormValues>(() =>
     trainToFormValues(train)
+  )
+  const [classFares, setClassFares] = useState<ClassFaresState>(() =>
+    classFaresToState(train.classFares)
+  )
+  const [initialClassFares] = useState<ClassFaresState>(() =>
+    classFaresToState(train.classFares)
   )
   const [touched, setTouched] = useState<
     Partial<Record<TrainFormField, boolean>>
@@ -54,16 +76,29 @@ export function TrainEditDialog({
 
   const errors = validateTrainForm(values)
   const originalId = train._id
+  const classFareErrors = classPriced
+    ? validateClassFares(classCodes, classFares)
+    : {}
+  const classFaresChanged =
+    classPriced &&
+    classCodes.some(
+      (classCode) =>
+        (classFares[classCode] ?? "") !== (initialClassFares[classCode] ?? "")
+    )
 
   // Only the fields the user changed are sent and updated; a blocking error
   // only matters if it is on a changed field. Unchanged fields are left as-is.
   const changed = diffFormValues(initialValues, values)
-  const hasErrors = (Object.keys(changed) as TrainFormField[]).some(
-    (field) => errors[field]
-  )
+  const hasErrors =
+    (Object.keys(changed) as TrainFormField[]).some((field) => errors[field]) ||
+    (classPriced && Object.keys(classFareErrors).length > 0)
 
   function update(field: TrainFormField, value: string) {
     setValues((current) => ({ ...current, [field]: value }))
+  }
+
+  function updateClassFare(classCode: CoachClassCode, value: string) {
+    setClassFares((current) => ({ ...current, [classCode]: value }))
   }
 
   function touch(field: TrainFormField) {
@@ -88,6 +123,9 @@ export function TrainEditDialog({
     try {
       // Only the fields the user changed are sent and updated.
       const patch = formValuesToPatch(changed)
+      if (classFaresChanged) {
+        patch.classFares = classFaresToInput(classCodes, classFares)
+      }
       await updateTrain(originalId, patch)
 
       toast.success(`Train ${values.number.trim()} updated.`)
@@ -126,7 +164,18 @@ export function TrainEditDialog({
             errors={visibleErrors}
             onUpdate={update}
             onTouch={touch}
+            showFare={!classPriced}
           />
+
+          {classPriced ? (
+            <ClassFareFields
+              classCodes={classCodes}
+              fares={classFares}
+              errors={classFareErrors}
+              showErrors={submitted}
+              onChange={updateClassFare}
+            />
+          ) : null}
 
           {error ? (
             <p

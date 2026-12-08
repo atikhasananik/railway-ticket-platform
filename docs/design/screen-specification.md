@@ -1,6 +1,6 @@
 # Screen Specification — Railway Ticket Booking System
 
-**Document status:** Draft for review — version 0.8
+**Document status:** Draft for review — version 0.9
 **Date:** 2026-12-08
 **Author:** Senior Product Designer / UI/UX Architect
 **Inputs:** `docs/agile/06-ux-design.md` v0.2, `docs/design/design-system.md`, `docs/requirements/02-requirements.md`, `docs/agile/04-business-rules.md`
@@ -1315,8 +1315,8 @@ requires a reason and is audited. Secrets and API keys are never displayed.
 | Region | Content |
 |---|---|
 | List | Train name, number, type, classes, default coach composition, status |
-| Form | Name, number, type, classes, and Coach & Seat Configuration: dynamic coaches with coach number, class, seat count, and automatic or custom seat numbers. Capacity is derived from the configured seats |
-| Detail | Services using the train, composition history |
+| Form | Name, number, type, classes, and Coach & Seat Configuration: dynamic coaches with coach number, class, seat count, and automatic or custom seat numbers. One fare per travel class is entered with the composition; every coach of that class shares it. Capacity and the advertised "from" fare are derived from the configuration |
+| Detail | Services using the train, composition history, per-class fares |
 | Status | P — requires page-register approval; the `trains` collection exists |
 
 ---
@@ -1481,3 +1481,4 @@ product backlog and page register are updated.
 | 0.6 | 2026-12-07 | P-21 Help shipped at `/help` with topic and FAQ filtering; P-45 About shipped provisionally at `/about` at the owner's request with illustrative route and fare examples. Public routes moved under the `(public-route)` layout, which now owns the header, footer, and mobile tab bar | Frontend |
 | 0.7 | 2026-12-07 | P-46 Add Train now includes the Coach & Seat Configuration section: dynamic coaches, class, seat count, automatic or custom seat numbers, and derived capacity | Frontend |
 | 0.8 | 2026-12-08 | Dashboard routes are guarded by a verified Better Auth session in `proxy.ts` and again in the dashboard layout; the verified role selects the sidebar sections and refuses Admin-only sections to Operators | Frontend |
+| 0.9 | 2026-12-08 | P-46 adds one fare per travel class to the Coach & Seat Configuration, shared by every coach of that class; capacity and the advertised "from" fare are server-derived, and existing trains without class fares keep the single train fare | Frontend |

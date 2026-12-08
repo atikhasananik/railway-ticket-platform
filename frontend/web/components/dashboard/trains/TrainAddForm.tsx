@@ -17,9 +17,13 @@ import { CoachConfiguration } from "@/components/dashboard/trains/CoachConfigura
 import { TrainFormFields } from "@/components/dashboard/trains/TrainFormFields"
 import { createTrain } from "@/lib/trains/api"
 import {
+  classFaresToInput,
   coachRowsToInput,
   createInitialCoachRows,
+  usedClassCodes,
+  validateClassFares,
   validateCoaches,
+  type ClassFaresState,
   type CoachFormRow,
 } from "@/lib/trains/coach-form"
 import {
@@ -30,6 +34,7 @@ import {
   type TrainFormField,
   type TrainFormValues,
 } from "@/lib/trains/form"
+import type { CoachClassCode } from "@/lib/trains/types"
 
 const trainsPage = "/dashboard/admin/catalogue/trains"
 
@@ -38,6 +43,7 @@ export function TrainAddForm() {
   const router = useRouter()
   const [values, setValues] = useState<TrainFormValues>(emptyTrainFormValues)
   const [coaches, setCoaches] = useState<CoachFormRow[]>(createInitialCoachRows)
+  const [classFares, setClassFares] = useState<ClassFaresState>({})
   const [touched, setTouched] = useState<
     Partial<Record<TrainFormField, boolean>>
   >({})
@@ -45,11 +51,19 @@ export function TrainAddForm() {
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
-  // Capacity is derived from the coach inventory, so the field itself is not
-  // part of the Add Train form.
-  const errors = validateTrainForm(values, { requireCapacity: false })
+  // Capacity and the advertised fare are derived from the coach inventory and
+  // class fares, so those fields are not part of the Add Train form.
+  const errors = validateTrainForm(values, {
+    requireCapacity: false,
+    requireFare: false,
+  })
   const coachValidation = validateCoaches(coaches)
-  const hasErrors = Object.keys(errors).length > 0 || coachValidation.hasErrors
+  const classCodes = usedClassCodes(coaches)
+  const classFareErrors = validateClassFares(classCodes, classFares)
+  const hasErrors =
+    Object.keys(errors).length > 0 ||
+    coachValidation.hasErrors ||
+    Object.keys(classFareErrors).length > 0
 
   function update(field: TrainFormField, value: string) {
     setValues((current) => ({ ...current, [field]: value }))
@@ -57,6 +71,11 @@ export function TrainAddForm() {
 
   function updateCoaches(next: CoachFormRow[]) {
     setCoaches(next)
+    setError(null)
+  }
+
+  function updateClassFare(classCode: CoachClassCode, value: string) {
+    setClassFares((current) => ({ ...current, [classCode]: value }))
     setError(null)
   }
 
@@ -82,6 +101,7 @@ export function TrainAddForm() {
     try {
       const result = await createTrain({
         ...formValuesToInput(values, coachValidation.totalSeats),
+        classFares: classFaresToInput(classCodes, classFares),
         coaches: coachRowsToInput(coaches),
       })
       const seatCount = result.meta?.seatCount ?? coachValidation.totalSeats
@@ -135,13 +155,17 @@ export function TrainAddForm() {
             onUpdate={update}
             onTouch={touch}
             showCapacity={false}
+            showFare={false}
           />
 
           <CoachConfiguration
             rows={coaches}
             validation={coachValidation}
+            classFares={classFares}
+            classFareErrors={classFareErrors}
             showErrors={submitted}
             onChange={updateCoaches}
+            onClassFareChange={updateClassFare}
           />
 
           {error ? (

@@ -16,6 +16,8 @@ type TrainFormFieldsProps = {
   onTouch: (field: TrainFormField) => void
   /** The Add Train page derives capacity from the coach configuration. */
   showCapacity?: boolean
+  /** Class-priced trains hide the single train-level fare. */
+  showFare?: boolean
 }
 
 /** Shared train field grid used by the add-train page and the edit dialog. */
@@ -25,6 +27,7 @@ export function TrainFormFields({
   onUpdate,
   onTouch,
   showCapacity = true,
+  showFare = true,
 }: TrainFormFieldsProps) {
   return (
     <div className="grid gap-4 md:grid-cols-2">
@@ -140,21 +143,23 @@ export function TrainFormFields({
         />
       </Field>
 
-      <Field id="train-fare" label="Fare (BDT)" error={errors.fare}>
-        <Input
-          id="train-fare"
-          name="fare"
-          type="number"
-          min={0}
-          value={values.fare}
-          onChange={(event) => onUpdate("fare", event.target.value)}
-          onBlur={() => onTouch("fare")}
-          placeholder="0"
-          autoComplete="off"
-          className={inputClass(Boolean(errors.fare))}
-          required
-        />
-      </Field>
+      {showFare ? (
+        <Field id="train-fare" label="Fare (BDT)" error={errors.fare}>
+          <Input
+            id="train-fare"
+            name="fare"
+            type="number"
+            min={0}
+            value={values.fare}
+            onChange={(event) => onUpdate("fare", event.target.value)}
+            onBlur={() => onTouch("fare")}
+            placeholder="0"
+            autoComplete="off"
+            className={inputClass(Boolean(errors.fare))}
+            required
+          />
+        </Field>
+      ) : null}
 
       {showCapacity ? (
         <Field id="train-capacity" label="Capacity" error={errors.capacity}>

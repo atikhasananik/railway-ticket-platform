@@ -2,6 +2,7 @@ import { ObjectId, type WithId } from "mongodb";
 
 import type { SessionUser } from "../../lib/require-user.ts";
 import { coaches, seats, travelClassLabel } from "../coach/coach.model.ts";
+import { classFareMinor } from "../train/fare.ts";
 import { trains } from "../train/train.model.ts";
 import {
   HOLD_TTL_MS,
@@ -226,19 +227,6 @@ export async function createHold(
     };
   }
 
-  const fareMinor =
-    typeof train.fare === "number" && Number.isFinite(train.fare)
-      ? Math.round(train.fare * 100)
-      : null;
-
-  if (fareMinor === null) {
-    return {
-      ok: false,
-      code: "fare_unavailable",
-      detail: "This train has no fare configured, so seats cannot be sold.",
-    };
-  }
-
   const coach = await coaches().findOne({
     _id: coachId,
     trainId,
@@ -249,6 +237,17 @@ export async function createHold(
       ok: false,
       code: "not_found",
       detail: "That coach is not part of this train.",
+    };
+  }
+
+  // The fare belongs to the coach's travel class, not to the whole train.
+  const fareMinor = classFareMinor(train, coach.classCode);
+
+  if (fareMinor === null) {
+    return {
+      ok: false,
+      code: "fare_unavailable",
+      detail: "This class has no fare configured, so seats cannot be sold.",
     };
   }
 

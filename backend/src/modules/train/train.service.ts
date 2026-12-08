@@ -20,11 +20,11 @@ export type TrainMutationResult =
       coachCount: number;
       seatCount: number;
     }
-  | { ok: false; code: "duplicate" };
+  | { ok: false; code: "duplicate" | "invalid_fare" };
 
 export type UpdateTrainResult =
   | { ok: true; train: ITrain }
-  | { ok: false; code: "duplicate" | "not_found" };
+  | { ok: false; code: "duplicate" | "not_found" | "invalid_fare" };
 
 export type DeleteTrainResult =
   | { ok: true }
@@ -197,6 +197,16 @@ export async function createTrain(
     0,
   );
 
+  // Every class has a fare; the advertised `fare` is the lowest of them.
+  const fare =
+    input.classFares && input.classFares.length > 0
+      ? Math.min(...input.classFares.map((classFare) => classFare.fare))
+      : input.fare;
+
+  if (fare === undefined) {
+    return { ok: false, code: "invalid_fare" };
+  }
+
   const train: ITrain = {
     _id: trainId,
     number: input.number,
@@ -206,7 +216,10 @@ export async function createTrain(
     destination: input.destination,
     departureTime: input.departureTime,
     arrivalTime: input.arrivalTime,
-    fare: input.fare,
+    fare,
+    ...(input.classFares && input.classFares.length > 0
+      ? { classFares: input.classFares }
+      : {}),
     // Inventory is server-authoritative: the configured seats define capacity.
     capacity: seatCount,
     defaultComposition: composition.composition,
@@ -273,6 +286,38 @@ export async function updateTrain(
   const changes: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(updates)) {
     if (value !== undefined) changes[key] = value;
+  }
+
+  // Class fares replace the whole set, so every class the train offers must be
+  // covered. The advertised `fare` is always derived from the lowest class fare.
+  if (updates.classFares !== undefined) {
+    const compositionClasses = new Set(
+      (existing.defaultComposition ?? [])
+        .map((coach) => coach.classCode)
+        .filter(Boolean),
+    );
+    const fareClasses = new Set<string>(
+      updates.classFares.map((classFare) => classFare.classCode),
+    );
+
+    if (
+      compositionClasses.size > 0 &&
+      (fareClasses.size !== compositionClasses.size ||
+        [...compositionClasses].some((code) => !fareClasses.has(code)))
+    ) {
+      return { ok: false, code: "invalid_fare" };
+    }
+
+    changes.fare = Math.min(
+      ...updates.classFares.map((classFare) => classFare.fare),
+    );
+  } else if (
+    updates.fare !== undefined &&
+    existing.classFares !== undefined &&
+    existing.classFares.length > 0
+  ) {
+    // A class-priced train cannot be repriced through the legacy single fare.
+    return { ok: false, code: "invalid_fare" };
   }
 
   // Nothing to change; return the current train without bumping `updatedAt`.

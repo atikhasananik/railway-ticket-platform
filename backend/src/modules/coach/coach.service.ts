@@ -1,6 +1,7 @@
 import { ObjectId } from "mongodb";
 
 import { seatLegs } from "../booking/booking.model.ts";
+import { classFareMinor, minimumFareMinor } from "../train/fare.ts";
 import { trains } from "../train/train.model.ts";
 import type { IDefaultComposition, ITrain } from "../train/train.model.ts";
 import {
@@ -445,10 +446,7 @@ export async function getTrainComposition(
     },
   );
 
-  const fareMinor =
-    typeof train.fare === "number" && Number.isFinite(train.fare)
-      ? Math.round(train.fare * 100)
-      : null;
+  const fareMinor = minimumFareMinor(train);
 
   const classesByCode = new Map<string, CompositionClass>();
   for (const coach of compositionCoaches) {
@@ -459,7 +457,7 @@ export async function getTrainComposition(
       available: 0,
       held: 0,
       booked: 0,
-      fareMinor,
+      fareMinor: classFareMinor(train, coach.classCode),
       currency: "BDT" as const,
     };
 
