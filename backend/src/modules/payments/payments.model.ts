@@ -61,6 +61,9 @@ export interface IPayment {
 
   state: PaymentState;
   active: boolean;
+  /** Set after a server-validated capture; the state stays `Captured`. */
+  paid: boolean;
+  paidAt: Date | null;
 
   initiatedAt: Date;
   redirectedAt?: Date;

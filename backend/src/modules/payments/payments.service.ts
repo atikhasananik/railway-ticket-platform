@@ -81,6 +81,8 @@ export type PaymentStatus = {
   amountMinor: number;
   currency: string;
   confirmed: boolean;
+  bookingPaid: boolean;
+  paymentPaid: boolean;
 };
 
 export type PaymentStatusResult =
@@ -114,6 +116,8 @@ export async function getPaymentStatus(
       amountMinor: payment?.amountMinor ?? booking.totalMinor,
       currency: payment?.currency ?? booking.currency,
       confirmed: booking.state === "Confirmed",
+      bookingPaid: booking.paid === true,
+      paymentPaid: payment?.paid === true,
     },
   };
 }
@@ -263,6 +267,8 @@ export async function initPayment(
     currency: booking.currency,
     state: "Initiated",
     active: true,
+    paid: false,
+    paidAt: null,
     initiatedAt: now,
     validation: null,
     failure: null,

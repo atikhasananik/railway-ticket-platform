@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import type { WithId } from "mongodb";
+import type { ObjectId, WithId } from "mongodb";
 
 import {
   bookings,
@@ -128,6 +128,9 @@ export async function processPaymentResult(
 
   // A duplicate IPN or a second browser return must be harmless.
   if (payment.state === "Captured" || booking.state === "Confirmed") {
+    // Older documents may predate the paid flag, so repair them on a replay.
+    await markPaid(payment._id, booking._id);
+
     return {
       outcome: "already_confirmed",
       bookingReference: booking.reference,
@@ -328,6 +331,8 @@ async function confirmPayment(
       $set: {
         state: "Captured",
         active: false,
+        paid: true,
+        paidAt: now,
         capturedAt: now,
         capturedAmountMinor: payment.amountMinor,
         resolvedAt: now,
@@ -346,6 +351,28 @@ async function confirmPayment(
         : "Payment verified and booking confirmed.",
     retryLater: false,
   };
+}
+
+/**
+ * Sets the paid flags on both documents. The filter makes a replay harmless:
+ * the first successful write wins and the timestamp is never rewritten.
+ */
+async function markPaid(
+  paymentId: ObjectId,
+  bookingId: ObjectId,
+): Promise<void> {
+  const now = new Date();
+
+  await Promise.all([
+    paymentsCollection.updateOne(
+      { _id: paymentId, paid: { $ne: true } },
+      { $set: { paid: true, paidAt: now } },
+    ),
+    bookings().updateOne(
+      { _id: bookingId, paid: { $ne: true } },
+      { $set: { paid: true, paidAt: now } },
+    ),
+  ]);
 }
 
 /**
@@ -392,6 +419,8 @@ async function confirmBooking(
     {
       $set: {
         state: "Confirmed",
+        paid: true,
+        paidAt: now,
         holdExpiresAt: null,
         updatedAt: now,
       },

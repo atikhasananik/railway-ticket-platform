@@ -87,6 +87,9 @@ export interface IBooking {
   /** Required while the booking is `Held`. */
   holdExpiresAt: Date | null;
   state: BookingState;
+  /** Set after a server-verified payment; the state stays `Confirmed`. */
+  paid: boolean;
+  paidAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
   schemaVersion: number;

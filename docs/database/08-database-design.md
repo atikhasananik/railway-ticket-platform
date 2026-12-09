@@ -1142,6 +1142,8 @@ the ticket depend on.
 | `purchaserId` | ObjectId | C | Null when DQ-16 permits guest booking |
 | `contact` | object | Y | Snapshot of purchaser contact at booking time |
 | `state` | string | Y | `Draft`, `Held`, `PaymentPending`, `Confirmed`, `Failed`, `Expired`, `Cancelled`, `PartiallyRefunded`, `Refunded`, `Abandoned` |
+| `paid` | boolean | Y | Added 2026-12-09. True only after a server-verified payment; set together with `state: Confirmed` |
+| `paidAt` | Date | N | Added 2026-12-09. When `paid` became true |
 | `serviceId` | ObjectId | Y | Reference to `services._id` |
 | `serviceSnapshot` | object | Y | Code, train number and name, route name, service date, timezone |
 | `journey` | object | Y | Origin and destination station, sequences, segment indexes, departure and arrival |
@@ -1325,6 +1327,8 @@ attempt must not overwrite the history of a later success.
 | `amountMinor` | int | Y | Must equal the booking total |
 | `currency` | string | Y | Must equal the booking currency |
 | `state` | string | Y | `Initiated`, `Redirected`, `Pending`, `Verified`, `Captured`, `Declined`, `TimedOut`, `Reconciled` |
+| `paid` | boolean | Y | Added 2026-12-09. True only after a server-validated capture; set together with `state: Captured` |
+| `paidAt` | Date | N | Added 2026-12-09. When `paid` became true |
 | `active` | boolean | Y | True only while the attempt can still resolve |
 | `initiatedAt` | Date | Y | Attempt creation |
 | `redirectedAt` | Date | N | Checkout URL issued |
@@ -1349,7 +1353,7 @@ attempt must not overwrite the history of a later success.
 - **At most one active attempt per booking:** partial unique index on `bookingId` where
   `active: true`.
 - `amountMinor` and `currency` must equal the booking's at initiation and again at validation.
-- `Captured` requires `capturedAmountMinor`, `capturedAt`, and `verifiedAt`.
+- `Captured` requires `capturedAmountMinor`, `capturedAt`, `verifiedAt`, and `paid: true`.
 - `refundedMinor` never exceeds `capturedAmountMinor`; enforced by a guarded update (§6.5).
 - A terminal attempt has `active: false`; reactivating a terminal attempt is rejected.
 - A browser return never moves the attempt to `Verified`; only server-to-server validation
@@ -2533,3 +2537,4 @@ keep a per-service composition reference.
 | 0.4 | 2026-12-07 | Add Train now writes train, coaches, and seats atomically with compensating cleanup fallback; capacity, layout, and composition are server-derived; seat numbers are canonical 1–999 and may be customised | Database Architecture |
 | 0.5 | 2026-12-08 | Recorded provisional per-class pricing: `classFares` stores one whole-BDT fare per travel class, `fare` is derived as the lowest class fare, and legacy trains without `classFares` keep their single fare; documented the implemented train fields. Full fare schedules remain blocked on `DQ-23` | Database Architecture |
 | 0.6 | 2026-12-08 | Recorded provisional dated inventory: `seatLegs` and `bookings` carry `travelDate` (`YYYY-MM-DD`), the occupancy unique key is `(trainId, seatId, travelDate)`, and date-scoped availability/booking indexes replace the pre-date ones at startup. Dated `services` and segment scoping remain blocked on `DQ-23` | Database Architecture |
+| 0.7 | 2026-12-09 | Added the `paid` / `paidAt` success flag to `bookings` and `payments`; the lifecycle states (`Confirmed`, `Captured`) are unchanged | Database Architecture |

@@ -515,6 +515,10 @@ stateDiagram-v2
 | Timed out, later verified | Confirmed or DQ-15 rule | Per outcome |
 | Duplicate capture | Confirmed once | Sold once; surplus refunded |
 
+A verified success also sets `paid: true` and `paidAt` on both the `payments` attempt and the
+`bookings` document. The lifecycle states stay `Captured` and `Confirmed`; `paid` is the
+explicit money-received flag.
+
 ### 10.2 Payment rules
 
 | Rule | Statement | Status |
@@ -743,3 +747,4 @@ These must hold at all times, in every design and every test.
 | Version | Date | Change | Author |
 |---|---|---|---|
 | 0.1 | 2026-11-29 | Initial domain model: routes, services, segments, seat-leg occupancy, fare mechanics, hold and booking state machines, ticket and refund model, 47 rules for approval | Domain Analysis |
+| 0.2 | 2026-12-09 | §10.1 records the `paid` / `paidAt` success flag on the payment attempt and the booking; lifecycle states are unchanged | Domain Analysis |
