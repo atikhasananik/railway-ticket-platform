@@ -14,12 +14,10 @@ import {
   Scale,
   Search,
   Settings,
-  ShieldCheck,
   Ticket,
   TicketCheck,
   TrainFront,
   Truck,
-  UserRound,
   Users,
 } from "lucide-react"
 
@@ -172,13 +170,25 @@ const passengerNav: DashboardNavGroup[] = [
     items: [
       {
         label: "Overview",
-        href: "/account",
+        href: "/dashboard/passenger",
         icon: LayoutDashboard,
         exact: true,
       },
-      { label: "My bookings", href: "/account/bookings", icon: Ticket },
-      { label: "Profile", href: "/account/profile", icon: UserRound },
-      { label: "Security", href: "/account/security", icon: ShieldCheck },
+      {
+        label: "My bookings",
+        href: "/dashboard/passenger/bookings",
+        icon: Ticket,
+      },
+      {
+        label: "Tickets",
+        href: "/dashboard/passenger/tickets",
+        icon: TicketCheck,
+      },
+      {
+        label: "Payments",
+        href: "/dashboard/passenger/payments",
+        icon: CreditCard,
+      },
     ],
   },
   {
@@ -208,9 +218,10 @@ export function getDashboardNav(role: string | null | undefined) {
   return dashboardNavByRole[normalizeDashboardRole(role)]
 }
 
+/** The role's landing page: staff in operations, passengers in their route root. */
 export function getDashboardHome(role: string | null | undefined) {
   return normalizeDashboardRole(role) === "Passenger"
-    ? "/account"
+    ? "/dashboard/passenger"
     : "/dashboard/admin"
 }
 
@@ -230,8 +241,24 @@ const adminOnlyDashboardPrefixes = [
 ]
 
 /**
- * True when `role` may open `pathname` inside the dashboard shell. Passengers
- * have no back-office access; Operators get their documented subset.
+ * Passenger route root. A passenger may only open paths under this prefix; a
+ * staff account may only open the operations area under `/dashboard/admin`.
+ */
+const passengerDashboardRoot = "/dashboard/passenger"
+
+function isPassengerDashboardPath(pathname: string): boolean {
+  return (
+    pathname === passengerDashboardRoot ||
+    pathname.startsWith(`${passengerDashboardRoot}/`)
+  )
+}
+
+/**
+ * True when `role` may open `pathname` inside the dashboard shell.
+ *
+ * `/dashboard` itself is shared: it redirects each role to its own route root.
+ * Every other path belongs to exactly one role, so a direct link is refused and
+ * redirected home.
  */
 export function canAccessDashboardPath(
   role: string | null | undefined,
@@ -240,7 +267,13 @@ export function canAccessDashboardPath(
   if (!pathname.startsWith("/dashboard")) return true
 
   const normalized = normalizeDashboardRole(role)
-  if (normalized === "Passenger") return false
+  if (pathname === "/dashboard") return true
+
+  if (normalized === "Passenger") {
+    return isPassengerDashboardPath(pathname)
+  }
+
+  if (!pathname.startsWith("/dashboard/admin")) return false
   if (normalized === "Admin") return true
 
   return !adminOnlyDashboardPrefixes.some(

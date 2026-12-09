@@ -12,7 +12,7 @@ export const primaryNav: NavItem[] = [
 /** Fixed mobile tab bar shown below the `md` breakpoint. */
 export const mobileTabs: TabItem[] = [
   { label: "Home", href: "/", icon: Home },
-  { label: "Bookings", href: "/account/bookings", icon: Ticket },
+  { label: "Bookings", href: "/dashboard/passenger/bookings", icon: Ticket },
   { label: "Lookup", href: "/lookup", icon: Search },
-  { label: "Account", href: "/account", icon: UserRound },
+  { label: "Account", href: "/dashboard/passenger", icon: UserRound },
 ]

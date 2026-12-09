@@ -237,7 +237,7 @@ export const footerColumns: FooterColumn[] = [
   {
     title: "Manage & Support",
     links: [
-      { label: "My bookings", href: "/account/bookings" },
+      { label: "My bookings", href: "/dashboard/passenger/bookings" },
       { label: "Guest booking lookup", href: "/lookup" },
       { label: "Cancellation & refunds", href: "/help" },
       { label: "Help Centre", href: "/help" },

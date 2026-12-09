@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 }
 
 /**
- * Shared dashboard shell for every back-office role.
+ * Shared dashboard shell for every signed-in role.
  *
  * `proxy.ts` performs the fast redirect check; this layout verifies the
  * session again against Better Auth and is the server-side guard every
@@ -31,7 +31,6 @@ export default async function DashboardLayout({
   if (!session) redirect("/login?next=/dashboard")
 
   const role = normalizeDashboardRole(session.user.role)
-  if (role === "Passenger") redirect("/")
 
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false"
 

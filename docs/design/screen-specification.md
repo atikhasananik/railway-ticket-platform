@@ -1,7 +1,7 @@
 # Screen Specification — Railway Ticket Booking System
 
-**Document status:** Draft for review — version 0.10
-**Date:** 2026-12-08
+**Document status:** Draft for review — version 0.13
+**Date:** 2026-12-10
 **Author:** Senior Product Designer / UI/UX Architect
 **Inputs:** `docs/agile/06-ux-design.md` v0.2, `docs/design/design-system.md`, `docs/requirements/02-requirements.md`, `docs/agile/04-business-rules.md`
 **Companion documents:** `docs/design/design-system.md`, `docs/design/google-stitch-prompt-pack.md`
@@ -63,10 +63,10 @@ fields, and behavioural rules. This document does not redefine business policy.
 | P-14 | `/verify` | Verify email | F |
 | P-15 | `/forgot-password` | Forgot password | F |
 | P-16 | `/reset-password` | Reset password | F |
-| P-17 | `/account` | Account overview | F |
-| P-18 | `/account/bookings` | My bookings | F |
-| P-19 | `/account/profile` | Profile | F |
-| P-20 | `/account/security` | Security and sessions | F |
+| P-17 | `/dashboard/passenger` | Account overview | F |
+| P-18 | `/dashboard/passenger/bookings` | My bookings | F |
+| P-19 | `/dashboard/passenger/profile` | Profile | F |
+| P-20 | `/dashboard/passenger/security` | Security and sessions | F |
 | P-21 | `/help` | Help and FAQ | F |
 | P-22 | `/legal/[doc]` | Legal documents | C (DQ-29) |
 | P-23 | `/error`, `/not-found` | Error pages | F |
@@ -1032,6 +1032,16 @@ not the authoritative record; the booking detail page remains the source of trut
 
 Cancelled and refunded bookings show the refund state, not only "Cancelled".
 
+**Implemented account routes (2026-12-10).** `/dashboard/passenger` renders the P-17 overview,
+`/dashboard/passenger/bookings` renders P-18 for every booking, `/dashboard/passenger/tickets`
+shows P-18 filtered to `Confirmed` bookings as tickets, and `/dashboard/passenger/payments` lists
+the payment attempts for the passenger's bookings. The ticket and payment lists are sub-views of
+P-18, not new numbered pages. `/dashboard` is a shared entry point that redirects each signed-in
+role to its own route root: `/dashboard/passenger` for a Passenger and `/dashboard/admin` for
+Admin and Operator. The dashboard navigation, the account menu link, and the path guards are
+chosen from the session role. Old `/account` and `/dashboard/bookings|tickets|payments` paths
+redirect to their new locations.
+
 ---
 
 ### 3.15 P-19 — Profile
@@ -1492,3 +1502,6 @@ product backlog and page register are updated.
 | 0.8 | 2026-12-08 | Dashboard routes are guarded by a verified Better Auth session in `proxy.ts` and again in the dashboard layout; the verified role selects the sidebar sections and refuses Admin-only sections to Operators | Frontend |
 | 0.9 | 2026-12-08 | P-46 adds one fare per travel class to the Coach & Seat Configuration, shared by every coach of that class; capacity and the advertised "from" fare are server-derived, and existing trains without class fares keep the single train fare | Frontend |
 | 0.10 | 2026-12-08 | P-04 adds a required travel-date field above the class list. Changing it refetches date-scoped availability, clears the selection, updates the banner and summary, and preserves `?date=` across reloads and sign-in; P-05 and P-06 show the held date and keep it in change links. Inventory is now per train and travel date until dated services exist | Frontend |
+| 0.11 | 2026-12-09 | Passenger account area shipped: `/account` overview, `/account/bookings`, `/account/tickets`, and `/account/payments`, all inside the dashboard shell. `/dashboard` now sends passengers to `/account` instead of the public home page. Ticket issuance itself is still pending; tickets show confirmed bookings | Frontend |
+| 0.12 | 2026-12-10 | Passenger account area moved under `/dashboard`: `/dashboard`, `/dashboard/bookings`, `/dashboard/tickets`, and `/dashboard/payments`. Dashboard navigation, the account menu link, and path guards are now selected from the session role, so staff and passengers each get their own links. Ticket issuance is still pending | Frontend |
+| 0.13 | 2026-12-10 | Each role gets its own route root: passenger pages moved to `/dashboard/passenger`, `/dashboard/passenger/bookings`, `/dashboard/passenger/tickets`, and `/dashboard/passenger/payments`, while staff stay on `/dashboard/admin`. `/dashboard` is shared and redirects by session role. Public links, the account menu, and mobile tabs use the role-appropriate path, and old `/account` and `/dashboard/bookings|tickets|payments` URLs redirect | Frontend |

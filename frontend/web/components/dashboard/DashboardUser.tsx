@@ -13,6 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { getDashboardHome, normalizeDashboardRole } from "@/config/dashboard"
 import { authClient } from "@/lib/auth-client"
 import { getInitials } from "@/lib/initials"
 
@@ -26,6 +27,14 @@ export function DashboardUser() {
   const { data, isPending } = authClient.useSession()
   const [signingOut, setSigningOut] = useState(false)
   const user = data?.user
+
+  // The link follows the signed-in role: passengers land on their own
+  // dashboard, staff land in operations.
+  const dashboardHref = getDashboardHome(user?.role)
+  const dashboardLabel =
+    normalizeDashboardRole(user?.role) === "Passenger"
+      ? "My dashboard"
+      : "Operations dashboard"
 
   async function handleSignOut() {
     if (signingOut) return
@@ -90,10 +99,10 @@ export function DashboardUser() {
             </div>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              render={<Link href="/dashboard" />}
+              render={<Link href={dashboardHref} />}
               className="px-2 py-2 font-label text-label-md"
             >
-              Dashboard
+              {dashboardLabel}
             </DropdownMenuItem>
             <DropdownMenuItem
               render={<Link href="/" />}

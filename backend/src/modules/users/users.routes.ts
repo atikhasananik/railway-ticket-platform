@@ -1,9 +1,11 @@
 import { Router } from "express";
 
+import { listBookings } from "../booking/bookings.controller.ts";
 import { assignRole, assignStatus, listUsers } from "./users.controller.ts";
 
 export const usersRouter = Router();
 
+usersRouter.get("/me/bookings", listBookings);
 usersRouter.patch("/:userId/role", assignRole);
 usersRouter.patch("/:userId/status", assignStatus);
 

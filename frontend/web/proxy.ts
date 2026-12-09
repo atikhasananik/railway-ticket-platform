@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server"
 
 import {
   canAccessDashboardPath,
+  getDashboardHome,
   normalizeDashboardRole,
 } from "./config/dashboard"
 import { fetchSession } from "./lib/auth/session"
@@ -36,8 +37,8 @@ export async function proxy(request: NextRequest) {
   const role = normalizeDashboardRole(session.user.role)
 
   if (!canAccessDashboardPath(role, request.nextUrl.pathname)) {
-    // Passenger account pages are not built yet; send them to the public site.
-    const home = role === "Passenger" ? "/" : "/dashboard/admin"
+    // Passengers belong on the account pages, Operators on their dashboard.
+    const home = getDashboardHome(role)
     return NextResponse.redirect(new URL(home, request.url))
   }
 
@@ -45,5 +46,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/account/:path*"],
+  matcher: ["/dashboard/:path*"],
 }

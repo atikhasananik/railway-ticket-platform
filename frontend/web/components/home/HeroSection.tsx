@@ -192,7 +192,7 @@ export function HeroSection() {
                 />
               </MagneticLink>
               <MagneticLink
-                href="/account/bookings"
+                href="/dashboard/passenger/bookings"
                 strength={2}
                 className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-surface/30 bg-surface/15 px-5 font-label text-label-lg text-on-scrim transition-colors duration-150 hover:bg-surface/25 focus-visible:ring-2 focus-visible:ring-surface focus-visible:outline-none"
               >

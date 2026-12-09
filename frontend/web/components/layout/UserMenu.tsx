@@ -13,6 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { getDashboardHome, normalizeDashboardRole } from "@/config/dashboard"
 import { authClient } from "@/lib/auth-client"
 import { getInitials } from "@/lib/initials"
 
@@ -75,6 +76,13 @@ export function UserMenu() {
 
   const initials = getInitials(user.name, user.email)
   const role = user.role ?? "Passenger"
+  // The menu link follows the signed-in role, so staff and passengers each
+  // land on their own dashboard root.
+  const dashboardHref = getDashboardHome(role)
+  const dashboardLabel =
+    normalizeDashboardRole(role) === "Passenger"
+      ? "My dashboard"
+      : "Operations dashboard"
 
   async function handleSignOut() {
     if (signingOut) return
@@ -136,11 +144,11 @@ export function UserMenu() {
         <DropdownMenuSeparator />
 
         <DropdownMenuItem
-          render={<Link href="/dashboard" />}
+          render={<Link href={dashboardHref} />}
           className="gap-2 px-2 py-2 font-label text-label-md"
         >
           <LayoutDashboard aria-hidden="true" />
-          Dashboard
+          {dashboardLabel}
         </DropdownMenuItem>
 
         <DropdownMenuSeparator />

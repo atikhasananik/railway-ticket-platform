@@ -23,7 +23,7 @@ export function ResumeBanner() {
           </div>
         </div>
         <Link
-          href="/account/bookings"
+          href="/dashboard/passenger/bookings"
           className="inline-flex items-center gap-1 font-label text-label-lg text-primary hover:text-primary-dark"
         >
           Continue
