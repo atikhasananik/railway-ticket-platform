@@ -5,7 +5,7 @@ import { loadSession } from "@/lib/auth-server"
 
 /**
  * Dashboard entry point. The verified session role chooses the route root:
- * `/dashboard/passenger` for a Passenger, `/dashboard/admin` for staff.
+ * `/dashboard/passenger`, `/dashboard/operator`, or `/dashboard/admin`.
  */
 export default async function DashboardEntryPage() {
   const session = await loadSession()

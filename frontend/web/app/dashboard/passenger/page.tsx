@@ -2,20 +2,19 @@ import { redirect } from "next/navigation"
 
 import { AccountOverview } from "@/components/account/AccountOverview"
 import { AccountErrorState } from "@/components/account/AccountStates"
-import { normalizeDashboardRole } from "@/config/dashboard"
+import { getDashboardHome, normalizeDashboardRole } from "@/config/dashboard"
 import { loadSession } from "@/lib/auth-server"
 import { loadAccountBookings } from "@/lib/account/server"
 
 /**
- * Dashboard entry point. Staff continue to the operations dashboard; a
- * Passenger sees their own overview here.
+ * Passenger dashboard root. Staff are sent to their own route root.
  */
 export default async function DashboardPage() {
   const session = await loadSession()
   if (!session) redirect("/login?next=/dashboard/passenger")
 
   if (normalizeDashboardRole(session.user.role) !== "Passenger") {
-    redirect("/dashboard/admin")
+    redirect(getDashboardHome(session.user.role))
   }
 
   const result = await loadAccountBookings()

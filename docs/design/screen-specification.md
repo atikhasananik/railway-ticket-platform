@@ -1,6 +1,6 @@
 # Screen Specification — Railway Ticket Booking System
 
-**Document status:** Draft for review — version 0.13
+**Document status:** Draft for review — version 0.14
 **Date:** 2026-12-10
 **Author:** Senior Product Designer / UI/UX Architect
 **Inputs:** `docs/agile/06-ux-design.md` v0.2, `docs/design/design-system.md`, `docs/requirements/02-requirements.md`, `docs/agile/04-business-rules.md`
@@ -76,26 +76,30 @@ fields, and behavioural rules. This document does not redefine business policy.
 
 | ID | Route | Screen | Status |
 |---|---|---|---|
-| P-24 | `/admin` | Operations dashboard | F |
-| P-25 | `/admin/bookings` | Booking search | F |
-| P-26 | `/admin/bookings/[ref]` | Booking detail and repair | F |
-| P-27 | `/admin/refunds` | Refund queue | C (DQ-13) |
-| P-28 | `/admin/refunds/[id]` | Refund detail | C (DQ-13) |
-| P-29 | `/admin/reconciliation` | Reconciliation | F |
-| P-30 | `/admin/deliveries` | Notifications and deliveries | F |
-| P-31 | `/admin/reports` | Reports | F |
-| P-32 | `/admin/audit` | Audit trail | F |
-| P-33 | `/admin/catalogue/stations` | Stations | C (DQ-23) |
-| P-34 | `/admin/catalogue/routes` | Routes | C (DQ-23) |
-| P-35 | `/admin/catalogue/services` | Schedules and services | C (DQ-23) |
-| P-36 | `/admin/catalogue/services/[id]` | Service editor | C (DQ-23) |
-| P-37 | `/admin/fares` | Fares | C (DQ-23) |
-| P-38 | `/admin/quotas` | Quotas | C (DQ-10, DQ-23) |
-| P-39 | `/admin/users` | Users and roles | F |
-| P-40 | `/admin/parameters` | Settings and parameters | F |
-| P-46 | `/admin/catalogue/trains` | Trains | P |
-| P-47 | `/admin/payments` | Payment attempts | P |
-| P-48 | `/admin/tickets` | Issued tickets | P |
+| P-24 | `/dashboard/admin` | Operations dashboard | F |
+| P-25 | `/dashboard/admin/bookings` | Booking search | F |
+| P-26 | `/dashboard/admin/bookings/[ref]` | Booking detail and repair | F |
+| P-27 | `/dashboard/admin/refunds` | Refund queue | C (DQ-13) |
+| P-28 | `/dashboard/admin/refunds/[id]` | Refund detail | C (DQ-13) |
+| P-29 | `/dashboard/admin/reconciliation` | Reconciliation | F |
+| P-30 | `/dashboard/admin/deliveries` | Notifications and deliveries | F |
+| P-31 | `/dashboard/admin/reports` | Reports | F |
+| P-32 | `/dashboard/admin/audit` | Audit trail | F |
+| P-33 | `/dashboard/admin/catalogue/stations` | Stations | C (DQ-23) |
+| P-34 | `/dashboard/admin/catalogue/routes` | Routes | C (DQ-23) |
+| P-35 | `/dashboard/admin/catalogue/services` | Schedules and services | C (DQ-23) |
+| P-36 | `/dashboard/admin/catalogue/services/[id]` | Service editor | C (DQ-23) |
+| P-37 | `/dashboard/admin/fares` | Fares | C (DQ-23) |
+| P-38 | `/dashboard/admin/quotas` | Quotas | C (DQ-10, DQ-23) |
+| P-39 | `/dashboard/admin/users` | Users and roles | F |
+| P-40 | `/dashboard/admin/parameters` | Settings and parameters | F |
+| P-46 | `/dashboard/admin/catalogue/trains` | Trains | P |
+| P-47 | `/dashboard/admin/payments` | Payment attempts | P |
+| P-48 | `/dashboard/admin/tickets` | Issued tickets | P |
+
+Admin uses the `/dashboard/admin` paths above. Operator opens the same P-24…P-32 layouts under
+`/dashboard/operator` with the reduced navigation set in §5; the two role roots are separate, so a
+cross-role link is refused and redirected to the signed-in role's own root.
 
 ### 1.3 Inspection screens
 
@@ -118,7 +122,9 @@ crowding. About also appears in the footer.
 
 **UXD-03 — Operator uses the same back office.** The separate Operator experience is a reduced
 navigation and permission set on the same shell (`06` UXD-01), not a second visual system. This
-prevents the two consoles from drifting and keeps status vocabulary identical.
+prevents the two consoles from drifting and keeps status vocabulary identical. Each role has its
+own route root — `/dashboard/admin` and `/dashboard/operator` — so Admin-only pages are not
+reachable from an Operator session, and the reverse.
 
 **UXD-04 — Payments and Tickets are list views.** The brief's "Payments" and "Tickets" modules are
 read-only filtered lists that open the existing booking detail. They do not introduce new
@@ -165,8 +171,9 @@ The checkout shell never shows marketing content, recommendations, or a second p
 
 ### 2.4 Operator shell
 
-Same shell as Admin with a reduced sidebar. Admin-only destinations are absent, not disabled.
-Role badge reads "Operator". The dashboard tiles are operational, not revenue-analytics led.
+Same shell as Admin with a reduced sidebar, served under `/dashboard/operator`. Admin-only
+destinations are absent, not disabled. Role badge reads "Operator". The dashboard tiles are
+operational, not revenue-analytics led.
 
 ---
 
@@ -1037,10 +1044,10 @@ Cancelled and refunded bookings show the refund state, not only "Cancelled".
 shows P-18 filtered to `Confirmed` bookings as tickets, and `/dashboard/passenger/payments` lists
 the payment attempts for the passenger's bookings. The ticket and payment lists are sub-views of
 P-18, not new numbered pages. `/dashboard` is a shared entry point that redirects each signed-in
-role to its own route root: `/dashboard/passenger` for a Passenger and `/dashboard/admin` for
-Admin and Operator. The dashboard navigation, the account menu link, and the path guards are
-chosen from the session role. Old `/account` and `/dashboard/bookings|tickets|payments` paths
-redirect to their new locations.
+role to its own route root: `/dashboard/passenger` for a Passenger, `/dashboard/operator` for an
+Operator, and `/dashboard/admin` for an Admin. The dashboard navigation, the account menu link, and
+the path guards are chosen from the session role. Old `/account` and
+`/dashboard/bookings|tickets|payments` paths redirect to their new locations.
 
 ---
 
@@ -1127,8 +1134,10 @@ Status P: requires page-register approval. Until approved, About content can liv
 #### Rules
 
 - Every dashboard route requires a verified session. Guests are sent to sign in and returned to the
-  requested page; a Passenger is sent to the public site. The sidebar shows only the sections for
-  the signed-in role, and a direct link to an Admin-only section is refused for an Operator.
+  requested page. The sidebar shows only the sections for the signed-in role, and a path outside the
+  signed-in role's route root is refused and redirected to that role's own dashboard.
+- Admin opens `/dashboard/admin`; Operator opens `/dashboard/operator`; Passenger opens
+  `/dashboard/passenger`. `/dashboard` is shared and redirects by verified role.
 - Revenue is shown only to Admin. Operator sees operational counts, not revenue configuration.
 - Sample/demo data is labelled "Sample data" in non-production environments.
 - Every tile links to a filtered list.
@@ -1136,8 +1145,14 @@ Status P: requires page-register approval. Until approved, About content can liv
 
 #### Operator variant
 
-Remove revenue cards and user growth. Keep pending payments, failed deliveries, exceptions, and
-today's bookings.
+Served at `/dashboard/operator`. Remove revenue cards and user growth. Keep pending payments, failed
+deliveries, exceptions, and today's bookings.
+
+**Implemented operator routes (2026-12-10).** `/dashboard/operator` renders the operational variant
+of P-24 with sample data: bookings and delivery counts, ticket delivery trend, booking and payment
+distributions, recent bookings, the delivery queue, reconciliation exceptions, and audit activity.
+Its sidebar links point only at `/dashboard/operator/...`. Admin and Operator route roots are
+strictly separated in `proxy.ts` and in each role's route layout.
 
 ---
 
@@ -1364,7 +1379,7 @@ requires a reason and is audited. Secrets and API keys are never displayed.
 
 ## 5. Operator experience
 
-The Operator uses the same back-office shell with these differences:
+The Operator uses the same back-office shell at `/dashboard/operator` with these differences:
 
 | Area | Operator |
 |---|---|
@@ -1380,7 +1395,8 @@ The Operator uses the same back-office shell with these differences:
 
 Operator navigation labels: Dashboard, Bookings, Tickets, Notifications, Reconciliation, Reports,
 Audit. The role badge reads "Operator". Admin-only controls are absent, not disabled, and are also
-refused server-side.
+refused server-side. Operator paths live under `/dashboard/operator`; Admin paths live under
+`/dashboard/admin`; neither role can open the other's root.
 
 ---
 
@@ -1505,3 +1521,4 @@ product backlog and page register are updated.
 | 0.11 | 2026-12-09 | Passenger account area shipped: `/account` overview, `/account/bookings`, `/account/tickets`, and `/account/payments`, all inside the dashboard shell. `/dashboard` now sends passengers to `/account` instead of the public home page. Ticket issuance itself is still pending; tickets show confirmed bookings | Frontend |
 | 0.12 | 2026-12-10 | Passenger account area moved under `/dashboard`: `/dashboard`, `/dashboard/bookings`, `/dashboard/tickets`, and `/dashboard/payments`. Dashboard navigation, the account menu link, and path guards are now selected from the session role, so staff and passengers each get their own links. Ticket issuance is still pending | Frontend |
 | 0.13 | 2026-12-10 | Each role gets its own route root: passenger pages moved to `/dashboard/passenger`, `/dashboard/passenger/bookings`, `/dashboard/passenger/tickets`, and `/dashboard/passenger/payments`, while staff stay on `/dashboard/admin`. `/dashboard` is shared and redirects by session role. Public links, the account menu, and mobile tabs use the role-appropriate path, and old `/account` and `/dashboard/bookings|tickets|payments` URLs redirect | Frontend |
+| 0.14 | 2026-12-10 | Operator dashboard shipped at `/dashboard/operator` as the operational P-24 variant: operational counts, ticket delivery trend, delivery queue, reconciliation exceptions, and audit activity. `proxy.ts` now allows only the signed-in role's own route root, so Admin, Operator, and Passenger cannot open each other's dashboards. Back-office register paths updated to `/dashboard/admin` and UXD-03 amended for separate role roots | Frontend |

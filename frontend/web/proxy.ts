@@ -37,7 +37,7 @@ export async function proxy(request: NextRequest) {
   const role = normalizeDashboardRole(session.user.role)
 
   if (!canAccessDashboardPath(role, request.nextUrl.pathname)) {
-    // Passengers belong on the account pages, Operators on their dashboard.
+    // Each role has its own route root; a cross-role link goes home.
     const home = getDashboardHome(role)
     return NextResponse.redirect(new URL(home, request.url))
   }

@@ -124,7 +124,8 @@ const adminNav: DashboardNavGroup[] = [
 
 /**
  * Operator navigation is the documented subset: operational destinations only,
- * with no refund queue, catalogue, users, or settings.
+ * with no refund queue, catalogue, users, or settings. It lives under its own
+ * `/dashboard/operator` route root.
  */
 const operatorNav: DashboardNavGroup[] = [
   {
@@ -132,7 +133,7 @@ const operatorNav: DashboardNavGroup[] = [
     items: [
       {
         label: "Dashboard",
-        href: "/dashboard/admin",
+        href: "/dashboard/operator",
         icon: LayoutDashboard,
         exact: true,
       },
@@ -141,12 +142,24 @@ const operatorNav: DashboardNavGroup[] = [
   {
     label: "Operations",
     items: [
-      { label: "Bookings", href: "/dashboard/admin/bookings", icon: Ticket },
-      { label: "Tickets", href: "/dashboard/admin/tickets", icon: TicketCheck },
-      { label: "Deliveries", href: "/dashboard/admin/deliveries", icon: Truck },
+      {
+        label: "Bookings",
+        href: "/dashboard/operator/bookings",
+        icon: Ticket,
+      },
+      {
+        label: "Tickets",
+        href: "/dashboard/operator/tickets",
+        icon: TicketCheck,
+      },
+      {
+        label: "Deliveries",
+        href: "/dashboard/operator/deliveries",
+        icon: Truck,
+      },
       {
         label: "Reconciliation",
-        href: "/dashboard/admin/reconciliation",
+        href: "/dashboard/operator/reconciliation",
         icon: Scale,
       },
     ],
@@ -154,8 +167,16 @@ const operatorNav: DashboardNavGroup[] = [
   {
     label: "System",
     items: [
-      { label: "Reports", href: "/dashboard/admin/reports", icon: BarChart3 },
-      { label: "Audit trail", href: "/dashboard/admin/audit", icon: History },
+      {
+        label: "Reports",
+        href: "/dashboard/operator/reports",
+        icon: BarChart3,
+      },
+      {
+        label: "Audit trail",
+        href: "/dashboard/operator/audit",
+        icon: History,
+      },
     ],
   },
 ]
@@ -218,39 +239,24 @@ export function getDashboardNav(role: string | null | undefined) {
   return dashboardNavByRole[normalizeDashboardRole(role)]
 }
 
-/** The role's landing page: staff in operations, passengers in their route root. */
-export function getDashboardHome(role: string | null | undefined) {
-  return normalizeDashboardRole(role) === "Passenger"
-    ? "/dashboard/passenger"
-    : "/dashboard/admin"
+/**
+ * One route root per role. A signed-in account may only open paths under its
+ * own root, so an Admin cannot open passenger or operator pages and an Operator
+ * cannot open the Admin console.
+ */
+const dashboardRoots: Record<DashboardRole, string> = {
+  Admin: "/dashboard/admin",
+  Operator: "/dashboard/operator",
+  Passenger: "/dashboard/passenger",
 }
 
-/**
- * Dashboard sections that only an Admin may open. Operator navigation omits
- * them, so a direct link must be refused too rather than showing an empty or
- * forbidden page.
- */
-const adminOnlyDashboardPrefixes = [
-  "/dashboard/admin/catalogue",
-  "/dashboard/admin/fares",
-  "/dashboard/admin/payments",
-  "/dashboard/admin/quotas",
-  "/dashboard/admin/parameters",
-  "/dashboard/admin/refunds",
-  "/dashboard/admin/users",
-]
+/** The role's landing page: each role has its own route root. */
+export function getDashboardHome(role: string | null | undefined) {
+  return dashboardRoots[normalizeDashboardRole(role)]
+}
 
-/**
- * Passenger route root. A passenger may only open paths under this prefix; a
- * staff account may only open the operations area under `/dashboard/admin`.
- */
-const passengerDashboardRoot = "/dashboard/passenger"
-
-function isPassengerDashboardPath(pathname: string): boolean {
-  return (
-    pathname === passengerDashboardRoot ||
-    pathname.startsWith(`${passengerDashboardRoot}/`)
-  )
+function isUnderRoot(pathname: string, root: string): boolean {
+  return pathname === root || pathname.startsWith(`${root}/`)
 }
 
 /**
@@ -265,20 +271,9 @@ export function canAccessDashboardPath(
   pathname: string
 ): boolean {
   if (!pathname.startsWith("/dashboard")) return true
-
-  const normalized = normalizeDashboardRole(role)
   if (pathname === "/dashboard") return true
 
-  if (normalized === "Passenger") {
-    return isPassengerDashboardPath(pathname)
-  }
-
-  if (!pathname.startsWith("/dashboard/admin")) return false
-  if (normalized === "Admin") return true
-
-  return !adminOnlyDashboardPrefixes.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
-  )
+  return isUnderRoot(pathname, getDashboardHome(role))
 }
 
 export function isDashboardNavItemActive(

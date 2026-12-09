@@ -2,6 +2,7 @@ import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { cache } from "react"
 
+import { getDashboardHome } from "@/config/dashboard"
 import { fetchSession, type ServerSession } from "./auth/session"
 
 export type { ServerSession }
@@ -23,13 +24,16 @@ export const loadSession = cache(async (): Promise<ServerSession | null> => {
 
 /**
  * Server-side guard for Admin-only dashboard sections. Redirects guests to
- * sign in and Operators to their dashboard home. The proxy already enforces
- * this, but the layout guard keeps the page safe if the proxy is bypassed.
+ * sign in and any other signed-in role to its own dashboard root. The proxy
+ * already enforces this, but the layout guard keeps the page safe if the proxy
+ * is bypassed.
  */
 export async function requireAdminSession(): Promise<ServerSession> {
   const session = await loadSession()
   if (!session) redirect("/login?next=/dashboard")
-  if (session.user.role !== "Admin") redirect("/dashboard/admin")
+  if (session.user.role !== "Admin") {
+    redirect(getDashboardHome(session.user.role))
+  }
   return session
 }
 

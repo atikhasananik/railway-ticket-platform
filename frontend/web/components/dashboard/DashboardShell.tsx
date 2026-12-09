@@ -140,7 +140,7 @@ export function DashboardShell({
             <div className="flex items-center gap-1.5 sm:gap-2">
               <form
                 role="search"
-                action={isBackOffice ? "/dashboard/admin/bookings" : "/search"}
+                action={isBackOffice ? `${homeHref}/bookings` : "/search"}
                 className="relative hidden md:block"
               >
                 <Search
