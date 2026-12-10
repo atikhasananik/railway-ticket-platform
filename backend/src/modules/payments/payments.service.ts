@@ -3,6 +3,7 @@ import type { ObjectId, WithId } from "mongodb";
 import type { SessionUser } from "../../lib/require-user.ts";
 import { bookings, type IBooking } from "../booking/booking.model.ts";
 import {
+  isCheckoutTimeout,
   openCheckout,
   type SslCommerzCheckoutPayload,
 } from "./payments.gateway.ts";
@@ -64,12 +65,18 @@ function isDuplicateKeyError(error: unknown): boolean {
 /**
  * The gateway must call us on a public URL. Localhost is fine for sandbox
  * experiments but must be replaced with the deployed API origin later.
+ *
+ * `BACKEND_ORIGIN` is the name the environment file already uses; the older
+ * `BACKEND_PUBLIC_URL` is still honoured first so an existing deployment does
+ * not change behaviour.
  */
 function backendOrigin(): string {
-  return (process.env.BACKEND_PUBLIC_URL ?? "http://localhost:5000").replace(
-    /\/$/,
-    "",
-  );
+  const configured =
+    process.env.BACKEND_PUBLIC_URL ||
+    process.env.BACKEND_ORIGIN ||
+    "http://localhost:5000";
+
+  return configured.replace(/\/$/, "");
 }
 
 /** Public status shown to the passenger; never includes a Mongo `_id`. */
@@ -346,7 +353,9 @@ export async function initPayment(
     return {
       ok: false,
       code: "gateway_unavailable",
-      detail: "The payment gateway is unavailable. Try again.",
+      detail: isCheckoutTimeout(error)
+        ? "The payment gateway did not respond in time. No money was taken — try again."
+        : "The payment gateway is unavailable. No money was taken — try again.",
     };
   }
 }
