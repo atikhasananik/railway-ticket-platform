@@ -243,7 +243,7 @@ export function RecentBookingsPanel({
   showAmount,
 }: {
   bookings: RecentBooking[]
-  /** Omitted until a bookings page exists; the panel then has no action link. */
+  /** The bookings list; omitted only when a panel should have no action. */
   href?: string
   /** Admin sees the booking total; an Operator does not receive it. */
   showAmount: boolean

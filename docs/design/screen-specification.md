@@ -1,6 +1,6 @@
 # Screen Specification — Railway Ticket Booking System
 
-**Document status:** Draft for review — version 0.15
+**Document status:** Draft for review — version 0.16
 **Date:** 2026-12-10
 **Author:** Senior Product Designer / UI/UX Architect
 **Inputs:** `docs/agile/06-ux-design.md` v0.2, `docs/design/design-system.md`, `docs/requirements/02-requirements.md`, `docs/agile/04-business-rules.md`
@@ -1177,13 +1177,51 @@ reconciliation, reports, and audit are not built yet, so those cards are current
 
 | Element | Specification |
 |---|---|
-| Search | One field for reference, email, or phone |
-| Filters | State, payment state, travel date range, train |
-| Table | Reference, purchaser, route, travel date, booking date, state, payment, total, last update |
-| Row action | "Open" named action, not the whole row |
-| Export | CSV of the current filtered result, separate action |
+| Search | One field for a booking reference or the purchaser's email |
+| Filters | State and an inclusive travel-date range |
+| Table | Reference, purchaser, train, travel date, booking date, state, payment, total (Admin only) |
+| Row action | None: the P-26 detail page does not exist yet |
+| Export | None yet |
 | Empty | "No bookings match." Clear filters. |
-| Error | Query error with retry; filters preserved |
+| Error | Problem detail with retry; filters preserved |
+
+**Purpose:** find any booking and read its state without leaving the list.
+
+#### Layout
+
+1. Page title with a role badge ("Admin view" or "Operator view") and one line of description.
+2. Filter toolbar: search box, state select, travel-date range, Search, and Reset.
+3. Table at `xl` and wider: Reference (with passenger and seat counts), Purchaser, Train (with
+   class and coach), Travel, Booked (with the last update), State, Payment, and Total for Admin.
+4. Card rows below `xl`, carrying the same fields as labelled pairs.
+5. Footer: "Load more" while the cursor has another page, otherwise "End of list".
+
+#### Rules
+
+- Admin opens `/dashboard/admin/bookings`; Operator opens `/dashboard/operator/bookings`. Both see
+  every booking, newest first. The route sits inside the role's own dashboard root, so a passenger
+  session is redirected home and a guest is sent to sign in.
+- The search box resolves by shape: an `RM-` reference is matched exactly after trimming and
+  uppercasing; a complete email address is matched case-insensitively against the purchaser. A value
+  that is neither is refused with a field-level message instead of an empty result.
+- Travel dates bound the travel date inclusively. The two date inputs constrain each other in the
+  browser, and a reversed pair is read as `[earlier, later]` before it reaches the API.
+- The first page is rendered on the server with the caller's session cookie; search, filter, and
+  "load more" requests continue client-side through the cursor. Applying a filter replaces the
+  result set and returns to the first page.
+- Money is Admin-only. The Operator response omits every money key, so no Total column is rendered
+  and the page states that amounts are withheld rather than showing blank cells.
+- Payment is stated from the stored flag, not inferred from the state: a `Confirmed` booking without
+  a captured payment shows "Unpaid".
+- Empty state says "No bookings match." and offers Clear filters; a failed request shows the problem
+  detail with a retry action and keeps the current filters.
+
+**Implemented (2026-12-10).** `/dashboard/admin/bookings` and `/dashboard/operator/bookings` render
+the shared `BookingsView` over `GET /api/v1/bookings`. Deferred elements of the original P-25
+register are stated rather than mocked: the phone search (blocked on `DQ-22` phone collection), the
+payment-state and train filters, the CSV export, and the row "Open" action (P-26 is not built). The
+service filter has no data model at all. Tiles and panels on P-24 now link here, including the
+state-filtered links from Confirmed, Held, and Pending payments.
 
 ---
 
@@ -1540,3 +1578,4 @@ product backlog and page register are updated.
 | 0.13 | 2026-12-10 | Each role gets its own route root: passenger pages moved to `/dashboard/passenger`, `/dashboard/passenger/bookings`, `/dashboard/passenger/tickets`, and `/dashboard/passenger/payments`, while staff stay on `/dashboard/admin`. `/dashboard` is shared and redirects by session role. Public links, the account menu, and mobile tabs use the role-appropriate path, and old `/account` and `/dashboard/bookings|tickets|payments` URLs redirect | Frontend |
 | 0.14 | 2026-12-10 | Operator dashboard shipped at `/dashboard/operator` as the operational P-24 variant: operational counts, ticket delivery trend, delivery queue, reconciliation exceptions, and audit activity. `proxy.ts` now allows only the signed-in role's own route root, so Admin, Operator, and Passenger cannot open each other's dashboards. Back-office register paths updated to `/dashboard/admin` and UXD-03 amended for separate role roots | Frontend |
 | 0.15 | 2026-12-10 | P-24 sample figures replaced by live server aggregates from `GET /api/v1/dashboard/overview?range=7\|30` on both `/dashboard/admin` and `/dashboard/operator`. Window-scoped KPIs with prior-window deltas, zero-filled daily trends, state distributions, and the recent tables now come from the API; the freshness badge shows `generatedAt`. Refunds, deliveries, and reconciliation render "Not tracked yet" because no module backs them, and tiles link only to pages that exist. Operator responses contain no money key at all | Frontend |
+| 0.16 | 2026-12-10 | P-25 booking search shipped at `/dashboard/admin/bookings` and `/dashboard/operator/bookings`: one search box resolving a reference or purchaser email, a state select, and an inclusive travel-date range over `GET /api/v1/bookings`, with server-rendered first page and cursor "Load more". Table/card columns cover reference, purchaser, train/class/coach, travel, booked and last update, state, and payment; Total is Admin-only because the API omits the money key for an Operator. Phone search, payment-state and train filters, CSV export, and the P-26 "Open" row action are deferred and stated as such; P-24 tiles and panels now link here | Frontend |

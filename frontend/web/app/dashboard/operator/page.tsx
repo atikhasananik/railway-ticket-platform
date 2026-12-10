@@ -93,12 +93,14 @@ export default async function OperatorDashboardPage({
       label: "Total bookings",
       value: formatCount(bookings.value),
       hint: bookingDelta.text,
+      href: "/dashboard/operator/bookings",
       tone: bookingDelta.tone,
     },
     {
       label: "Confirmed bookings",
       value: formatCount(confirmed.value),
       hint: shareHint(confirmed.value, bookings.value),
+      href: "/dashboard/operator/bookings?state=Confirmed",
       tone: confirmedDelta.tone,
     },
     {
@@ -108,6 +110,7 @@ export default async function OperatorDashboardPage({
         heldNow.value === 0
           ? "No seats on hold"
           : "Seats held while payment completes",
+      href: "/dashboard/operator/bookings?state=Held",
       tone: heldNow.value === 0 ? "neutral" : "warning",
     },
     {
@@ -117,6 +120,7 @@ export default async function OperatorDashboardPage({
         kpis.pendingPayments.value === 0
           ? "Nothing waiting"
           : "Awaiting verification",
+      href: "/dashboard/operator/bookings?state=PaymentPending",
       tone: "info",
     },
   ]
@@ -126,6 +130,7 @@ export default async function OperatorDashboardPage({
       ? [
           {
             label: `${formatCount(kpis.pendingPayments.value)} bookings awaiting payment`,
+            href: "/dashboard/operator/bookings?state=PaymentPending",
           },
         ]
       : []
@@ -171,7 +176,11 @@ export default async function OperatorDashboardPage({
           aria-label="Recent activity"
           className="grid gap-4 xl:grid-cols-2"
         >
-          <RecentBookingsPanel bookings={recent.bookings} showAmount={false} />
+          <RecentBookingsPanel
+            bookings={recent.bookings}
+            href="/dashboard/operator/bookings"
+            showAmount={false}
+          />
           <RecentAuditPanel entries={recent.audit} />
         </section>
       </Reveal>

@@ -116,12 +116,14 @@ export default async function AdminDashboardPage({
       label: "Total bookings",
       value: formatCount(bookings.value),
       hint: bookingDelta.text,
+      href: "/dashboard/admin/bookings",
       tone: bookingDelta.tone,
     },
     {
       label: "Confirmed bookings",
       value: formatCount(confirmed.value),
       hint: shareHint(confirmed.value, bookings.value),
+      href: "/dashboard/admin/bookings?state=Confirmed",
       tone: "neutral",
     },
     {
@@ -137,6 +139,7 @@ export default async function AdminDashboardPage({
         kpis.pendingPayments.value === 0
           ? "Nothing waiting"
           : "Awaiting verification",
+      href: "/dashboard/admin/bookings?state=PaymentPending",
       tone: "info",
     },
     {
@@ -152,6 +155,7 @@ export default async function AdminDashboardPage({
       ? [
           {
             label: `${formatCount(kpis.pendingPayments.value)} bookings awaiting payment`,
+            href: "/dashboard/admin/bookings?state=PaymentPending",
           },
         ]
       : []
@@ -200,7 +204,11 @@ export default async function AdminDashboardPage({
           {/* Five columns need the full width at desktop; the shorter panels
               pair up below. */}
           <div className="xl:col-span-2">
-            <RecentBookingsPanel bookings={recent.bookings} showAmount />
+            <RecentBookingsPanel
+              bookings={recent.bookings}
+              href="/dashboard/admin/bookings"
+              showAmount
+            />
           </div>
           <RecentPaymentsPanel payments={recent.payments ?? []} />
           <NewUsersPanel
