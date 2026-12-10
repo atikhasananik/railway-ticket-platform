@@ -1,8 +1,8 @@
 # 09 — API Specification
 
 **Project:** Railway Ticket Booking System (working title)
-**Document status:** Draft for review — version 0.17
-**Date:** 2026-12-08
+**Document status:** Draft for review — version 0.18
+**Date:** 2026-12-10
 **Prepared by:** Senior Backend Architect
 **Inputs:** `02-requirements.md` v0.3, `03-user-stories.md` v0.1, `04-business-rules.md` v0.1, `05-workflows-and-edge-cases.md` v0.1, `06-ux-design.md` v0.1, `07-system-architecture.md` v0.2, `08-database-design.md` v0.1
 
@@ -801,14 +801,77 @@ runs once at startup; the TTL index on `seatLegs.expiresAt` is only cleanup, not
 | Attribute | Value |
 |---|---|
 | Method and URL | `GET /api/v1/bookings` |
-| Purpose | Search bookings for the back office (FR-61, FR-69) |
-| Authentication | Operator or Admin |
-| Required role and permissions | Operator/Admin |
-| Request parameters | Query: `reference?`, `purchaserEmail?`, `purchaserPhone?`, `state?`, `serviceId?`, `from?`, `to?`, `limit`, `cursor` |
-| Response | `200` `{ "bookings": [ … ], "nextCursor": "…" }` |
-| Status codes | `200`, `401`, `403`, `429` |
-| Validation rules | State enum; cursor pagination |
-| Possible error responses | `authentication_failed`, `authorisation_denied`, `rate_limited` |
+| Purpose | Search bookings for the back office (FR-61, FR-69; screen P-25) |
+| Authentication | Session cookie |
+| Required role and permissions | Operator/Admin; a Passenger session is refused |
+| Request parameters | Query: `q?`, `state?`, `from?`, `to?`, `limit` (1–100, default `20`), `cursor?` |
+| Response | `200` `{ "bookings": [ … ], "nextCursor": "…" \| null }` |
+| Status codes | `200`, `400`, `401`, `403`, `429`, `503` |
+| Validation rules | `q` must resolve to a booking reference or an email address; `state` is the closed `bookingStates` set; `from`/`to` are `YYYY-MM-DD` with `from <= to`; `limit` 1–100; unknown query keys are rejected; no Mongo `ObjectId` appears in the payload |
+| Possible error responses | `authentication_failed`, `forbidden`, `validation_failed`, `rate_limited` |
+
+Rows are sorted newest first on `(createdAt, _id)`; the opaque base64url cursor encodes both
+fields, so bookings created in the same millisecond cannot be skipped or repeated across pages.
+The page returns `limit + 1` rows internally and exposes `nextCursor` only while more rows remain.
+`Cache-Control: no-store` is set because the list changes with every booking.
+
+`q` is the single P-25 search box, resolved by shape rather than by a separate field per source:
+a value matching the `RM-` reference pattern is matched exactly (trimmed, uppercased); a full
+email address is matched case-insensitively against `purchaserEmail`. Anything else is
+`400 validation_failed` with `field: "q"` instead of a silent empty result. The email comparison
+uses `$toLower`, so it is a search aid and not an index-backed bulk path.
+
+`from`/`to` bound the **travel date** inclusively, matching how the availability and hold routes
+already treat `travelDate` (`YYYY-MM-DD` string comparison). A reversed range returns
+`400 validation_failed` with `field: "to"`.
+
+**Deferred filters.** P-25 also lists a phone search, a train filter, and a CSV export, and the
+earlier draft of this section listed `purchaserPhone` and `serviceId`. None of these four is
+implemented: `bookings` carries no phone (only `users.phone`, whose collection is blocked on
+`DQ-22`), there is no services/schedules model — a booking points at `trainId` — the train filter
+was left for a follow-up, and no export exists. They are documented as deferred rather than
+accepted and silently ignored. `GET /api/v1/admin/bookings` (§14.1) remains a duplicate listing in
+this document; the live surface is this section only.
+
+**Row shape.** Public identifiers only: never a Mongo `_id`, never `purchaserId`. `state`, `paid`,
+and `paidAt` are the stored server values, not anything the client supplied. `purchaser.name` is
+the booking contact name, falling back to the passenger flagged `isPurchaser`, then `null` (the
+email is always present).
+
+**Paid flag.** `paid`/`paidAt` are read from the `bookings` document, which the server-side payment
+verification path writes once a capture is validated. A booking seeded directly into `Confirmed`
+without a payment therefore reports `paid: false` — the field reflects what happened, not what the
+state implies. The list never infers payment from the state.
+
+`totalMinor` (integer minor units, BDT) is appended **only for an Admin**. An Operator response
+omits every money key, consistent with §14.11 — the field is absent server-side, not hidden in the
+web tier.
+
+```json
+{
+  "bookings": [
+    {
+      "reference": "RM-N7PTZ3",
+      "state": "Confirmed",
+      "paid": false,
+      "paidAt": null,
+      "purchaser": { "name": "Acton Vinson", "email": "itsatikhasananik@gmail.com" },
+      "train": { "number": "826", "name": "Winifred Calderon 123456" },
+      "travelDate": "2026-12-08",
+      "coachCode": "B1",
+      "classCode": "SNIGDHA",
+      "passengerCount": 1,
+      "seatCount": 1,
+      "createdAt": "2026-12-08T20:57:09.989Z",
+      "updatedAt": "2026-12-08T20:57:54.578Z",
+      "totalMinor": 45000
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+The same request as an Operator returns the identical rows without the `totalMinor` key.
 
 ---
 
@@ -927,6 +990,11 @@ runs once at startup; the TTL index on `seatLegs.expiresAt` is only cleanup, not
 | Status codes | `200`, `401`, `403`, `429` |
 | Validation rules | Cursor pagination |
 | Possible error responses | `authentication_failed`, `authorisation_denied`, `rate_limited` |
+
+> **Duplicate listing.** This section repeats §11.2. The implemented route is
+> `GET /api/v1/bookings` (§11.2); `/api/v1/admin/bookings` is not mounted, so the two surfaces
+> cannot drift into different contracts. Read §11.2 for the live parameters, row shape, and the
+> Admin-only money rule.
 
 ---
 
@@ -1419,3 +1487,4 @@ the booking lifecycle lives in **Bookings** and **Payments**.
 | 0.15 | 2026-12-08 | Added provisional per-class fares: `classFares[]` (`classCode`, whole-BDT `fare`) on create and update, full class coverage enforced, `fare` derived as the lowest class fare, lone `fare` patches rejected on class-priced trains, and composition `classes[].fareMinor` resolved per class with a legacy `trains.fare` fallback. Full fare schedules remain blocked on `DQ-23` | Backend |
 | 0.16 | 2026-12-08 | Added provisional dated inventory: `travelDate` (`YYYY-MM-DD`) is required on composition reads and hold creation and echoed by composition/hold responses; availability, holds, and seat legs are scoped to `(trainId, seatId, travelDate)`; past dates return `400 validation_failed`; dated `services`, journey segments, and service-scoped fares remain blocked on `DQ-23` | Backend |
 | 0.17 | 2026-12-10 | Added `GET /api/v1/dashboard/overview` (§14.11): one aggregation per collection (`$facet`) feeding the P-24 overview for Admin and Operator, with a `[from, to)` Asia/Dhaka window, `range` of `7`/`30`, previous-window deltas, payment states reduced to the latest attempt per booking, and server-side role filtering that omits revenue, user, and train metrics for an Operator. Refunds, deliveries, and reconciliation remain reported as unavailable | Backend |
+| 0.18 | 2026-12-10 | Implemented `GET /api/v1/bookings` (§11.2) for the P-25 back-office list: one `q` box resolving a reference (exact, uppercased) or purchaser email (case-insensitive exact), `state`, inclusive travel-date `from`/`to`, and `(createdAt, _id)` cursor pagination; rows carry public identifiers only and `totalMinor` is appended for an Admin but absent for an Operator. Added `ix_bookings_created` and `ix_bookings_state_created`. `purchaserPhone`, `serviceId`, a train filter, and CSV export are documented as deferred; §14.1 is marked as a duplicate of §11.2 and is not mounted | Backend |

@@ -699,6 +699,15 @@ export async function ensureBookingIndexes(): Promise<void> {
       { purchaserId: 1, createdAt: -1 },
       { name: "ix_bookings_purchaser" },
     ),
+    // Back-office list: newest first, and the same order under a state filter.
+    bookings().createIndex(
+      { createdAt: -1, _id: -1 },
+      { name: "ix_bookings_created" },
+    ),
+    bookings().createIndex(
+      { state: 1, createdAt: -1, _id: -1 },
+      { name: "ix_bookings_state_created" },
+    ),
     bookings().createIndex(
       { state: 1, holdExpiresAt: 1 },
       {

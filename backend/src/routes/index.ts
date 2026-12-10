@@ -2,6 +2,7 @@ import { Router } from "express";
 
 import availabilityRouter from "../modules/availability/availability.routes.ts";
 import { authRouter } from "../modules/auth/auth.routes.ts";
+import { bookingsRouter } from "../modules/booking/bookings.routes.ts";
 import { holdsRouter } from "../modules/booking/hold.routes.ts";
 import { dashboardRouter } from "../modules/dashboard/dashboard.routes.ts";
 import {
@@ -18,6 +19,7 @@ export const router = Router();
 
 router.use("/trains", trainRouter);
 router.use("/holds", holdsRouter);
+router.use("/bookings", bookingsRouter);
 router.use("/availability", availabilityRouter);
 router.use("/payments", paymentsRouter);
 router.use(paymentCallbacksRouter);

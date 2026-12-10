@@ -196,6 +196,39 @@ export const attachPassengersSchema = z.strictObject({
 export type CreateHoldInput = z.infer<typeof createHoldSchema>;
 export type AttachPassengersInput = z.infer<typeof attachPassengersSchema>;
 
+/**
+ * Query accepted by `GET /api/v1/bookings` (09 §11.2).
+ *
+ * `q` is the single back-office search box: a booking reference or the
+ * purchaser's email. `from`/`to` bound the travel date inclusively, and
+ * `limit` is capped so one request cannot scan the collection.
+ */
+export const listBookingsQuerySchema = z.strictObject({
+  q: z
+    .string()
+    .trim()
+    .min(1, "Enter a booking reference or the purchaser's email")
+    .max(254)
+    .optional(),
+  state: z
+    .enum(bookingStates, { error: "Use a known booking state" })
+    .optional(),
+  from: z
+    .string()
+    .trim()
+    .refine(isTravelDate, "Use a from date (YYYY-MM-DD)")
+    .optional(),
+  to: z
+    .string()
+    .trim()
+    .refine(isTravelDate, "Use a to date (YYYY-MM-DD)")
+    .optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  cursor: z.string().max(512).optional(),
+});
+
+export type ListBookingsQuery = z.infer<typeof listBookingsQuerySchema>;
+
 const REFERENCE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
 /** `RM-` plus six Crockford base32 characters, as required by 08 §3.12. */

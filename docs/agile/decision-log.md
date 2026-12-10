@@ -1,7 +1,7 @@
 # Decision Log — Railway Ticket Booking System
 
-**Document status:** Draft for review — version 0.4
-**Date:** 2026-12-08
+**Document status:** Draft for review — version 0.5
+**Date:** 2026-12-10
 
 ---
 
@@ -41,7 +41,7 @@ Policy values (hold duration, refund percentages, quotas, purchase limits, reten
 
 ## 6. Status
 
-Draft for review — version 0.4. Awaiting review and approval.
+Draft for review — version 0.5. Awaiting review and approval.
 
 ## 7. Provisional implementation decisions (2026-12-07, extended 2026-12-08)
 
@@ -58,3 +58,4 @@ when the owning register (`DQ-*` / `CP-*`) is approved.
 | Travel date semantics | UTC calendar date (`YYYY-MM-DD`), required at the seat step | Provisional (2026-12-08) | The seat page defaults to the train's scheduled departure date when today or later, otherwise today. Past dates are rejected; today is allowed. No upper booking horizon is enforced because `BR-01` is unset. The `services`/local-timezone model remains the target (`NFR-21`), so this is not the final service-date design. |
 | Fare source | `trains.classFares` (one whole BDT fare per travel class); legacy `trains.fare` otherwise | Provisional (2026-12-08) | `trains.fare` remains the advertised "from" fare and is derived as the lowest class fare. This is a partial step toward the versioned `fares` schedule; versions, effective windows, and route/service scopes remain blocked on `DQ-23`, and the server computes and returns every total. |
 | Public route shell | Public routes live under the `(public-route)` App Router group | Implemented | The group layout owns the header, footer, and mobile tab bar; the root layout keeps only fonts, providers, and the toaster. `/about` (P-45) is shipped provisionally and its route/fare examples are labelled illustrative. |
+| Back-office booking search | `GET /api/v1/bookings` with `q` (reference or purchaser email), `state`, inclusive travel-date `from`/`to`, and `(createdAt, _id)` cursor pagination | Implemented (2026-12-10) | P-25 also asks for a phone search, a train filter, and a CSV export. Phone is undeliverable while phone collection is blocked on `DQ-22`, train narrowing needs no new policy but was left for a follow-up, and CSV export is not built. `serviceId` from the earlier `09` §11.2 draft is not implementable: there is no services model and bookings point at `trainId`. `/api/v1/admin/bookings` (`09` §14.1) is a duplicate of §11.2 and is not mounted. |
