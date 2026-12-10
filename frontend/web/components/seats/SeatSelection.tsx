@@ -296,9 +296,13 @@ export function SeatSelection({
   const selectedSeats =
     selectedCoach?.seats.filter((seat) => selectedSeatSet.has(seat.id)) ?? []
   const remaining = Math.max(0, partySize - selectedIds.length)
-  const fare = formatMoneyMinor(live.fareMinor)
+  // The fare belongs to the selected travel class, not to the whole train.
+  // `live.fareMinor` is the train's cheapest class, so reading it here froze
+  // the summary on the minimum price whenever the class changed.
+  const classFareMinor = selectedClass?.fareMinor ?? null
+  const fare = formatMoneyMinor(classFareMinor)
   const totalMinor =
-    live.fareMinor === null ? null : live.fareMinor * selectedIds.length
+    classFareMinor === null ? null : classFareMinor * selectedIds.length
   const total = formatMoneyMinor(totalMinor)
   const loginNext = `/trains/${trainId}/seats?date=${encodeURIComponent(
     travelDate
@@ -399,7 +403,8 @@ export function SeatSelection({
       setError({
         status: 400,
         title: "Choose a valid travel date",
-        detail: "The travel date must be a real date and cannot be in the past.",
+        detail:
+          "The travel date must be a real date and cannot be in the past.",
       })
       return
     }
@@ -1020,7 +1025,9 @@ export function SeatSelection({
             <Button
               type="button"
               onClick={holdSeats}
-              disabled={pending || retired || remaining > 0}
+              disabled={
+                pending || retired || remaining > 0 || classFareMinor === null
+              }
               aria-describedby="seats-hold-reason"
               className="mt-4 h-12 w-full gap-2 rounded-md"
             >
@@ -1043,8 +1050,8 @@ export function SeatSelection({
             >
               {retired
                 ? "This service is retired. Seats cannot be held."
-                : live.fareMinor === null
-                  ? "This train has no fare configured, so seats cannot be held."
+                : classFareMinor === null
+                  ? "This class has no fare configured, so seats cannot be held."
                   : signedIn
                     ? "Holding locks these seats for 10 minutes while you enter passenger details."
                     : "You will sign in first; your selected seats are kept in the link."}
