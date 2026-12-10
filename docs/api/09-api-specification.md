@@ -1,7 +1,7 @@
 # 09 — API Specification
 
 **Project:** Railway Ticket Booking System (working title)
-**Document status:** Draft for review — version 0.16
+**Document status:** Draft for review — version 0.17
 **Date:** 2026-12-08
 **Prepared by:** Senior Backend Architect
 **Inputs:** `02-requirements.md` v0.3, `03-user-stories.md` v0.1, `04-business-rules.md` v0.1, `05-workflows-and-edge-cases.md` v0.1, `06-ux-design.md` v0.1, `07-system-architecture.md` v0.2, `08-database-design.md` v0.1
@@ -114,7 +114,7 @@ Every error body uses `application/problem+json`:
 | Bookings | Booking lifecycle | §11 | `bookings`, `seatLegs` | FR-16…FR-26 |
 | Payments | Payment attempts and status | §12 | `payments`, `paymentEvents`, `refunds` | FR-27…FR-39 |
 | Tickets | Issuance, retrieval, verification, re-send | §13 | `tickets`, `outbox` | FR-40…FR-45, FR-71, FR-72 |
-| Admin | Back-office operations | §14 | `bookings`, `refunds`, `parameters`, `auditLogs`, `fares`, `services`, `schedules` | FR-61…FR-70, FR-71…FR-74 |
+| Admin | Back-office operations and dashboard figures | §14 | `bookings`, `payments`, `users`, `trains`, `refunds`, `parameters`, `auditLogs`, `fares`, `services`, `schedules` | FR-61…FR-70, FR-71…FR-74 |
 | Inspector | Boarding and ticket validation | §15 | `tickets`, `services` | FR-43, RQ-01, RQ-02, RQ-03, RQ-05 |
 | Health | Readiness and liveness | §16 | — | NFR-05, NFR-20 |
 
@@ -1074,6 +1074,125 @@ runs once at startup; the TTL index on `seatLegs.expiresAt` is only cleanup, not
 
 ---
 
+### 14.11 GET /api/v1/dashboard/overview
+
+| Attribute | Value |
+|---|---|
+| Method and URL | `GET /api/v1/dashboard/overview` |
+| Purpose | Aggregated P-24 figures for the back-office overview, replacing sample data |
+| Authentication | Session cookie |
+| Required role and permissions | Admin or Operator; a Passenger session is refused |
+| Request parameters | Query: `range` (`7` or `30`, default `7`) |
+| Response | `200` `{ "data": { … } }` |
+| Status codes | `200`, `400`, `401`, `403`, `503` |
+| Validation rules | `range` is the closed set `7`/`30`; unknown query keys are rejected; no Mongo `ObjectId` appears in the payload; money is integer minor units alongside `currency: "BDT"` |
+| Possible error responses | `authentication_failed`, `forbidden`, `validation_failed` |
+
+The window is `[from, to)`, aligned to Asia/Dhaka calendar days and ending at the start of
+tomorrow. Activity metrics cover that window and carry `previous`, the same metric over the
+preceding equal-length window, for the delta hint. **All-time** metrics are the cumulative counts of
+`users` and `trains`.
+
+Every figure is produced by MongoDB aggregation pipelines: one `$facet` per collection. Booking
+states and revenue come from `bookings` (`paid: true` sums `totalMinor`; refunds are not deducted
+because the refund flow is blocked on `DQ-13`), day buckets use `$dateToString` on
+`createdAt`/`paidAt`, and `auditLogs` provides recent activity. Payment states are taken from
+`payments` reduced to the highest `attemptNo` per `bookingId`, so a retried booking counts once even
+after `active` is cleared.
+
+The response is filtered **server-side by role**. An Operator omits `kpis.totalUsers`,
+`kpis.newUsers`, `kpis.totalTrains`, `kpis.revenueMinor`, `trends.revenueMinor`,
+`distributions.usersByRole`, `distributions.trainsByStatus`, `recent.payments`, `recent.users`, and
+`totalMinor` on recent bookings; the `users` and `trains` collections are not read for that role.
+Operator-only `kpis.heldNow` counts `Held` bookings whose `holdExpiresAt` is still in the future.
+
+Metrics with no backing module are reported honestly rather than guessed: `pendingRefunds` is
+always `null` (refunds are blocked on `DQ-13`) and `notAvailable` lists `pendingRefunds`,
+`deliveries`, and `reconciliation`.
+
+**Response example (Admin, trimmed):**
+
+```json
+{
+  "data": {
+    "role": "Admin",
+    "rangeDays": 7,
+    "from": "2026-12-03T18:00:00.000Z",
+    "to": "2026-12-10T18:00:00.000Z",
+    "generatedAt": "2026-12-10T09:07:18.761Z",
+    "currency": "BDT",
+    "kpis": {
+      "totalBookings": { "value": 5, "previous": 0 },
+      "confirmedBookings": { "value": 2, "previous": 0 },
+      "pendingPayments": { "value": 0 },
+      "pendingRefunds": null,
+      "totalUsers": { "value": 15 },
+      "newUsers": { "value": 15, "previous": 0 },
+      "totalTrains": { "value": 24 },
+      "revenueMinor": { "value": 0, "previous": 0 }
+    },
+    "trends": {
+      "bookings": [{ "date": "2026-12-04", "value": 0 }],
+      "confirmedBookings": [{ "date": "2026-12-04", "value": 0 }],
+      "revenueMinor": [{ "date": "2026-12-04", "value": 0 }]
+    },
+    "distributions": {
+      "bookingStates": [{ "state": "Expired", "count": 3 }, { "state": "Confirmed", "count": 2 }],
+      "paymentStates": [{ "state": "Captured", "count": 2 }],
+      "usersByRole": [{ "role": "Passenger", "count": 11 }],
+      "trainsByStatus": [{ "status": "active", "count": 24 }]
+    },
+    "recent": {
+      "bookings": [
+        {
+          "reference": "RM-W104ST",
+          "trainNumber": "410",
+          "trainName": "Elliott Sutton",
+          "travelDate": "2027-03-11",
+          "state": "Expired",
+          "createdAt": "2026-12-09T18:05:32.442Z",
+          "totalMinor": 5500
+        }
+      ],
+      "audit": [
+        {
+          "actorRole": "Admin",
+          "action": "user.status_change",
+          "entityType": "user",
+          "createdAt": "2026-12-09T17:24:19.725Z"
+        }
+      ],
+      "payments": [],
+      "users": [
+        {
+          "name": "passanger",
+          "email": "passanger@gmail.com",
+          "role": "Passenger",
+          "createdAt": "2026-12-09T17:23:01.739Z"
+        }
+      ]
+    },
+    "notAvailable": ["pendingRefunds", "deliveries", "reconciliation"]
+  }
+}
+```
+
+**Response with `range` invalid:**
+
+```json
+{
+  "type": "https://api.railway.example/problems/validation_failed",
+  "title": "Check the request",
+  "status": 400,
+  "detail": "Check the request",
+  "instance": "/api/v1/dashboard/overview?range=99",
+  "code": "validation_failed",
+  "errors": [{ "field": "range", "message": "Use a range of 7 or 30 days" }]
+}
+```
+
+---
+
 ## 15. Inspector module
 
 ### 15.1 POST /api/v1/inspector/tickets/validate
@@ -1251,6 +1370,7 @@ the booking lifecycle lives in **Bookings** and **Payments**.
 | POST | `/api/v1/admin/users/{id}/role` | Admin | Assign role |
 | POST | `/api/v1/admin/refunds` | Admin | Refund |
 | GET | `/api/v1/admin/audit` | Admin | Audit |
+| GET | `/api/v1/dashboard/overview` | Admin | Back-office overview figures (Admin/Operator) |
 | GET | `/api/v1/health/live` | Health | Liveness |
 | GET | `/api/v1/health/ready` | Health | Readiness |
 
@@ -1298,3 +1418,4 @@ the booking lifecycle lives in **Bookings** and **Payments**.
 | 0.14 | 2026-12-07 | `POST /api/v1/trains` now creates the train, coaches, and seats in one atomic workflow: required `coaches[]` with class, seat count, and optional custom seat numbers; server-derived capacity, layout, and `defaultComposition`; duplicate and count validation; response `meta`; transaction with compensating cleanup fallback | Backend |
 | 0.15 | 2026-12-08 | Added provisional per-class fares: `classFares[]` (`classCode`, whole-BDT `fare`) on create and update, full class coverage enforced, `fare` derived as the lowest class fare, lone `fare` patches rejected on class-priced trains, and composition `classes[].fareMinor` resolved per class with a legacy `trains.fare` fallback. Full fare schedules remain blocked on `DQ-23` | Backend |
 | 0.16 | 2026-12-08 | Added provisional dated inventory: `travelDate` (`YYYY-MM-DD`) is required on composition reads and hold creation and echoed by composition/hold responses; availability, holds, and seat legs are scoped to `(trainId, seatId, travelDate)`; past dates return `400 validation_failed`; dated `services`, journey segments, and service-scoped fares remain blocked on `DQ-23` | Backend |
+| 0.17 | 2026-12-10 | Added `GET /api/v1/dashboard/overview` (§14.11): one aggregation per collection (`$facet`) feeding the P-24 overview for Admin and Operator, with a `[from, to)` Asia/Dhaka window, `range` of `7`/`30`, previous-window deltas, payment states reduced to the latest attempt per booking, and server-side role filtering that omits revenue, user, and train metrics for an Operator. Refunds, deliveries, and reconciliation remain reported as unavailable | Backend |

@@ -61,6 +61,12 @@ export const auth = betterAuth({
     enabled: true,
     window: 60,
     max: 20,
+    // Session lookups are read-only and the dashboard makes one or two per
+    // request; throttling them only logs legitimate users out with "Too many
+    // requests". Give the session endpoint its own generous budget.
+    customRules: {
+      "/get-session": { window: 60, max: 300 },
+    },
   },
   user: {
     additionalFields: {

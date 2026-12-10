@@ -3,6 +3,7 @@ import { Router } from "express";
 import availabilityRouter from "../modules/availability/availability.routes.ts";
 import { authRouter } from "../modules/auth/auth.routes.ts";
 import { holdsRouter } from "../modules/booking/hold.routes.ts";
+import { dashboardRouter } from "../modules/dashboard/dashboard.routes.ts";
 import {
   paymentCallbacksRouter,
   paymentsRouter,
@@ -23,3 +24,4 @@ router.use(paymentCallbacksRouter);
 router.use("/auth", authRouter);
 router.use("/users", usersRouter);
 router.use("/admin/users", adminUsersRouter);
+router.use("/dashboard", dashboardRouter);
