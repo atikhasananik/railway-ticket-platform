@@ -1,6 +1,6 @@
 # Decision Log — Railway Ticket Booking System
 
-**Document status:** Draft for review — version 0.7
+**Document status:** Draft for review — version 0.8
 **Date:** 2026-12-10
 
 ---
@@ -41,9 +41,9 @@ Policy values (hold duration, refund percentages, quotas, purchase limits, reten
 
 ## 6. Status
 
-Draft for review — version 0.7. Awaiting review and approval.
+Draft for review — version 0.8. Awaiting review and approval.
 
-## 7. Provisional implementation decisions (2026-12-07, extended 2026-12-08)
+## 7. Provisional implementation decisions (2026-12-07, extended 2026-12-10)
 
 These unblocked the P-04/P-05/P-06 seat and checkout work. They are **provisional**: they
 describe what the implementation does today and must be replaced by the formal decision
@@ -60,3 +60,9 @@ when the owning register (`DQ-*` / `CP-*`) is approved.
 | Public route shell | Public routes live under the `(public-route)` App Router group | Implemented | The group layout owns the header, footer, and mobile tab bar; the root layout keeps only fonts, providers, and the toaster. `/about` (P-45) is shipped provisionally and its route/fare examples are labelled illustrative. |
 | Back-office booking search | `GET /api/v1/bookings` with `q` (reference or purchaser email), `state`, inclusive travel-date `from`/`to`, and `(createdAt, _id)` cursor pagination; rendered at `/dashboard/admin/bookings` and `/dashboard/operator/bookings` | Implemented (2026-12-10) | P-25 also asks for a phone search, a train filter, and a CSV export. Phone is undeliverable while phone collection is blocked on `DQ-22`, train narrowing needs no new policy but was left for a follow-up, and CSV export is not built. `serviceId` from the earlier `09` §11.2 draft is not implementable: there is no services model and bookings point at `trainId`. `/api/v1/admin/bookings` (`09` §14.1) is a duplicate of §11.2 and is not mounted. |
 | Payment init timeout | `sslcz.init` is abandoned after 12 seconds; the 502 `gateway_unavailable` detail separates a slow gateway from a rejected request, and the attempt is stored as `TimedOut` carrying the gateway's own reason | Implemented (2026-12-10) | The SDK sets no timeout of its own, so an unreachable gateway held the request open for about two minutes. `describeInitFailure` records `failedreason`, `errorReason`, or `APIConnected: false`, so a credential or IP-whitelist rejection is distinguishable from a network timeout. Callback URLs read `BACKEND_PUBLIC_URL` and fall back to `BACKEND_ORIGIN`, the name `backend/.env` already uses. A failed init takes no money: no checkout page was shown and no capture can exist. |
+| CP-06 refund rule | Cancelling a booking refunds **100% of the unrefunded captured amount, no deduction** | Provisional owner decision (2026-12-10) | Recorded as `CP-06/provisional-v1` on `refunds.policyVersion` and `bookings.cancellation.policyVersion`. The amount is always computed from the captured payment, never from a request. Partial refunds and deductions remain unset on `DQ-08`. |
+| DQ-13 refund execution | Refunds execute through the SSLCommerz Refund API (`initiateRefund`) and store `refunds.gatewayRefundId` | Provisional (2026-12-10) | The manual-execution alternative (`refunds.manualReference`) is not implemented. A gateway failure writes `refunds.failure` and leaves the booking `Cancelled`; there is no automatic retry worker, and a `Processing` reply is stored but never polled, so the `Failed`/`Processing` rows are the manual follow-up record. `DS-13` in the security baseline still lists the exact refund flow as needing vendor confirmation, so this is unverified against official docs. |
+| Staff cancellation authority | **Admin and Operator** may cancel a booking and trigger the automatic refund; there is no approval step | Provisional owner decision (2026-12-10) | Directly overrides P-26 ("refund approval only for Admin") and P-27 ("Operator sees refund state but cannot approve"). The refund queue approval flow they describe is not built; the cancellation path refunds immediately. An Operator response omits every money field, including the refund amount. |
+| Cancellation eligibility | Any booking in `Held`, `PaymentPending`, `Confirmed`, `Failed`, or `Expired` may be cancelled by staff; no date window is applied | Provisional (2026-12-10) | `CP-05` is unset, so no cutoff time or date rule exists. Terminal states (`Cancelled`, `Refunded`, `PartiallyRefunded`, `Abandoned`) are refused with `422 state_not_permitted`. Cancelling also releases the dated `seatLegs`. |
+| Cancellation refund failure | Booking stays `Cancelled`; the refund row is `Failed` with `failure.code`/`message`; no automatic retry | Provisional (2026-12-10) | The passenger is not left ticketed for a cancelled journey, and the failure is visible instead of swallowed. A retry mechanism (refund queue) does not exist yet. |
+| Cancellation vs in-flight payment | A payment captured **after** the cancellation is not refunded automatically | Known limitation (2026-12-10) | The existing `payments.lateSuccess` record covers it for manual handling, and the late-success rule itself is open on `DQ-15`. Cancellation reads the captured payment once, before a racing IPN can write `capturedAmountMinor`; closing that window needs a refund/payment reconciliation worker, which is out of scope for this change. |

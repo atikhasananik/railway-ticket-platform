@@ -116,10 +116,32 @@ export type SslCommerzValidationResponse = {
   error?: string;
 };
 
-/** The two SDK methods this backend uses. */
+/**
+ * The Refund API reply. SSLCommerz returns many more fields; these are the
+ * ones that decide whether the money went back.
+ *
+ * `status` is `success` on a completed reversal, `processing` (or `pending`)
+ * while the gateway is still working, and `failed` with `errorReason` when it
+ * refuses. The SDK does not type the reply, so nothing here is guaranteed.
+ */
+export type SslCommerzRefundResponse = {
+  status?: string;
+  refund_ref_id?: string;
+  errorReason?: string;
+  failedreason?: string;
+  APIConnected?: boolean;
+};
+
+/** The three SDK methods this backend uses. */
 type SslCommerzClient = {
   init(payload: SslCommerzCheckoutPayload): Promise<unknown>;
   validate(payload: { val_id: string }, url?: string): Promise<unknown>;
+  initiateRefund(payload: {
+    bank_tran_id: string;
+    refund_amount: number;
+    refund_remarks: string;
+    refe_id: string;
+  }): Promise<unknown>;
 };
 
 /** Reads the gateway credentials once, so both calls use the same rules. */
@@ -198,4 +220,136 @@ export async function validateCheckout(
   }
 
   return reply;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Refunds                                                                    */
+/* -------------------------------------------------------------------------- */
+
+/** How long a refund call may take before we treat it as failed. */
+const REFUND_TIMEOUT_MS = 20_000;
+
+/**
+ * What reversing one captured payment produced.
+ *
+ * `Completed`  — SSLCommerz confirmed the money went back.
+ * `Processing` — accepted, but not finished yet; do not treat it as paid back.
+ * `Failed`     — no reversal happened; `detail` carries the reason to store.
+ */
+export type RefundGatewayResult =
+  | { ok: true; state: "Completed" | "Processing"; gatewayRefundId: string }
+  | { ok: false; detail: string };
+
+/**
+ * SSLCommerz builds the refund URL by joining values with `&` and does not
+ * escape them, so a remark containing `&`, `?`, or `#` would corrupt the
+ * request. Keep a safe subset, collapse whitespace, and cap the length.
+ */
+function sanitizeRefundText(value: string, maxLength: number): string {
+  const cleaned = value
+    .replace(/[^A-Za-z0-9 ._-]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLength);
+
+  return cleaned.length > 0 ? cleaned : "cancellation";
+}
+
+/**
+ * Asks SSLCommerz to reverse a captured payment through the Refund API.
+ *
+ * `bankTranId` is the `bank_tran_id` the gateway returned during validation;
+ * without it there is nothing to reverse. The amount is our own minor-unit
+ * value converted to BDT, never a number supplied by the caller's request.
+ *
+ * Every failure is returned as `{ ok: false }` instead of thrown, because the
+ * caller must record the reason on the refund document either way.
+ */
+export async function refundPayment(input: {
+  bankTranId: string;
+  amountMinor: number;
+  remarks: string;
+  reference: string;
+}): Promise<RefundGatewayResult> {
+  let sslcz: SslCommerzClient;
+  try {
+    sslcz = createClient();
+  } catch (error) {
+    return {
+      ok: false,
+      detail:
+        error instanceof Error
+          ? error.message
+          : "SSLCommerz is not configured.",
+    };
+  }
+
+  try {
+    const reply = (await withTimeout(
+      sslcz.initiateRefund({
+        bank_tran_id: input.bankTranId,
+        // BDT takes major units; our database stores integer poisha.
+        refund_amount: Number((input.amountMinor / 100).toFixed(2)),
+        refund_remarks: sanitizeRefundText(input.remarks, 100),
+        refe_id: sanitizeRefundText(input.reference, 40),
+      }) as Promise<SslCommerzRefundResponse | Error | null>,
+      REFUND_TIMEOUT_MS,
+    )) as SslCommerzRefundResponse | Error | null;
+
+    // The SDK returns the raw error object when the network call fails.
+    if (reply instanceof Error) {
+      return {
+        ok: false,
+        detail: `SSLCommerz refund request failed: ${reply.message}`,
+      };
+    }
+
+    const status = (reply?.status ?? "").trim().toLowerCase();
+    const gatewayRefundId = reply?.refund_ref_id?.trim();
+
+    if (status === "success" || status === "successful") {
+      if (!gatewayRefundId) {
+        return {
+          ok: false,
+          detail:
+            "SSLCommerz accepted the refund but returned no refund reference, so it cannot be reconciled.",
+        };
+      }
+      return { ok: true, state: "Completed", gatewayRefundId };
+    }
+
+    if (status === "processing" || status === "pending") {
+      if (!gatewayRefundId) {
+        return {
+          ok: false,
+          detail:
+            "SSLCommerz is processing the refund but returned no refund reference, so it cannot be reconciled.",
+        };
+      }
+      return { ok: true, state: "Processing", gatewayRefundId };
+    }
+
+    const reason =
+      reply?.errorReason ??
+      reply?.failedreason ??
+      (reply?.status ? `status ${reply.status}` : "an empty reply");
+
+    return { ok: false, detail: `SSLCommerz refused the refund: ${reason}.` };
+  } catch (error) {
+    if (error instanceof GatewayTimeoutError) {
+      return {
+        ok: false,
+        detail:
+          "SSLCommerz did not answer the refund request in time. Verify the refund with SSLCommerz before retrying: the reversal may still complete.",
+      };
+    }
+
+    return {
+      ok: false,
+      detail:
+        error instanceof Error
+          ? `SSLCommerz refund request failed: ${error.message}`
+          : "SSLCommerz refund request failed.",
+    };
+  }
 }

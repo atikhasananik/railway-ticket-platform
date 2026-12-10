@@ -1506,6 +1506,7 @@ documents.
 | `amountMinor` | int | Y | Positive; never exceeds the unrefunded captured amount |
 | `currency` | string | Y | Must equal the payment currency |
 | `state` | string | Y | `Requested`, `Approved`, `Processing`, `Completed`, `Failed` |
+| `failure` | object | N | Set when `state` is `Failed`: `code`, `message`, `source`; the stored reason the reversal failed |
 | `reasonCode` | string | Y | Business reason |
 | `reasonText` | string | N | Free text from the actor |
 | `requestedBy` | object | Y | `actorType` (`user`, `system`, `guest`), `actorId`; the role is read from `users` |
@@ -2538,3 +2539,4 @@ keep a per-service composition reference.
 | 0.5 | 2026-12-08 | Recorded provisional per-class pricing: `classFares` stores one whole-BDT fare per travel class, `fare` is derived as the lowest class fare, and legacy trains without `classFares` keep their single fare; documented the implemented train fields. Full fare schedules remain blocked on `DQ-23` | Database Architecture |
 | 0.6 | 2026-12-08 | Recorded provisional dated inventory: `seatLegs` and `bookings` carry `travelDate` (`YYYY-MM-DD`), the occupancy unique key is `(trainId, seatId, travelDate)`, and date-scoped availability/booking indexes replace the pre-date ones at startup. Dated `services` and segment scoping remain blocked on `DQ-23` | Database Architecture |
 | 0.7 | 2026-12-09 | Added the `paid` / `paidAt` success flag to `bookings` and `payments`; the lifecycle states (`Confirmed`, `Captured`) are unchanged | Database Architecture |
+| 0.8 | 2026-12-10 | Added `refunds.failure` (`code`, `message`, `source`) so a failed reversal stores its reason instead of losing it; the refund lifecycle, `requestKey` idempotency, `gatewayRefundId` sparse uniqueness, and four indexes are now implemented by the staff-cancellation path | Database Architecture |

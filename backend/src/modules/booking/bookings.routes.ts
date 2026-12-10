@@ -1,8 +1,14 @@
 import { Router } from "express";
 
-import { searchBookings } from "./bookings.controller.ts";
+import {
+  cancelBookingHandler,
+  previewCancellationHandler,
+  searchBookings,
+} from "./bookings.controller.ts";
 
-/** Back-office booking search (09 §11.2). Mounted at `/api/v1/bookings`. */
+/** Back-office booking search and cancellation (09 §11.2–11.3). Mounted at `/api/v1/bookings`. */
 export const bookingsRouter = Router();
 
 bookingsRouter.get("/", searchBookings);
+bookingsRouter.get("/:reference/cancel-preview", previewCancellationHandler);
+bookingsRouter.post("/:reference/cancel", cancelBookingHandler);

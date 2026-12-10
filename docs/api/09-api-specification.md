@@ -880,14 +880,35 @@ The same request as an Operator returns the identical rows without the `totalMin
 | Attribute | Value |
 |---|---|
 | Method and URL | `POST /api/v1/bookings/{ref}/cancel` |
-| Purpose | Cancel a booking and start the refund path (FR-44, FR-46, FR-47, FR-51) |
-| Authentication | Passenger (own), Operator, or Admin |
-| Required role and permissions | Passenger own; Operator/Admin only within approved back-office scope |
-| Request parameters | Path: `ref`; body: `{ "reason": "…" }` |
-| Response | `200` `{ "booking": { … } }` |
-| Status codes | `200`, `400`, `401`, `403`, `404`, `409`, `422` |
-| Validation rules | Eligibility from CP-05; refund from CP-06 never exceeds captured (RF-01, RF-07) |
-| Possible error responses | `not_found`, `state_not_permitted`, `conflict`, `validation_failed` |
+| Purpose | Cancel a booking and start the automatic refund (FR-44, FR-46, FR-47, FR-51) |
+| Authentication | Admin or Operator |
+| Required role and permissions | Admin or Operator; the reference comes from the P-25 back-office list |
+| Request parameters | Path: `ref`; body: `{ "reason": "…" }` (5–500 characters, mandatory) |
+| Response | `200` `{ "data": { "booking": { … }, "outcome": "…", "refund": { … } } }` |
+| Status codes | `200`, `400`, `401`, `403`, `404`, `422` |
+| Validation rules | Cancellable states are `Held`, `PaymentPending`, `Confirmed`, `Failed`, and `Expired`; the refund amount comes from the captured payment, never from the request |
+| Possible error responses | `not_found`, `state_not_permitted`, `validation_failed` |
+
+**Preview:** `GET /api/v1/bookings/{ref}/cancel-preview` returns `{ data: { booking, cancellation } }`,
+where `cancellation.eligible` says whether the state may be cancelled and `cancellation.refund`
+carries `applicable`, `policy`, `policyVersion`, and `destination`. FR-46/FR-47 require the rule and
+the amount before confirmation, so `amountMinor` is included for an Admin and omitted for an
+Operator; an ineligible booking is a `200` with `eligible: false`, not an error. An unknown reference
+is `404 not_found`.
+
+**Implementation notes (backend, 2026-12-10)**
+
+- The booking moves to `Cancelled` in one conditional update, so a second click or a racing payment
+  callback cannot claim it twice; the seats (`seatLegs`) for that travel date are released.
+- The refund follows `08` §3.15 with `requestKey` = `cancel:{bookingId}`, so a repeated request can
+  never create a second reversal. `policyVersion` is the provisional `CP-06/provisional-v1`.
+- `outcome` is one of `cancelled` (reversal completed), `cancelled_refund_processing`,
+  `cancelled_refund_failed`, or `cancelled_without_refund` (no captured payment). A failed reversal
+  still cancels the booking and stores the reason on `refunds.failure`; the row is the retry record.
+- When the reversal completes, `payments.refundedMinor` grows and the booking becomes `Refunded`
+  (08 line 1213). Cancellation and refund state changes are audited.
+- Both staff roles may cancel; this overrides P-26/P-27's "refund approval only for Admin" and is
+  recorded as a provisional decision in `docs/agile/decision-log.md`.
 
 ---
 
@@ -1488,3 +1509,4 @@ the booking lifecycle lives in **Bookings** and **Payments**.
 | 0.16 | 2026-12-08 | Added provisional dated inventory: `travelDate` (`YYYY-MM-DD`) is required on composition reads and hold creation and echoed by composition/hold responses; availability, holds, and seat legs are scoped to `(trainId, seatId, travelDate)`; past dates return `400 validation_failed`; dated `services`, journey segments, and service-scoped fares remain blocked on `DQ-23` | Backend |
 | 0.17 | 2026-12-10 | Added `GET /api/v1/dashboard/overview` (§14.11): one aggregation per collection (`$facet`) feeding the P-24 overview for Admin and Operator, with a `[from, to)` Asia/Dhaka window, `range` of `7`/`30`, previous-window deltas, payment states reduced to the latest attempt per booking, and server-side role filtering that omits revenue, user, and train metrics for an Operator. Refunds, deliveries, and reconciliation remain reported as unavailable | Backend |
 | 0.18 | 2026-12-10 | Implemented `GET /api/v1/bookings` (§11.2) for the P-25 back-office list: one `q` box resolving a reference (exact, uppercased) or purchaser email (case-insensitive exact), `state`, inclusive travel-date `from`/`to`, and `(createdAt, _id)` cursor pagination; rows carry public identifiers only and `totalMinor` is appended for an Admin but absent for an Operator. Added `ix_bookings_created` and `ix_bookings_state_created`. `purchaserPhone`, `serviceId`, a train filter, and CSV export are documented as deferred; §14.1 is marked as a duplicate of §11.2 and is not mounted | Backend |
+| 0.19 | 2026-12-10 | Implemented §11.3 staff cancellation with an automatic SSLCommerz refund (`initiateRefund`): a mandatory 5–500 character `reason`, one conditional state claim, released `seatLegs`, an audited action, and a `refunds` document with `requestKey` idempotency. `GET /api/v1/bookings/{ref}/cancel-preview` reports eligibility and the provisional `CP-06` amount before confirmation (Admin only). A failed reversal keeps the booking `Cancelled` with the reason on `refunds.failure`. Admin and Operator both allowed per the decision log | Backend |

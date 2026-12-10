@@ -1221,7 +1221,8 @@ the shared `BookingsView` over `GET /api/v1/bookings`. Deferred elements of the 
 register are stated rather than mocked: the phone search (blocked on `DQ-22` phone collection), the
 payment-state and train filters, the CSV export, and the row "Open" action (P-26 is not built). The
 service filter has no data model at all. Tiles and panels on P-24 now link here, including the
-state-filtered links from Confirmed, Held, and Pending payments.
+state-filtered links from Confirmed, Held, and Pending payments. The row Cancel action is also not
+built; its backend endpoint (`09` §11.3) is implemented.
 
 ---
 
@@ -1260,6 +1261,12 @@ state-filtered links from Confirmed, Held, and Pending payments.
 | Guardrail | Amount is read-only and computed; edits require a separate manual-refund path |
 
 Operator sees refund state but cannot approve.
+
+**Provisional (2026-12-10):** the P-25 row Cancel action is intended for **both** Admin and Operator and
+cancels immediately with an automatic full refund, so the "Admin only" guardrail above is overridden.
+The backend endpoint and preview exist (`09` §11.3); the row action and dialog are not built yet. An
+Operator never receives the refund amount, and a failed reversal leaves the booking cancelled while
+the stored reason is shown.
 
 ---
 
@@ -1579,3 +1586,4 @@ product backlog and page register are updated.
 | 0.14 | 2026-12-10 | Operator dashboard shipped at `/dashboard/operator` as the operational P-24 variant: operational counts, ticket delivery trend, delivery queue, reconciliation exceptions, and audit activity. `proxy.ts` now allows only the signed-in role's own route root, so Admin, Operator, and Passenger cannot open each other's dashboards. Back-office register paths updated to `/dashboard/admin` and UXD-03 amended for separate role roots | Frontend |
 | 0.15 | 2026-12-10 | P-24 sample figures replaced by live server aggregates from `GET /api/v1/dashboard/overview?range=7\|30` on both `/dashboard/admin` and `/dashboard/operator`. Window-scoped KPIs with prior-window deltas, zero-filled daily trends, state distributions, and the recent tables now come from the API; the freshness badge shows `generatedAt`. Refunds, deliveries, and reconciliation render "Not tracked yet" because no module backs them, and tiles link only to pages that exist. Operator responses contain no money key at all | Frontend |
 | 0.16 | 2026-12-10 | P-25 booking search shipped at `/dashboard/admin/bookings` and `/dashboard/operator/bookings`: one search box resolving a reference or purchaser email, a state select, and an inclusive travel-date range over `GET /api/v1/bookings`, with server-rendered first page and cursor "Load more". Table/card columns cover reference, purchaser, train/class/coach, travel, booked and last update, state, and payment; Total is Admin-only because the API omits the money key for an Operator. Phone search, payment-state and train filters, CSV export, and the P-26 "Open" row action are deferred and stated as such; P-24 tiles and panels now link here | Frontend |
+| 0.17 | 2026-12-10 | P-25/P-27 record the planned per-row Cancel action for Admin and Operator with an automatic full refund: the `09` §11.3 backend and its cancel-preview are implemented provisionally, there is no approval step (overriding the "Admin only" guardrail), an Operator sees no amount, and a failed reversal leaves the booking cancelled with the stored reason. The row action and dialog are not built yet | Backend |

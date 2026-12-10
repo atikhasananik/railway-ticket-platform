@@ -64,6 +64,19 @@ export type BookingContact = {
   emailNormalized: string;
 };
 
+/**
+ * The cancellation snapshot required by 08 §3.12 for a `Cancelled` booking
+ * (08 line 1213: a policy version is mandatory). `refundedMinor` records how
+ * much of the capture has actually been returned, so `Refunded` can be proven
+ * against `payments.capturedAmountMinor`.
+ */
+export type BookingCancellation = {
+  at: Date;
+  reason: string;
+  policyVersion: string;
+  refundedMinor: number;
+};
+
 export interface IBooking {
   _id?: ObjectId;
   reference: string;
@@ -90,6 +103,8 @@ export interface IBooking {
   /** Set after a server-verified payment; the state stays `Confirmed`. */
   paid: boolean;
   paidAt: Date | null;
+  /** Present once a staff member cancels the booking. */
+  cancellation?: BookingCancellation;
   createdAt: Date;
   updatedAt: Date;
   schemaVersion: number;
@@ -228,6 +243,22 @@ export const listBookingsQuerySchema = z.strictObject({
 });
 
 export type ListBookingsQuery = z.infer<typeof listBookingsQuerySchema>;
+
+/**
+ * Body accepted by `POST /api/v1/bookings/{ref}/cancel` (09 §11.3).
+ *
+ * A reason is mandatory because FR-65/FR-68 require the action to be
+ * defensible in an audit. The bound is a technical guard, not policy.
+ */
+export const cancelBookingSchema = z.strictObject({
+  reason: z
+    .string()
+    .trim()
+    .min(5, "Give a reason for the cancellation")
+    .max(500, "Use 500 characters or fewer"),
+});
+
+export type CancelBookingInput = z.infer<typeof cancelBookingSchema>;
 
 const REFERENCE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
