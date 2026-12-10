@@ -1,436 +1,219 @@
-import { CalendarDays, ChevronDown, TriangleAlert } from "lucide-react"
 import type { Metadata } from "next"
-import Link from "next/link"
 
-import {
-  PaymentDonut,
-  StatusBars,
-  type DistributionSegment,
-} from "@/components/dashboard/Distribution"
-import {
-  Panel,
-  RecentTable,
-  Reference,
-  StatCard,
-  StatusBadge,
-  type StatTone,
-} from "@/components/dashboard/OperationsPanels"
-import { TrendChart } from "@/components/dashboard/TrendChart"
 import { Reveal } from "@/components/animations/Reveal"
-import { Stagger, StaggerItem } from "@/components/animations/Stagger"
-import { Badge } from "@/components/ui/badge"
+import { OverviewHeader } from "@/components/dashboard/OverviewHeader"
+import {
+  AttentionBar,
+  DistributionSection,
+  KpiSection,
+  NewUsersPanel,
+  OverviewError,
+  RecentAuditPanel,
+  RecentBookingsPanel,
+  RecentPaymentsPanel,
+  TrendPanel,
+  UnavailableSection,
+  type OverviewStat,
+} from "@/components/dashboard/OverviewSections"
+import {
+  deltaHint,
+  formatCount,
+  shareHint,
+  toBookingSegments,
+  toPaymentSegments,
+} from "@/lib/dashboard/format"
+import {
+  loadDashboardOverview,
+  parseDashboardRange,
+} from "@/lib/dashboard/server"
+import { formatMoneyMinor } from "@/lib/seats/format"
+import type { SearchParams } from "@/lib/search"
 
 export const metadata: Metadata = {
   title: "Admin dashboard — Railway",
   description:
-    "Operations dashboard for bookings, payments, refunds, and deliveries.",
+    "Live bookings, payments, refunds, and fleet figures for the operations dashboard.",
 }
 
-const stats: {
-  label: string
-  value: string
-  hint: string
-  href: string
-  tone: StatTone
-}[] = [
-  {
-    label: "Total users",
-    value: "12,480",
-    hint: "↑ 4.2% vs prior 7d",
-    href: "/dashboard/admin/users",
-    tone: "positive",
-  },
-  {
-    label: "Total trains",
-    value: "42",
-    hint: "Active intercity & mail",
-    href: "/dashboard/admin/catalogue/trains",
-    tone: "neutral",
-  },
-  {
-    label: "Total bookings",
-    value: "3,214",
-    hint: "↑ 6.8% vs prior 7d",
-    href: "/dashboard/admin/bookings",
-    tone: "positive",
-  },
-  {
-    label: "Confirmed bookings",
-    value: "2,906",
-    hint: "90.4% verified",
-    href: "/dashboard/admin/bookings?state=Confirmed",
-    tone: "neutral",
-  },
-  {
-    label: "Total revenue",
-    value: "৳482,500",
-    hint: "↑ 5.1% vs prior 7d",
-    href: "/dashboard/admin/reports",
-    tone: "positive",
-  },
-  {
-    label: "Pending payments",
-    value: "38",
-    hint: "Awaiting verification",
-    href: "/dashboard/admin/bookings?payment=Pending",
-    tone: "info",
-  },
-  {
-    label: "Pending refunds",
-    value: "12",
-    hint: "Needs decision",
-    href: "/dashboard/admin/refunds",
-    tone: "warning",
-  },
-]
+type AdminDashboardPageProps = {
+  searchParams: Promise<SearchParams>
+}
 
-const bookingTrend = [268, 312, 296, 358, 384, 402, 431]
-const revenueTrend = [38600, 41200, 39800, 44100, 46900, 48300, 51200]
-const trendLabels = ["23 Nov", "25 Nov", "27 Nov", "29 Nov"]
+/** P-24 Admin overview, fed by `GET /api/v1/dashboard/overview`. */
+export default async function AdminDashboardPage({
+  searchParams,
+}: AdminDashboardPageProps) {
+  const query = await searchParams
+  const range = parseDashboardRange(query.range)
+  const retryHref = `/dashboard/admin?range=${range}`
+  const { overview, error } = await loadDashboardOverview(range)
 
-const bookingStates: DistributionSegment[] = [
-  { label: "Confirmed", value: 2906, tone: "text-primary" },
-  { label: "Held", value: 164, tone: "text-chart-3" },
-  { label: "Cancelled", value: 96, tone: "text-destructive" },
-  { label: "Expired", value: 48, tone: "text-muted-foreground" },
-]
+  if (!overview) {
+    return (
+      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6">
+        <OverviewHeader
+          description="Bookings, payments, and fleet health for the selected window."
+          range={range}
+        />
+        <OverviewError
+          error={
+            error ?? {
+              status: 500,
+              title: "Could not load the dashboard",
+              detail: "The dashboard service returned no figures.",
+            }
+          }
+          retryHref={retryHref}
+        />
+      </div>
+    )
+  }
 
-const paymentStates: DistributionSegment[] = [
-  { label: "Verified", value: 2906, tone: "text-primary" },
-  { label: "Pending", value: 38, tone: "text-chart-3" },
-  { label: "Failed", value: 22, tone: "text-destructive" },
-  { label: "Refunded", value: 12, tone: "text-navy" },
-]
+  const { kpis, distributions, trends, recent } = overview
+  const bookings = kpis.totalBookings
+  const confirmed = kpis.confirmedBookings
+  const newUsers = kpis.newUsers ?? { value: 0 }
+  const totalUsers = kpis.totalUsers ?? { value: 0 }
+  const totalTrains = kpis.totalTrains ?? { value: 0 }
+  const revenue = kpis.revenueMinor ?? { value: 0 }
+  const activeTrains =
+    distributions.trainsByStatus?.find((status) => status.status === "active")
+      ?.count ?? 0
 
-/** P-24 Admin operations dashboard. */
-export default function AdminDashboardPage() {
+  const bookingDelta = deltaHint(
+    bookings.value,
+    bookings.previous ?? 0,
+    overview.rangeDays
+  )
+  const revenueDelta = deltaHint(
+    revenue.value,
+    revenue.previous ?? 0,
+    overview.rangeDays
+  )
+
+  const stats: OverviewStat[] = [
+    {
+      label: "Total users",
+      value: formatCount(totalUsers.value),
+      hint:
+        newUsers.value > 0
+          ? `${formatCount(newUsers.value)} joined in the last ${overview.rangeDays} days`
+          : "No new registrations",
+      href: "/dashboard/admin/users",
+      tone: newUsers.value > 0 ? "positive" : "neutral",
+    },
+    {
+      label: "Total trains",
+      value: formatCount(totalTrains.value),
+      hint:
+        activeTrains > 0
+          ? `${formatCount(activeTrains)} active`
+          : "None active",
+      href: "/dashboard/admin/catalogue/trains",
+      tone: "neutral",
+    },
+    {
+      label: "Total bookings",
+      value: formatCount(bookings.value),
+      hint: bookingDelta.text,
+      tone: bookingDelta.tone,
+    },
+    {
+      label: "Confirmed bookings",
+      value: formatCount(confirmed.value),
+      hint: shareHint(confirmed.value, bookings.value),
+      tone: "neutral",
+    },
+    {
+      label: "Total revenue",
+      value: formatMoneyMinor(revenue.value) ?? "—",
+      hint: revenueDelta.text,
+      tone: revenueDelta.tone,
+    },
+    {
+      label: "Pending payments",
+      value: formatCount(kpis.pendingPayments.value),
+      hint:
+        kpis.pendingPayments.value === 0
+          ? "Nothing waiting"
+          : "Awaiting verification",
+      tone: "info",
+    },
+    {
+      label: "Pending refunds",
+      value: "—",
+      hint: "No refund records yet",
+      tone: "neutral",
+    },
+  ]
+
+  const attention =
+    kpis.pendingPayments.value > 0
+      ? [
+          {
+            label: `${formatCount(kpis.pendingPayments.value)} bookings awaiting payment`,
+          },
+        ]
+      : []
+
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6">
-      <Reveal className="flex flex-wrap items-end justify-between gap-4" y={16}>
-        <div>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-headline text-headline-lg-mobile text-foreground sm:text-headline-lg">
-              Dashboard
-            </h1>
-            <Badge
-              variant="outline"
-              className="border-border bg-surface font-label text-label-sm text-muted-foreground"
-            >
-              Sample data for design review
-            </Badge>
-          </div>
-          <p className="mt-1 font-body text-body-md text-muted-foreground">
-            What needs attention today.
-          </p>
-        </div>
+      <OverviewHeader
+        description="Bookings, payments, and fleet health for the selected window."
+        range={range}
+        generatedAt={overview.generatedAt}
+      />
 
-        <div className="relative">
-          <CalendarDays
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <select
-            aria-label="Date range"
-            defaultValue="7"
-            className="h-11 appearance-none rounded-md border border-border bg-surface pr-9 pl-9 font-label text-label-md text-foreground transition-colors duration-150 focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
-          >
-            <option value="7">Last 7 days</option>
-            <option value="30">Last 30 days</option>
-          </select>
-          <ChevronDown
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-        </div>
-      </Reveal>
+      <AttentionBar items={attention} />
 
-      <Reveal delay={0.05} y={12}>
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-amber/40 bg-warning-surface px-4 py-3 font-label text-label-md sm:px-5">
-          <span className="inline-flex items-center gap-2 font-semibold text-on-warning-surface">
-            <TriangleAlert aria-hidden="true" className="size-4" />
-            Needs attention
-          </span>
-          <Link
-            href="/dashboard/admin/deliveries"
-            className="text-foreground underline decoration-amber/60 underline-offset-4 transition-colors duration-150 hover:text-primary hover:decoration-primary"
-          >
-            3 deliveries failed
-          </Link>
-          <Link
-            href="/dashboard/admin/reconciliation"
-            className="text-foreground underline decoration-amber/60 underline-offset-4 transition-colors duration-150 hover:text-primary hover:decoration-primary"
-          >
-            2 settlements unmatched
-          </Link>
-          <Link
-            href="/dashboard/admin/refunds"
-            className="text-foreground underline decoration-amber/60 underline-offset-4 transition-colors duration-150 hover:text-primary hover:decoration-primary"
-          >
-            1 refund failed
-          </Link>
-        </div>
-      </Reveal>
-
-      <Stagger
-        as="section"
-        aria-label="Key figures"
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
-        amount={0.05}
-        staggerChildren={0.05}
-      >
-        {stats.map((stat) => (
-          <StaggerItem key={stat.label} className="h-full">
-            <StatCard {...stat} />
-          </StaggerItem>
-        ))}
-      </Stagger>
+      <KpiSection stats={stats} />
 
       <Reveal>
         <section aria-label="Trends" className="grid gap-4 lg:grid-cols-2">
-          <Panel
-            title="Booking trend (7 days)"
-            href="/dashboard/admin/reports"
-            actionLabel="View table"
-            contentClassName="px-5 pt-4 pb-5"
-          >
-            <TrendChart
-              label="Daily bookings over the last seven days, rising from 268 to 431."
-              data={bookingTrend}
-              labels={trendLabels}
-            />
-          </Panel>
+          <TrendPanel
+            title={`Booking trend (${overview.rangeDays} days)`}
+            points={trends.bookings}
+            emptyTitle="No bookings in this period"
+            emptyDescription="Daily booking counts appear once bookings are created."
+          />
 
-          <Panel
+          <TrendPanel
             title="Revenue trend (BDT)"
-            href="/dashboard/admin/reports"
-            actionLabel="View table"
-            contentClassName="px-5 pt-4 pb-5"
-          >
-            <TrendChart
-              label="Daily revenue in BDT over the last seven days, rising from 38,600 to 51,200."
-              data={revenueTrend}
-              labels={trendLabels}
-              tone="navy"
-            />
-          </Panel>
+            points={trends.revenueMinor ?? []}
+            tone="navy"
+            emptyTitle="No verified revenue in this period"
+            emptyDescription="The chart fills as server-verified payments are captured."
+          />
         </section>
       </Reveal>
 
-      <Reveal>
-        <section
-          aria-label="Distribution"
-          className="grid gap-4 lg:grid-cols-2"
-        >
-          <Panel title="Booking status" contentClassName="px-5 py-5">
-            <StatusBars segments={bookingStates} />
-          </Panel>
-
-          <Panel title="Payment status" contentClassName="px-5 py-5">
-            <PaymentDonut segments={paymentStates} />
-          </Panel>
-        </section>
-      </Reveal>
+      <DistributionSection
+        bookingStates={toBookingSegments(distributions.bookingStates)}
+        paymentStates={toPaymentSegments(distributions.paymentStates)}
+      />
 
       <Reveal>
         <section
           aria-label="Recent activity"
           className="grid gap-4 xl:grid-cols-2"
         >
-          <Panel title="Recent bookings" href="/dashboard/admin/bookings">
-            <RecentTable
-              columns={[
-                { label: "Reference" },
-                { label: "Route" },
-                { label: "Total", align: "right" },
-                { label: "State", align: "right" },
-              ]}
-              rows={[
-                {
-                  key: "RM-7K4Q2P",
-                  cells: [
-                    <Reference key="ref">RM-7K4Q2P</Reference>,
-                    "Dhaka → Chattogram",
-                    "৳2,500",
-                    <StatusBadge key="status" status="Confirmed" />,
-                  ],
-                },
-                {
-                  key: "RM-7K4Q2Q",
-                  cells: [
-                    <Reference key="ref">RM-7K4Q2Q</Reference>,
-                    "Dhaka → Sylhet",
-                    "৳1,250",
-                    <StatusBadge key="status" status="Pending" />,
-                  ],
-                },
-                {
-                  key: "RM-7K4Q2R",
-                  cells: [
-                    <Reference key="ref">RM-7K4Q2R</Reference>,
-                    "Dhaka → Rajshahi",
-                    "৳900",
-                    <StatusBadge key="status" status="Cancelled" />,
-                  ],
-                },
-              ]}
-            />
-          </Panel>
-
-          <Panel title="Recent payments" href="/dashboard/admin/reconciliation">
-            <RecentTable
-              columns={[
-                { label: "Reference" },
-                { label: "Method" },
-                { label: "Amount", align: "right" },
-                { label: "State", align: "right" },
-              ]}
-              rows={[
-                {
-                  key: "pay_01J8X4C2",
-                  cells: [
-                    <Reference key="ref">pay_01J8X4C2</Reference>,
-                    "SSLCommerz",
-                    "৳2,500",
-                    <StatusBadge key="status" status="Verified" />,
-                  ],
-                },
-                {
-                  key: "pay_01J8X4C3",
-                  cells: [
-                    <Reference key="ref">pay_01J8X4C3</Reference>,
-                    "SSLCommerz",
-                    "৳1,250",
-                    <StatusBadge key="status" status="Pending" />,
-                  ],
-                },
-                {
-                  key: "pay_01J8X4C4",
-                  cells: [
-                    <Reference key="ref">pay_01J8X4C4</Reference>,
-                    "SSLCommerz",
-                    "৳1,800",
-                    <StatusBadge key="status" status="Failed" />,
-                  ],
-                },
-              ]}
-            />
-          </Panel>
-
-          <Panel title="New users" href="/dashboard/admin/users">
-            <RecentTable
-              columns={[
-                { label: "User" },
-                { label: "Joined" },
-                { label: "Role", align: "right" },
-              ]}
-              rows={[
-                {
-                  key: "nusrat",
-                  cells: [
-                    <div key="user" className="flex flex-col leading-tight">
-                      <span className="font-label text-label-md text-foreground">
-                        Nusrat Jahan
-                      </span>
-                      <span className="font-label text-label-sm text-muted-foreground">
-                        nusrat@example.com
-                      </span>
-                    </div>,
-                    "Today",
-                    <StatusBadge key="role" status="Passenger" />,
-                  ],
-                },
-                {
-                  key: "rahim",
-                  cells: [
-                    <div key="user" className="flex flex-col leading-tight">
-                      <span className="font-label text-label-md text-foreground">
-                        Rahim Uddin
-                      </span>
-                      <span className="font-label text-label-sm text-muted-foreground">
-                        rahim@example.com
-                      </span>
-                    </div>,
-                    "Yesterday",
-                    <StatusBadge key="role" status="Passenger" />,
-                  ],
-                },
-                {
-                  key: "tanvir",
-                  cells: [
-                    <div key="user" className="flex flex-col leading-tight">
-                      <span className="font-label text-label-md text-foreground">
-                        Tanvir Ahmed
-                      </span>
-                      <span className="font-label text-label-sm text-muted-foreground">
-                        tanvir@example.com
-                      </span>
-                    </div>,
-                    "2 days ago",
-                    <StatusBadge key="role" status="Operator" />,
-                  ],
-                },
-              ]}
-            />
-          </Panel>
-
-          <Panel title="Audit activity" href="/dashboard/admin/audit">
-            <RecentTable
-              columns={[
-                { label: "Actor" },
-                { label: "Action" },
-                { label: "Time", align: "right" },
-              ]}
-              rows={[
-                {
-                  key: "audit-1",
-                  cells: [
-                    "Nusrat Jahan",
-                    "Changed refund policy",
-                    <span
-                      key="time"
-                      className="text-muted-foreground tabular-nums"
-                    >
-                      10:42
-                    </span>,
-                  ],
-                },
-                {
-                  key: "audit-2",
-                  cells: [
-                    "Tanvir Ahmed",
-                    "Re-sent ticket RM-7K4Q2P",
-                    <span
-                      key="time"
-                      className="text-muted-foreground tabular-nums"
-                    >
-                      09:18
-                    </span>,
-                  ],
-                },
-                {
-                  key: "audit-3",
-                  cells: [
-                    "System",
-                    "Reconciled 42 payments",
-                    <span
-                      key="time"
-                      className="text-muted-foreground tabular-nums"
-                    >
-                      08:00
-                    </span>,
-                  ],
-                },
-              ]}
-            />
-          </Panel>
+          {/* Five columns need the full width at desktop; the shorter panels
+              pair up below. */}
+          <div className="xl:col-span-2">
+            <RecentBookingsPanel bookings={recent.bookings} showAmount />
+          </div>
+          <RecentPaymentsPanel payments={recent.payments ?? []} />
+          <NewUsersPanel
+            users={recent.users ?? []}
+            href="/dashboard/admin/users"
+          />
+          <div className="xl:col-span-2">
+            <RecentAuditPanel entries={recent.audit} />
+          </div>
         </section>
       </Reveal>
 
-      <Reveal y={10}>
-        <p className="font-label text-label-sm text-muted-foreground">
-          Sample data for design review. Figures are not production records.
-        </p>
-      </Reveal>
+      <UnavailableSection keys={overview.notAvailable} />
     </div>
   )
 }

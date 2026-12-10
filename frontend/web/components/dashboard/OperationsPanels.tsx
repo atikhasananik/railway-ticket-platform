@@ -52,34 +52,41 @@ export function StatCard({
   label: string
   value: string
   hint: string
-  href: string
+  /** Omit to render a non-interactive card, e.g. a metric with no page yet. */
+  href?: string
   tone: StatTone
 }) {
+  const card = (
+    <HoverLift className="h-full">
+      <Card className="h-full gap-0 py-0 transition-shadow duration-150 group-hover:shadow-sm">
+        <CardContent className="flex h-full flex-col gap-1.5 p-5">
+          <span className="font-label text-label-sm text-muted-foreground">
+            {label}
+          </span>
+          <span className="font-headline text-headline-sm text-foreground tabular-nums">
+            {value}
+          </span>
+          <span
+            className={cn(
+              "font-label text-label-sm tabular-nums",
+              statToneClasses[tone]
+            )}
+          >
+            {hint}
+          </span>
+        </CardContent>
+      </Card>
+    </HoverLift>
+  )
+
+  if (!href) return <div className="h-full">{card}</div>
+
   return (
     <Link
       href={href}
       className="group h-full rounded-xl focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
     >
-      <HoverLift className="h-full">
-        <Card className="h-full gap-0 py-0 transition-shadow duration-150 group-hover:shadow-sm">
-          <CardContent className="flex h-full flex-col gap-1.5 p-5">
-            <span className="font-label text-label-sm text-muted-foreground">
-              {label}
-            </span>
-            <span className="font-headline text-headline-sm text-foreground tabular-nums">
-              {value}
-            </span>
-            <span
-              className={cn(
-                "font-label text-label-sm tabular-nums",
-                statToneClasses[tone]
-              )}
-            >
-              {hint}
-            </span>
-          </CardContent>
-        </Card>
-      </HoverLift>
+      {card}
     </Link>
   )
 }
@@ -115,7 +122,7 @@ export function Panel({
           </Link>
         ) : null}
       </CardHeader>
-      <CardContent className={cn("p-0", contentClassName)}>
+      <CardContent className={cn("flex-1 p-0", contentClassName)}>
         {children}
       </CardContent>
     </Card>

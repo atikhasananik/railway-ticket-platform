@@ -1,6 +1,6 @@
 # Screen Specification — Railway Ticket Booking System
 
-**Document status:** Draft for review — version 0.14
+**Document status:** Draft for review — version 0.15
 **Date:** 2026-12-10
 **Author:** Senior Product Designer / UI/UX Architect
 **Inputs:** `docs/agile/06-ux-design.md` v0.2, `docs/design/design-system.md`, `docs/requirements/02-requirements.md`, `docs/agile/04-business-rules.md`
@@ -1123,13 +1123,16 @@ Status P: requires page-register approval. Until approved, About content can liv
 
 #### Layout
 
-1. Page title and date-range control.
-2. Seven stat cards: Total users, Total trains, Total bookings, Confirmed bookings, Total revenue,
-   Pending payments, Pending refunds.
-3. Charts: booking trend (line), revenue trend (line), booking status distribution (bar), payment
-   status distribution (donut).
-4. Recent tables: bookings, payments, users, audit activity.
-5. Exception tiles: pending payments, failed deliveries, unmatched settlements, refund failures.
+1. Page title, "Updated HH:MM" freshness badge, and date-range control (last 7 or last 30 days).
+2. Seven stat cards for Admin: Total users, Total trains, Total bookings, Confirmed bookings, Total
+   revenue, Pending payments, Pending refunds. Operator sees four: Total bookings, Confirmed
+   bookings, Held right now, Pending payments.
+3. Charts: booking trend (line), revenue trend (line, Admin), booking status distribution (bar),
+   payment status distribution (donut).
+4. Recent tables: bookings (Admin also sees the booking total), payments, users, audit activity.
+5. Exception tiles: refunds, deliveries, reconciliation — reported as "Not tracked yet" while no
+   module backs them.
+6. Attention bar: real exceptions only, and it is absent when nothing needs attention.
 
 #### Rules
 
@@ -1138,21 +1141,35 @@ Status P: requires page-register approval. Until approved, About content can liv
   signed-in role's route root is refused and redirected to that role's own dashboard.
 - Admin opens `/dashboard/admin`; Operator opens `/dashboard/operator`; Passenger opens
   `/dashboard/passenger`. `/dashboard` is shared and redirects by verified role.
-- Revenue is shown only to Admin. Operator sees operational counts, not revenue configuration.
-- Sample/demo data is labelled "Sample data" in non-production environments.
-- Every tile links to a filtered list.
-- Empty tile: "Nothing needs attention" with a timestamp.
+- Figures come from `GET /api/v1/dashboard/overview?range=7|30`, which is guarded for Admin and
+  Operator and refuses a passenger session. The server aggregates the selected window; the page
+  renders what the API returned and never computes or invents a figure.
+- Booking, confirmed-booking, and (Admin) revenue counts are scoped to the selected window with a
+  delta against the preceding equal-length window. User and train counts are all-time. The freshness
+  badge shows the response's `generatedAt`.
+- Revenue is shown only to Admin. An Operator response contains no money key at all: no revenue card,
+  no revenue trend, no amounts in the recent-bookings table, and no recent-payments panel.
+- A metric with no backing module is listed in the response's `notAvailable` and rendered as
+  "Not tracked yet" with the reason. Pending refunds (blocked on DQ-13), deliveries, and
+  reconciliation are reported this way today.
+- A tile or panel links to a filtered list only when that page exists; otherwise it renders without a
+  link rather than pointing at an unbuilt route.
+- Empty state names the window ("No bookings in this period") and the freshness badge still shows the
+  aggregation time. A failed request renders an error panel with the problem detail and a reload link,
+  never stale or zeroed figures.
 
 #### Operator variant
 
-Served at `/dashboard/operator`. Remove revenue cards and user growth. Keep pending payments, failed
-deliveries, exceptions, and today's bookings.
+Served at `/dashboard/operator`. Remove revenue cards and user growth. Keep pending payments, holds,
+exceptions, and today's bookings.
 
-**Implemented operator routes (2026-12-10).** `/dashboard/operator` renders the operational variant
-of P-24 with sample data: bookings and delivery counts, ticket delivery trend, booking and payment
-distributions, recent bookings, the delivery queue, reconciliation exceptions, and audit activity.
-Its sidebar links point only at `/dashboard/operator/...`. Admin and Operator route roots are
-strictly separated in `proxy.ts` and in each role's route layout.
+**Implemented (2026-12-10).** `/dashboard/admin` and `/dashboard/operator` now render live figures
+from the dashboard aggregation endpoint. Both compose the same presentational sections
+(`components/dashboard/OverviewSections.tsx`), so the variants cannot drift apart visually; the
+role difference comes from the keys the service omits. The delivery queue and reconciliation
+exception tables were replaced by "Not tracked yet" tiles because those modules do not exist yet; the
+previous sample rows were removed. Detail pages for bookings, payments, refunds, deliveries,
+reconciliation, reports, and audit are not built yet, so those cards are currently non-interactive.
 
 ---
 
@@ -1434,7 +1451,7 @@ treatment for the highest-traffic screens.
 | P-09 Ticket | Ticket skeleton | — | Code unavailable | Ticket shown |
 | P-10 Cancel | Eligibility skeleton | — | Not eligible / refund failed | Cancelled + refund state |
 | P-18 Bookings | Row skeletons | No bookings | Retry | Lists |
-| P-24 Dashboard | Tile skeletons | Nothing needs attention | Per-tile error | Tiles + charts |
+| P-24 Dashboard | Tile skeletons | Per-section empty state naming the window | Error panel with problem detail + reload | Tiles + charts |
 | P-25 Search | Table skeleton | No matches | Retry | Table |
 | P-26 Detail | Section skeletons | — | Section error | Full record |
 | P-29 Reconciliation | Table skeleton | No settlement data | Partial failure stated | Matched/unmatched |
@@ -1522,3 +1539,4 @@ product backlog and page register are updated.
 | 0.12 | 2026-12-10 | Passenger account area moved under `/dashboard`: `/dashboard`, `/dashboard/bookings`, `/dashboard/tickets`, and `/dashboard/payments`. Dashboard navigation, the account menu link, and path guards are now selected from the session role, so staff and passengers each get their own links. Ticket issuance is still pending | Frontend |
 | 0.13 | 2026-12-10 | Each role gets its own route root: passenger pages moved to `/dashboard/passenger`, `/dashboard/passenger/bookings`, `/dashboard/passenger/tickets`, and `/dashboard/passenger/payments`, while staff stay on `/dashboard/admin`. `/dashboard` is shared and redirects by session role. Public links, the account menu, and mobile tabs use the role-appropriate path, and old `/account` and `/dashboard/bookings|tickets|payments` URLs redirect | Frontend |
 | 0.14 | 2026-12-10 | Operator dashboard shipped at `/dashboard/operator` as the operational P-24 variant: operational counts, ticket delivery trend, delivery queue, reconciliation exceptions, and audit activity. `proxy.ts` now allows only the signed-in role's own route root, so Admin, Operator, and Passenger cannot open each other's dashboards. Back-office register paths updated to `/dashboard/admin` and UXD-03 amended for separate role roots | Frontend |
+| 0.15 | 2026-12-10 | P-24 sample figures replaced by live server aggregates from `GET /api/v1/dashboard/overview?range=7\|30` on both `/dashboard/admin` and `/dashboard/operator`. Window-scoped KPIs with prior-window deltas, zero-filled daily trends, state distributions, and the recent tables now come from the API; the freshness badge shows `generatedAt`. Refunds, deliveries, and reconciliation render "Not tracked yet" because no module backs them, and tiles link only to pages that exist. Operator responses contain no money key at all | Frontend |
