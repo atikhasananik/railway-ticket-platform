@@ -1,3 +1,5 @@
+import type { Document } from "mongodb";
+
 import { db } from "../../config/db.ts";
 import { bookings } from "../booking/booking.model.ts";
 import { paymentsCollection } from "../payments/payments.model.ts";
@@ -194,6 +196,63 @@ function amount(rows: AmountRow[]): number {
 /* -------------------------------------------------------------------------- */
 
 /**
+ * Adds `netPaidMinor` to each booking: its paid total minus the refunded part
+ * of the captured payment.
+ *
+ * Refunds exist only for paid bookings. The lookup mirrors
+ * `findCapturedPayment` (`paid: true`, `capturedAmountMinor > 0`, latest
+ * capture), so an unpaid booking keeps its total untouched, and a refund still
+ * `Processing` or `Failed` has not incremented `refundedMinor` yet. `$max`
+ * keeps a malformed ledger from turning revenue negative.
+ */
+const withNetRevenue: Document[] = [
+  {
+    $lookup: {
+      from: "payments",
+      let: { bookingId: "$_id" },
+      pipeline: [
+        {
+          $match: {
+            $expr: { $eq: ["$bookingId", "$$bookingId"] },
+            paid: true,
+            capturedAmountMinor: { $gt: 0 },
+          },
+        },
+        { $sort: { capturedAt: -1 } },
+        { $limit: 1 },
+        {
+          $project: {
+            _id: 0,
+            refundedMinor: { $ifNull: ["$refundedMinor", 0] },
+          },
+        },
+      ],
+      as: "capturedPayment",
+    },
+  },
+  {
+    $addFields: {
+      netPaidMinor: {
+        $max: [
+          0,
+          {
+            $subtract: [
+              "$totalMinor",
+              {
+                $ifNull: [
+                  { $arrayElemAt: ["$capturedPayment.refundedMinor", 0] },
+                  0,
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    },
+  },
+];
+
+/**
  * One `$facet` over the window answers the booking KPIs, both trend series,
  * the state distribution, and the recent table without a second round trip.
  * `timezone` keeps the day buckets on Dhaka calendar dates.
@@ -208,6 +267,7 @@ async function readBookings(
           createdAt: { $gte: window.from, $lt: window.to },
         },
       },
+      ...withNetRevenue,
       {
         $facet: {
           totals: [{ $group: { _id: null, count: { $sum: 1 } } }],
@@ -226,7 +286,7 @@ async function readBookings(
           paid: [
             { $match: { paid: true } },
             {
-              $group: { _id: null, amountMinor: { $sum: "$totalMinor" } },
+              $group: { _id: null, amountMinor: { $sum: "$netPaidMinor" } },
             },
           ],
           daily: [
@@ -269,7 +329,7 @@ async function readBookings(
                     timezone: DHAKA_TIMEZONE,
                   },
                 },
-                amountMinor: { $sum: "$totalMinor" },
+                amountMinor: { $sum: "$netPaidMinor" },
               },
             },
           ],
@@ -305,6 +365,7 @@ async function readPreviousBookings(
   const rows = await bookings()
     .aggregate<PreviousBookingsFacet>([
       { $match: { createdAt: { $gte: previousFrom, $lt: from } } },
+      ...withNetRevenue,
       {
         $facet: {
           totals: [{ $count: "count" }],
@@ -315,7 +376,7 @@ async function readPreviousBookings(
           paid: [
             { $match: { paid: true } },
             {
-              $group: { _id: null, amountMinor: { $sum: "$totalMinor" } },
+              $group: { _id: null, amountMinor: { $sum: "$netPaidMinor" } },
             },
           ],
         },

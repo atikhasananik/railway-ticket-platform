@@ -1,6 +1,6 @@
 # Screen Specification — Railway Ticket Booking System
 
-**Document status:** Draft for review — version 0.18
+**Document status:** Draft for review — version 0.19
 **Date:** 2026-12-11
 **Author:** Senior Product Designer / UI/UX Architect
 **Inputs:** `docs/agile/06-ux-design.md` v0.2, `docs/design/design-system.md`, `docs/requirements/02-requirements.md`, `docs/agile/04-business-rules.md`
@@ -1149,6 +1149,10 @@ Status P: requires page-register approval. Until approved, About content can liv
   badge shows the response's `generatedAt`.
 - Revenue is shown only to Admin. An Operator response contains no money key at all: no revenue card,
   no revenue trend, no amounts in the recent-bookings table, and no recent-payments panel.
+- Revenue is net of completed refunds. A refunded booking keeps its original total in the booking
+  list and the recent-bookings table, but stops contributing to the revenue card and trend once the
+  reversal is `Completed`; `Processing` and `Failed` refunds do not reduce revenue. Only paid
+  bookings are counted.
 - A metric with no backing module is listed in the response's `notAvailable` and rendered as
   "Not tracked yet" with the reason. Pending refunds (blocked on DQ-13), deliveries, and
   reconciliation are reported this way today.
@@ -1600,3 +1604,4 @@ product backlog and page register are updated.
 | 0.16 | 2026-12-10 | P-25 booking search shipped at `/dashboard/admin/bookings` and `/dashboard/operator/bookings`: one search box resolving a reference or purchaser email, a state select, and an inclusive travel-date range over `GET /api/v1/bookings`, with server-rendered first page and cursor "Load more". Table/card columns cover reference, purchaser, train/class/coach, travel, booked and last update, state, and payment; Total is Admin-only because the API omits the money key for an Operator. Phone search, payment-state and train filters, CSV export, and the P-26 "Open" row action are deferred and stated as such; P-24 tiles and panels now link here | Frontend |
 | 0.17 | 2026-12-10 | P-25/P-27 record the planned per-row Cancel action for Admin and Operator with an automatic full refund: the `09` §11.3 backend and its cancel-preview are implemented provisionally, there is no approval step (overriding the "Admin only" guardrail), an Operator sees no amount, and a failed reversal leaves the booking cancelled with the stored reason. The row action and dialog are not built yet | Backend |
 | 0.18 | 2026-12-11 | P-25 now renders the per-row Cancel action for Admin and Operator. The dialog loads the cancel preview, requires a 5–500 character reason, shows the refund rule, destination, and an Admin-only amount, then reports the refund state and updates the row in place; closed bookings keep a disabled action with the reason in its title. Provisional on DQ-08/DQ-13 and CP-05/CP-06; the P-27 refund queue is still unbuilt | Frontend |
+| 0.19 | 2026-12-11 | P-24 revenue is now net of completed refunds: a refunded booking stops contributing to the revenue card and trend while keeping its original total in the booking list and recent-bookings table. Processing and failed reversals are not deducted, and only paid bookings are counted | Backend |

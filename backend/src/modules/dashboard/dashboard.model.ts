@@ -102,7 +102,7 @@ export type DashboardKpis = {
   confirmedBookings: DashboardMetric;
   /** Bookings waiting for a verified payment inside the window. */
   pendingPayments: DashboardMetric;
-  /** Sum of server-verified booking totals, integer minor units. Admin only. */
+  /** Sum of server-verified paid booking totals, net of completed refunds. Integer minor units. Admin only. */
   revenueMinor?: DashboardMetric;
   /**
    * Always `null`: no refunds module or collection exists yet, and the policy

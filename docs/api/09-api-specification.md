@@ -1,8 +1,8 @@
 # 09 — API Specification
 
 **Project:** Railway Ticket Booking System (working title)
-**Document status:** Draft for review — version 0.19
-**Date:** 2026-12-10
+**Document status:** Draft for review — version 0.20
+**Date:** 2026-12-11
 **Prepared by:** Senior Backend Architect
 **Inputs:** `02-requirements.md` v0.3, `03-user-stories.md` v0.1, `04-business-rules.md` v0.1, `05-workflows-and-edge-cases.md` v0.1, `06-ux-design.md` v0.1, `07-system-architecture.md` v0.2, `08-database-design.md` v0.1
 
@@ -1183,11 +1183,15 @@ preceding equal-length window, for the delta hint. **All-time** metrics are the 
 `users` and `trains`.
 
 Every figure is produced by MongoDB aggregation pipelines: one `$facet` per collection. Booking
-states and revenue come from `bookings` (`paid: true` sums `totalMinor`; refunds are not deducted
-because the refund flow is blocked on `DQ-13`), day buckets use `$dateToString` on
-`createdAt`/`paidAt`, and `auditLogs` provides recent activity. Payment states are taken from
-`payments` reduced to the highest `attemptNo` per `bookingId`, so a retried booking counts once even
-after `active` is cleared.
+states come from `bookings`. Revenue is the sum of `paid: true` booking totals **net of completed
+refunds**: each booking is joined to its captured payment (`paid: true`,
+`capturedAmountMinor > 0`, latest capture) and `payments.refundedMinor` is subtracted, floored at
+zero. A completed refund therefore lowers the revenue of the booking's original `paidAt` day, not
+the day the reversal completed. An unpaid booking has no captured payment, and a `Processing` or
+`Failed` refund has not incremented the counter, so neither changes revenue. Day buckets use
+`$dateToString` on `createdAt`/`paidAt`, and `auditLogs` provides recent activity. Payment states are
+taken from `payments` reduced to the highest `attemptNo` per `bookingId`, so a retried booking counts
+once even after `active` is cleared.
 
 The response is filtered **server-side by role**. An Operator omits `kpis.totalUsers`,
 `kpis.newUsers`, `kpis.totalTrains`, `kpis.revenueMinor`, `trends.revenueMinor`,
@@ -1510,3 +1514,4 @@ the booking lifecycle lives in **Bookings** and **Payments**.
 | 0.17 | 2026-12-10 | Added `GET /api/v1/dashboard/overview` (§14.11): one aggregation per collection (`$facet`) feeding the P-24 overview for Admin and Operator, with a `[from, to)` Asia/Dhaka window, `range` of `7`/`30`, previous-window deltas, payment states reduced to the latest attempt per booking, and server-side role filtering that omits revenue, user, and train metrics for an Operator. Refunds, deliveries, and reconciliation remain reported as unavailable | Backend |
 | 0.18 | 2026-12-10 | Implemented `GET /api/v1/bookings` (§11.2) for the P-25 back-office list: one `q` box resolving a reference (exact, uppercased) or purchaser email (case-insensitive exact), `state`, inclusive travel-date `from`/`to`, and `(createdAt, _id)` cursor pagination; rows carry public identifiers only and `totalMinor` is appended for an Admin but absent for an Operator. Added `ix_bookings_created` and `ix_bookings_state_created`. `purchaserPhone`, `serviceId`, a train filter, and CSV export are documented as deferred; §14.1 is marked as a duplicate of §11.2 and is not mounted | Backend |
 | 0.19 | 2026-12-10 | Implemented §11.3 staff cancellation with an automatic SSLCommerz refund (`initiateRefund`): a mandatory 5–500 character `reason`, one conditional state claim, released `seatLegs`, an audited action, and a `refunds` document with `requestKey` idempotency. `GET /api/v1/bookings/{ref}/cancel-preview` reports eligibility and the provisional `CP-06` amount before confirmation (Admin only). A failed reversal keeps the booking `Cancelled` with the reason on `refunds.failure`. Admin and Operator both allowed per the decision log | Backend |
+| 0.20 | 2026-12-11 | Revenue in §14.11 is now net of completed refunds: each paid booking is joined to its captured payment and `payments.refundedMinor` is subtracted (floored at zero). Unpaid bookings and `Processing`/`Failed` refunds are unaffected; the response shape is unchanged | Backend |
