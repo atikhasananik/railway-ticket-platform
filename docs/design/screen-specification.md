@@ -1,7 +1,7 @@
 # Screen Specification — Railway Ticket Booking System
 
-**Document status:** Draft for review — version 0.17
-**Date:** 2026-12-10
+**Document status:** Draft for review — version 0.18
+**Date:** 2026-12-11
 **Author:** Senior Product Designer / UI/UX Architect
 **Inputs:** `docs/agile/06-ux-design.md` v0.2, `docs/design/design-system.md`, `docs/requirements/02-requirements.md`, `docs/agile/04-business-rules.md`
 **Companion documents:** `docs/design/design-system.md`, `docs/design/google-stitch-prompt-pack.md`
@@ -1179,8 +1179,8 @@ reconciliation, reports, and audit are not built yet, so those cards are current
 |---|---|
 | Search | One field for a booking reference or the purchaser's email |
 | Filters | State and an inclusive travel-date range |
-| Table | Reference, purchaser, train, travel date, booking date, state, payment, total (Admin only) |
-| Row action | None: the P-26 detail page does not exist yet |
+| Table | Reference, purchaser, train, travel date, booking date, state, payment, total (Admin only), actions |
+| Row action | Cancel (Admin and Operator) for a live booking; opens the cancellation preview dialog |
 | Export | None yet |
 | Empty | "No bookings match." Clear filters. |
 | Error | Problem detail with retry; filters preserved |
@@ -1192,7 +1192,8 @@ reconciliation, reports, and audit are not built yet, so those cards are current
 1. Page title with a role badge ("Admin view" or "Operator view") and one line of description.
 2. Filter toolbar: search box, state select, travel-date range, Search, and Reset.
 3. Table at `xl` and wider: Reference (with passenger and seat counts), Purchaser, Train (with
-   class and coach), Travel, Booked (with the last update), State, Payment, and Total for Admin.
+   class and coach), Travel, Booked (with the last update), State, Payment, Total for Admin, and
+   Actions.
 4. Card rows below `xl`, carrying the same fields as labelled pairs.
 5. Footer: "Load more" while the cursor has another page, otherwise "End of list".
 
@@ -1215,14 +1216,25 @@ reconciliation, reports, and audit are not built yet, so those cards are current
   a captured payment shows "Unpaid".
 - Empty state says "No bookings match." and offers Clear filters; a failed request shows the problem
   detail with a retry action and keeps the current filters.
+- Every row carries a Cancel action, shown disabled for a closed state (`Draft`, `Cancelled`,
+  `Refunded`, `PartiallyRefunded`, `Abandoned`) with the reason in its title. The server preview
+  remains the authority on eligibility.
+- Opening the dialog reads `GET /api/v1/bookings/{ref}/cancel-preview` before enabling the confirm
+  button. It shows eligibility, the refund rule, and the destination; the amount appears only in an
+  Admin session because the Operator response omits the money key.
+- Confirming requires a reason of 5–500 characters, calls `POST /api/v1/bookings/{ref}/cancel`, then
+  reports the booking's new state and the refund outcome (`Completed`, `Processing`, `Failed`, or no
+  refund due) in the same dialog and replaces the row in place. A failed reversal leaves the booking
+  cancelled and says the refund is kept as Failed for manual retry.
 
 **Implemented (2026-12-10).** `/dashboard/admin/bookings` and `/dashboard/operator/bookings` render
 the shared `BookingsView` over `GET /api/v1/bookings`. Deferred elements of the original P-25
 register are stated rather than mocked: the phone search (blocked on `DQ-22` phone collection), the
 payment-state and train filters, the CSV export, and the row "Open" action (P-26 is not built). The
 service filter has no data model at all. Tiles and panels on P-24 now link here, including the
-state-filtered links from Confirmed, Held, and Pending payments. The row Cancel action is also not
-built; its backend endpoint (`09` §11.3) is implemented.
+state-filtered links from Confirmed, Held, and Pending payments. The per-row Cancel action is now
+built on both routes: it reads the preview, requires a reason, reports the automatic refund outcome,
+and stays provisional until `DQ-08`/`DQ-13` and `CP-05`/`CP-06` are approved.
 
 ---
 
@@ -1264,9 +1276,9 @@ Operator sees refund state but cannot approve.
 
 **Provisional (2026-12-10):** the P-25 row Cancel action is intended for **both** Admin and Operator and
 cancels immediately with an automatic full refund, so the "Admin only" guardrail above is overridden.
-The backend endpoint and preview exist (`09` §11.3); the row action and dialog are not built yet. An
-Operator never receives the refund amount, and a failed reversal leaves the booking cancelled while
-the stored reason is shown.
+The backend and the P-25 row action/dialog are implemented (`09` §11.3); the dedicated refund queue is
+not built yet. An Operator never receives the refund amount, and a failed reversal leaves the booking
+cancelled while the stored reason is shown.
 
 ---
 
@@ -1587,3 +1599,4 @@ product backlog and page register are updated.
 | 0.15 | 2026-12-10 | P-24 sample figures replaced by live server aggregates from `GET /api/v1/dashboard/overview?range=7\|30` on both `/dashboard/admin` and `/dashboard/operator`. Window-scoped KPIs with prior-window deltas, zero-filled daily trends, state distributions, and the recent tables now come from the API; the freshness badge shows `generatedAt`. Refunds, deliveries, and reconciliation render "Not tracked yet" because no module backs them, and tiles link only to pages that exist. Operator responses contain no money key at all | Frontend |
 | 0.16 | 2026-12-10 | P-25 booking search shipped at `/dashboard/admin/bookings` and `/dashboard/operator/bookings`: one search box resolving a reference or purchaser email, a state select, and an inclusive travel-date range over `GET /api/v1/bookings`, with server-rendered first page and cursor "Load more". Table/card columns cover reference, purchaser, train/class/coach, travel, booked and last update, state, and payment; Total is Admin-only because the API omits the money key for an Operator. Phone search, payment-state and train filters, CSV export, and the P-26 "Open" row action are deferred and stated as such; P-24 tiles and panels now link here | Frontend |
 | 0.17 | 2026-12-10 | P-25/P-27 record the planned per-row Cancel action for Admin and Operator with an automatic full refund: the `09` §11.3 backend and its cancel-preview are implemented provisionally, there is no approval step (overriding the "Admin only" guardrail), an Operator sees no amount, and a failed reversal leaves the booking cancelled with the stored reason. The row action and dialog are not built yet | Backend |
+| 0.18 | 2026-12-11 | P-25 now renders the per-row Cancel action for Admin and Operator. The dialog loads the cancel preview, requires a 5–500 character reason, shows the refund rule, destination, and an Admin-only amount, then reports the refund state and updates the row in place; closed bookings keep a disabled action with the reason in its title. Provisional on DQ-08/DQ-13 and CP-05/CP-06; the P-27 refund queue is still unbuilt | Frontend |

@@ -11,6 +11,7 @@ import {
 import { BookingsMobileList } from "@/components/dashboard/bookings/BookingsMobileList"
 import { BookingsTable } from "@/components/dashboard/bookings/BookingsTable"
 import { BookingsToolbar } from "@/components/dashboard/bookings/BookingsToolbar"
+import { CancelBookingDialog } from "@/components/dashboard/bookings/CancelBookingDialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
@@ -20,6 +21,7 @@ import {
   type BookingFilters,
   type BookingsError,
   type BookingsPage,
+  type CancelBookingResult,
   type ListedBooking,
 } from "@/lib/bookings/types"
 
@@ -57,9 +59,9 @@ function toPageError(error: unknown): BookingsError {
  * page; later search, filter, and "load more" requests go through the
  * first-party session cookie and are checked again by the backend.
  *
- * The list is read-only — there is no booking detail page yet, so a row has no
- * action. `showTotal` follows the role: the API omits `totalMinor` for an
- * Operator, so the column is absent rather than empty.
+ * `showTotal` follows the role: the API omits `totalMinor` for an Operator, so
+ * the column is absent rather than empty. Every row still gets a cancel action;
+ * the dialog re-reads the server preview before it enables the confirm button.
  */
 export function BookingsView({
   role,
@@ -77,6 +79,7 @@ export function BookingsView({
   )
   const [error, setError] = useState<BookingsError | null>(initialError)
   const [loading, setLoading] = useState(false)
+  const [cancelTarget, setCancelTarget] = useState<ListedBooking | null>(null)
   const requestId = useRef(0)
 
   const showTotal = role === "Admin"
@@ -148,6 +151,17 @@ export function BookingsView({
     void load(filters, nextCursor, true)
   }
 
+  /** Replace the cancelled row in place, so its new state is visible at once. */
+  function applyCancellation(result: CancelBookingResult) {
+    setBookings((current) =>
+      current.map((booking) =>
+        booking.reference === result.booking.reference
+          ? result.booking
+          : booking
+      )
+    )
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -170,7 +184,8 @@ export function BookingsView({
           </div>
           <p className="mt-1 max-w-2xl font-body text-body-md text-muted-foreground">
             Every booking, newest first, with its purchaser, train, travel date,
-            and state.
+            and state. Staff can cancel a live booking; any captured amount is
+            refunded automatically.
             {role === "Admin"
               ? " The booking total is shown in takas."
               : " Amounts are withheld from the Operator view."}
@@ -215,6 +230,7 @@ export function BookingsView({
                   bookings={bookings}
                   loading={loading}
                   showTotal={showTotal}
+                  onCancel={setCancelTarget}
                 />
               </div>
               <div className="xl:hidden">
@@ -222,6 +238,7 @@ export function BookingsView({
                   bookings={bookings}
                   loading={loading}
                   showTotal={showTotal}
+                  onCancel={setCancelTarget}
                 />
               </div>
             </>
@@ -252,6 +269,16 @@ export function BookingsView({
           </div>
         ) : null}
       </Card>
+
+      {cancelTarget ? (
+        <CancelBookingDialog
+          key={cancelTarget.reference}
+          booking={cancelTarget}
+          role={role}
+          onClose={() => setCancelTarget(null)}
+          onCancelled={applyCancellation}
+        />
+      ) : null}
     </div>
   )
 }

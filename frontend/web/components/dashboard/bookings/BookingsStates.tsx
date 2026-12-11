@@ -10,7 +10,7 @@ export function BookingsTableSkeleton() {
     <div aria-label="Loading bookings" role="status">
       <div className="hidden xl:block">
         <div className="flex h-10 items-center gap-6 border-b border-border px-5">
-          {[20, 28, 24, 16, 20, 18, 16, 14].map((width, index) => (
+          {[20, 28, 24, 16, 20, 18, 16, 14, 12].map((width, index) => (
             <Skeleton
               key={index}
               className="h-3"

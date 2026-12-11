@@ -1,8 +1,8 @@
 /**
  * Mirrors the server's back-office booking projection (09 §11.2).
  *
- * The list is read-only: there is no detail page yet, so a row carries only
- * what the table and the mobile card render.
+ * There is no booking detail page yet, so a row carries only what the table,
+ * the mobile card, and the cancel dialog render.
  */
 export const bookingStates = [
   "Draft",
@@ -84,4 +84,83 @@ export function isTravelDate(value: unknown): value is string {
 
   const parsed = new Date(`${value}T00:00:00Z`)
   return !Number.isNaN(parsed.getTime())
+}
+
+/* -------------------------------------------------------------------------- */
+/* Staff cancellation and automatic refund (09 §11.3)                         */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * States the backend still lets staff cancel. The list mirrors
+ * `cancellableStates` in `bookings.service.ts`; the preview call stays the
+ * authority, this only decides whether the row button looks available.
+ */
+export const cancellableBookingStates = [
+  "Held",
+  "PaymentPending",
+  "Confirmed",
+  "Failed",
+  "Expired",
+] as const
+
+export function canCancelBooking(state: string): boolean {
+  return (cancellableBookingStates as readonly string[]).includes(state)
+}
+
+/** The refund part of `GET /api/v1/bookings/{ref}/cancel-preview`. */
+export type CancellationRefundPreview = {
+  /** True when a captured payment still has money to return. */
+  applicable: boolean
+  /** Integer minor units. The API omits this key for an Operator. */
+  amountMinor?: number
+  currency: string
+  policy: string
+  policyVersion: string
+  destination: string
+  detail: string
+}
+
+export type CancellationPreview = {
+  eligible: boolean
+  detail: string
+  refund: CancellationRefundPreview
+}
+
+export type CancellationPreviewResult = {
+  booking: ListedBooking
+  cancellation: CancellationPreview
+}
+
+export const refundStates = [
+  "Completed",
+  "Processing",
+  "Failed",
+  "Skipped",
+] as const
+
+export type RefundState = (typeof refundStates)[number]
+
+/** The refund part of `POST /api/v1/bookings/{ref}/cancel`. */
+export type CancellationRefundResult = {
+  state: RefundState
+  /** Integer minor units, `null`, or omitted for an Operator. */
+  amountMinor?: number | null
+  currency: string
+  policy: string
+  policyVersion: string
+  destination: string
+  detail: string
+}
+
+/** What the cancellation did with the booking and the money. */
+export type CancelBookingOutcome =
+  | "cancelled"
+  | "cancelled_refund_failed"
+  | "cancelled_refund_processing"
+  | "cancelled_without_refund"
+
+export type CancelBookingResult = {
+  booking: ListedBooking
+  outcome: CancelBookingOutcome
+  refund: CancellationRefundResult
 }

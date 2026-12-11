@@ -1,6 +1,9 @@
+import { Ban } from "lucide-react"
+
 import { PaymentBadge } from "@/components/dashboard/bookings/BookingBadges"
 import { StateBadge } from "@/components/dashboard/OverviewSections"
-import type { ListedBooking } from "@/lib/bookings/types"
+import { Button } from "@/components/ui/button"
+import { canCancelBooking, type ListedBooking } from "@/lib/bookings/types"
 import { formatTravelDate } from "@/lib/dashboard/format"
 import { formatDate, formatDateTime } from "@/lib/format"
 import { formatMoneyMinor } from "@/lib/seats/format"
@@ -16,10 +19,12 @@ export function BookingsMobileList({
   bookings,
   loading,
   showTotal,
+  onCancel,
 }: {
   bookings: ListedBooking[]
   loading: boolean
   showTotal: boolean
+  onCancel: (booking: ListedBooking) => void
 }) {
   return (
     <ul
@@ -94,6 +99,26 @@ export function BookingsMobileList({
               </div>
             ) : null}
           </dl>
+
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onCancel(booking)}
+              disabled={!canCancelBooking(booking.state)}
+              aria-label={`Cancel booking ${booking.reference}`}
+              title={
+                canCancelBooking(booking.state)
+                  ? "Cancel this booking and refund any captured amount"
+                  : `A booking in state ${booking.state} cannot be cancelled.`
+              }
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+            >
+              <Ban aria-hidden="true" />
+              Cancel booking
+            </Button>
+          </div>
         </li>
       ))}
     </ul>

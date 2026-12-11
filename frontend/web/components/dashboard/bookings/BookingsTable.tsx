@@ -1,3 +1,5 @@
+import { Ban } from "lucide-react"
+
 import {
   Table,
   TableBody,
@@ -10,9 +12,10 @@ import {
 import { PaymentBadge } from "@/components/dashboard/bookings/BookingBadges"
 import { StateBadge } from "@/components/dashboard/OverviewSections"
 import { Reference } from "@/components/dashboard/OperationsPanels"
+import { Button } from "@/components/ui/button"
 import { formatTravelDate } from "@/lib/dashboard/format"
 import { formatDate, formatDateTime } from "@/lib/format"
-import type { ListedBooking } from "@/lib/bookings/types"
+import { canCancelBooking, type ListedBooking } from "@/lib/bookings/types"
 import { formatMoneyMinor } from "@/lib/seats/format"
 import { seatClassLabel } from "@/lib/trains/seat-classes"
 import { cn } from "@/lib/utils"
@@ -33,11 +36,13 @@ export function BookingsTable({
   bookings,
   loading,
   showTotal,
+  onCancel,
 }: {
   bookings: ListedBooking[]
   loading: boolean
   /** Admin only: an Operator response carries no money field. */
   showTotal: boolean
+  onCancel: (booking: ListedBooking) => void
 }) {
   return (
     <div
@@ -62,10 +67,13 @@ export function BookingsTable({
             <TableHead className={headClasses}>State</TableHead>
             <TableHead className={headClasses}>Payment</TableHead>
             {showTotal ? (
-              <TableHead className={cn(headClasses, "pr-5 text-right")}>
+              <TableHead className={cn(headClasses, "text-right")}>
                 Total
               </TableHead>
             ) : null}
+            <TableHead className={cn(headClasses, "pr-5 text-right")}>
+              Actions
+            </TableHead>
           </TableRow>
         </TableHeader>
 
@@ -131,12 +139,32 @@ export function BookingsTable({
               </TableCell>
 
               {showTotal ? (
-                <TableCell className="pr-5 text-right">
+                <TableCell className="text-right">
                   <span className="font-label text-label-md font-semibold text-foreground tabular-nums">
                     {formatMoneyMinor(booking.totalMinor) ?? "—"}
                   </span>
                 </TableCell>
               ) : null}
+
+              <TableCell className="pr-5 text-right">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onCancel(booking)}
+                  disabled={!canCancelBooking(booking.state)}
+                  aria-label={`Cancel booking ${booking.reference}`}
+                  title={
+                    canCancelBooking(booking.state)
+                      ? "Cancel this booking and refund any captured amount"
+                      : `A booking in state ${booking.state} cannot be cancelled.`
+                  }
+                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                >
+                  <Ban aria-hidden="true" />
+                  Cancel
+                </Button>
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>
