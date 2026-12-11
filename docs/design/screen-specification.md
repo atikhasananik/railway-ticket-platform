@@ -1,6 +1,6 @@
 # Screen Specification — Railway Ticket Booking System
 
-**Document status:** Draft for review — version 0.16
+**Document status:** Draft for review — version 0.17
 **Date:** 2026-12-10
 **Author:** Senior Product Designer / UI/UX Architect
 **Inputs:** `docs/agile/06-ux-design.md` v0.2, `docs/design/design-system.md`, `docs/requirements/02-requirements.md`, `docs/agile/04-business-rules.md`

@@ -1,8 +1,8 @@
 # 08 — Database Design
 
 **Project:** Railway Ticket Booking System (working title)
-**Document status:** Draft for review — version 0.6
-**Date:** 2026-12-08
+**Document status:** Draft for review — version 0.8
+**Date:** 2026-12-10
 **Prepared by:** Senior Database Architect (MongoDB)
 **Inputs:** `02-requirements.md` v0.3, `03-user-stories.md` v0.1, `04-business-rules.md` v0.1, `05-workflows-and-edge-cases.md` v0.1, `06-ux-design.md` v0.1, `07-system-architecture.md` v0.2
 
