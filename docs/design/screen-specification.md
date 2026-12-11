@@ -1,6 +1,6 @@
 # Screen Specification — Railway Ticket Booking System
 
-**Document status:** Draft for review — version 0.19
+**Document status:** Draft for review — version 0.20
 **Date:** 2026-12-11
 **Author:** Senior Product Designer / UI/UX Architect
 **Inputs:** `docs/agile/06-ux-design.md` v0.2, `docs/design/design-system.md`, `docs/requirements/02-requirements.md`, `docs/agile/04-business-rules.md`
@@ -99,7 +99,9 @@ fields, and behavioural rules. This document does not redefine business policy.
 
 Admin uses the `/dashboard/admin` paths above. Operator opens the same P-24…P-32 layouts under
 `/dashboard/operator` with the reduced navigation set in §5; the two role roots are separate, so a
-cross-role link is refused and redirected to the signed-in role's own root.
+cross-role link is refused and redirected to the signed-in role's own root. P-46 also has a
+read-only Operator projection at `/dashboard/operator/trains` and
+`/dashboard/operator/trains/[id]`; train mutations remain Admin-only.
 
 ### 1.3 Inspection screens
 
@@ -1428,8 +1430,8 @@ requires a reason and is audited. Secrets and API keys are never displayed.
 |---|---|
 | List | Train name, number, type, classes, default coach composition, status |
 | Form | Name, number, type, classes, and Coach & Seat Configuration: dynamic coaches with coach number, class, seat count, and automatic or custom seat numbers. One fare per travel class is entered with the composition; every coach of that class shares it. Capacity and the advertised "from" fare are derived from the configuration |
-| Detail | Services using the train, composition history, per-class fares |
-| Status | P — requires page-register approval; the `trains` collection exists |
+| Detail | Services using the train, composition history, per-class fares. A **View** row action opens a dated roster at `/dashboard/admin/catalogue/trains/[id]?date=YYYY-MM-DD` (Operator: `/dashboard/operator/trains/[id]?date=…`): train facts, sold/held/available counts, and each passenger's seat label, booking reference, and booking state. Backed by `GET /api/v1/trains/{id}/roster`; Admin and Operator read-only |
+| Status | P — the backend roster endpoint is implemented; the detail page, date control, and row action are not built, and page-register approval is still pending |
 
 ---
 
@@ -1469,12 +1471,13 @@ The Operator uses the same back-office shell at `/dashboard/operator` with these
 | Reconciliation | Read-only |
 | Reports | Operational reports; no revenue configuration |
 | Audit | Read-only |
-| Catalogue, fares, quotas, users, parameters | Absent |
+| Catalogue | Trains: read-only list and dated passenger/seat roster; no edit, delete, status change, or fares |
+| Other catalogue | Fares, quotas, stations, routes, services, users, and parameters are absent |
 
-Operator navigation labels: Dashboard, Bookings, Tickets, Notifications, Reconciliation, Reports,
-Audit. The role badge reads "Operator". Admin-only controls are absent, not disabled, and are also
-refused server-side. Operator paths live under `/dashboard/operator`; Admin paths live under
-`/dashboard/admin`; neither role can open the other's root.
+Operator navigation labels: Dashboard, Bookings, Trains, Tickets, Notifications, Reconciliation,
+Reports, Audit. The role badge reads "Operator". Admin-only controls are absent, not disabled, and
+are also refused server-side. Operator paths live under `/dashboard/operator`; Admin paths live
+under `/dashboard/admin`; neither role can open the other's root.
 
 ---
 
@@ -1605,3 +1608,4 @@ product backlog and page register are updated.
 | 0.17 | 2026-12-10 | P-25/P-27 record the planned per-row Cancel action for Admin and Operator with an automatic full refund: the `09` §11.3 backend and its cancel-preview are implemented provisionally, there is no approval step (overriding the "Admin only" guardrail), an Operator sees no amount, and a failed reversal leaves the booking cancelled with the stored reason. The row action and dialog are not built yet | Backend |
 | 0.18 | 2026-12-11 | P-25 now renders the per-row Cancel action for Admin and Operator. The dialog loads the cancel preview, requires a 5–500 character reason, shows the refund rule, destination, and an Admin-only amount, then reports the refund state and updates the row in place; closed bookings keep a disabled action with the reason in its title. Provisional on DQ-08/DQ-13 and CP-05/CP-06; the P-27 refund queue is still unbuilt | Frontend |
 | 0.19 | 2026-12-11 | P-24 revenue is now net of completed refunds: a refunded booking stops contributing to the revenue card and trend while keeping its original total in the booking list and recent-bookings table. Processing and failed reversals are not deducted, and only paid bookings are counted | Backend |
+| 0.20 | 2026-12-11 | P-46 records the dated train roster backed by the new `GET /api/v1/trains/{id}/roster`: train facts, per-class and per-coach sold/held/available counts, and each occupant's seat label, booking reference, and state. `GET /api/v1/trains` is now readable by an Operator, and P-46 is registered as a read-only Operator projection under `/dashboard/operator/trains`. The detail page, date control, row action, and page-register approval remain pending | Backend |

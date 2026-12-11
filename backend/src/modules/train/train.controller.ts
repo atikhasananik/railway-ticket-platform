@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 
 import { requireAdmin } from "../../lib/require-admin.ts";
+import { requireStaff } from "../../lib/require-staff.ts";
 import { sendProblem, sendValidationProblem } from "../../lib/problem.ts";
 import {
   createTrainSchema,
@@ -14,14 +15,17 @@ function param(value: string | string[]): string {
   return Array.isArray(value) ? (value[0] ?? "") : value;
 }
 
-/** `GET /api/v1/trains` — Admin train list for the catalogue (P-46). */
+/**
+ * `GET /api/v1/trains` — train list for the Admin catalogue and the read-only
+ * Operator trains list (P-46). Mutations below stay Admin-only.
+ */
 export async function listTrains(
   request: Request,
   response: Response,
   next: NextFunction,
 ): Promise<void> {
   try {
-    if (!(await requireAdmin(request, response))) return;
+    if (!(await requireStaff(request, response))) return;
 
     const trains = await trainService.listTrains();
 

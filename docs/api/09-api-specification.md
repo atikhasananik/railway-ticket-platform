@@ -1,7 +1,7 @@
 # 09 — API Specification
 
 **Project:** Railway Ticket Booking System (working title)
-**Document status:** Draft for review — version 0.20
+**Document status:** Draft for review — version 0.21
 **Date:** 2026-12-11
 **Prepared by:** Senior Backend Architect
 **Inputs:** `02-requirements.md` v0.3, `03-user-stories.md` v0.1, `04-business-rules.md` v0.1, `05-workflows-and-edge-cases.md` v0.1, `06-ux-design.md` v0.1, `07-system-architecture.md` v0.2, `08-database-design.md` v0.1
@@ -374,9 +374,9 @@ Every error body uses `application/problem+json`:
 | Attribute | Value |
 |---|---|
 | Method and URL | `GET /api/v1/trains` |
-| Purpose | List train identities and default compositions for the catalogue (P-46) |
-| Authentication | Admin |
-| Required role and permissions | Admin |
+| Purpose | List train identities and default compositions for the catalogue (P-46) and the read-only Operator trains list |
+| Authentication | Admin or Operator |
+| Required role and permissions | Admin or Operator (read-only) |
 | Request parameters | None |
 | Response | `200` `{ "data": [ … ] }` |
 | Status codes | `200`, `401`, `403` |
@@ -454,6 +454,20 @@ Every error body uses `application/problem+json`:
 | Status codes | `200`, `404` |
 | Validation rules | Malformed or unknown `id` → `404`; `defaultComposition` may be empty, in which case the page shows class/capacity fallback |
 | Possible error responses | `not_found` |
+
+### 5.7 GET /api/v1/trains/{id}/roster
+
+| Attribute | Value |
+|---|---|
+| Method and URL | `GET /api/v1/trains/{id}/roster` |
+| Purpose | Dated passenger and seat roster for the P-46 train detail view: train facts plus every seat occupied on one travel date |
+| Authentication | Admin or Operator |
+| Required role and permissions | Admin or Operator (read-only) |
+| Request parameters | Path: `id` (Mongo `_id`); query: `travelDate` (`YYYY-MM-DD`, required, not in the past) |
+| Response | `200` `{ "data": { "train": { "id", "number", "name", "operatorName", "origin", "destination", "departureTime", "arrivalTime", "fare", "classFares", "capacity", "status" }, "travelDate": "2026-12-12", "generatedAt": "…", "counts": { "seatCount", "sold", "held", "available", "blocked" }, "classes": [ { "classCode", "label", "seatCount", "sold", "held", "available", "fareMinor" } ], "coaches": [ { "id", "code", "classCode", "classLabel", "sequence", "seatCount", "counts": { "sold", "held", "available", "blocked" }, "occupants": [ { "seatNumber", "displayLabel", "passengerName", "bookingReference", "bookingState", "paid" } ] } ] } }` |
+| Status codes | `200`, `400`, `401`, `403`, `404` |
+| Validation rules | Occupancy comes from `seatLegs` for `(trainId, travelDate)`: a seat is occupied when the leg is `sold`, or `held` with an unexpired `expiresAt`; expired holds are ignored even before the TTL sweeper removes them. Each leg is joined to its booking and to the passenger whose `seat.seatId` matches, so the roster cannot disagree with the seat map. Released legs (cancelled or refunded bookings) are absent. A hold whose passengers are not attached yet reports `passengerName: null`. Coaches follow `sequence`; occupants sort by natural seat label. No per-booking money, date of birth, or contact detail is returned; the only money is public catalogue fare data (`fare`, `classFares[]`, and `classes[].fareMinor`) |
+| Possible error responses | `validation_failed`, `authentication_failed`, `authorisation_denied`, `not_found` |
 
 ---
 
@@ -1515,3 +1529,4 @@ the booking lifecycle lives in **Bookings** and **Payments**.
 | 0.18 | 2026-12-10 | Implemented `GET /api/v1/bookings` (§11.2) for the P-25 back-office list: one `q` box resolving a reference (exact, uppercased) or purchaser email (case-insensitive exact), `state`, inclusive travel-date `from`/`to`, and `(createdAt, _id)` cursor pagination; rows carry public identifiers only and `totalMinor` is appended for an Admin but absent for an Operator. Added `ix_bookings_created` and `ix_bookings_state_created`. `purchaserPhone`, `serviceId`, a train filter, and CSV export are documented as deferred; §14.1 is marked as a duplicate of §11.2 and is not mounted | Backend |
 | 0.19 | 2026-12-10 | Implemented §11.3 staff cancellation with an automatic SSLCommerz refund (`initiateRefund`): a mandatory 5–500 character `reason`, one conditional state claim, released `seatLegs`, an audited action, and a `refunds` document with `requestKey` idempotency. `GET /api/v1/bookings/{ref}/cancel-preview` reports eligibility and the provisional `CP-06` amount before confirmation (Admin only). A failed reversal keeps the booking `Cancelled` with the reason on `refunds.failure`. Admin and Operator both allowed per the decision log | Backend |
 | 0.20 | 2026-12-11 | Revenue in §14.11 is now net of completed refunds: each paid booking is joined to its captured payment and `payments.refundedMinor` is subtracted (floored at zero). Unpaid bookings and `Processing`/`Failed` refunds are unaffected; the response shape is unchanged | Backend |
+| 0.21 | 2026-12-11 | Added `GET /api/v1/trains/{id}/roster` (§5.7), a staff-readable dated roster built from live `seatLegs` joined to bookings and passengers. `GET /api/v1/trains` (§5.1) now allows an Operator to read the list; train mutations stay Admin-only. The roster omits per-booking money, date of birth, and contact details | Backend |
