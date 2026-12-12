@@ -14,6 +14,7 @@ import {
   adminUsersRouter,
   usersRouter,
 } from "../modules/users/users.routes.ts";
+import { chatsRouter } from "../modules/chats/chats.routes.ts";
 
 export const router = Router();
 
@@ -27,3 +28,4 @@ router.use("/auth", authRouter);
 router.use("/users", usersRouter);
 router.use("/admin/users", adminUsersRouter);
 router.use("/dashboard", dashboardRouter);
+router.use("/chats",chatsRouter)
