@@ -35,7 +35,7 @@ export function ChatWelcome({
             <button
               type="button"
               onClick={() => onSelectSuggestion(suggestion)}
-              className="group flex w-full items-center justify-between gap-3 border-b border-dashed border-border px-3 py-3 text-left font-label text-label-md text-foreground transition-colors duration-150 hover:border-primary/40 hover:bg-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="group flex w-full items-center justify-between gap-3 rounded-lg px-3 py-3 text-left font-label text-label-md text-foreground transition-colors duration-150 hover:bg-surface-subtle/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <span>{suggestion}</span>
               <ArrowUpRight

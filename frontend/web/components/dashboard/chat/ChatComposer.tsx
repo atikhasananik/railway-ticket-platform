@@ -74,45 +74,44 @@ export function ChatComposer({ onSend, ref }: ChatComposerProps) {
   const canSend = draft.trim().length > 0
 
   return (
-    <div className="border-t border-border bg-card px-3 py-3 sm:px-5 sm:py-4">
-      <form
-        onSubmit={handleSubmit}
-        className="mx-auto flex w-full max-w-2xl items-end gap-2"
-      >
-        <Textarea
-          ref={textareaRef}
-          rows={1}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={handleKeyDown}
-          maxLength={CHAT_MAX_LENGTH}
-          aria-label="Message the Railway assistant"
-          aria-describedby="chat-composer-hint"
-          placeholder="Ask about fares, schedules or bookings…"
-          className="max-h-40 min-h-11 flex-1 resize-none overflow-y-auto rounded-xl py-2.5"
-        />
+    <div className="bg-background">
+      <div className="mx-auto w-full max-w-3xl px-4 pt-2 pb-4 sm:px-6 sm:pb-5">
+        <form onSubmit={handleSubmit} className="flex w-full items-end gap-2">
+          <Textarea
+            ref={textareaRef}
+            rows={1}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={handleKeyDown}
+            maxLength={CHAT_MAX_LENGTH}
+            aria-label="Message the Railway assistant"
+            aria-describedby="chat-composer-hint"
+            placeholder="Ask about fares, schedules or bookings…"
+            className="max-h-40 min-h-11 flex-1 resize-none overflow-y-auto rounded-xl bg-card py-2.5"
+          />
 
-        <Button
-          type="submit"
-          size="icon"
-          aria-label="Send message"
-          disabled={!canSend}
-          className="size-9 shrink-0 rounded-full"
+          <Button
+            type="submit"
+            size="icon"
+            aria-label="Send message"
+            disabled={!canSend}
+            className="size-9 shrink-0 rounded-full"
+          >
+            <ArrowUp aria-hidden="true" />
+          </Button>
+        </form>
+
+        <p
+          id="chat-composer-hint"
+          className="mt-2 px-1 font-label text-[11px] text-muted-foreground"
         >
-          <ArrowUp aria-hidden="true" />
-        </Button>
-      </form>
-
-      <p
-        id="chat-composer-hint"
-        className="mx-auto mt-2 w-full max-w-2xl px-1 font-label text-[11px] text-muted-foreground"
-      >
-        Preview. Enter sends.{" "}
-        <kbd className="rounded border border-border bg-surface-subtle px-1 py-0.5 font-mono text-[10px] text-foreground">
-          Shift + Enter
-        </kbd>{" "}
-        adds a new line.
-      </p>
+          Preview. Enter sends.{" "}
+          <kbd className="rounded border border-border bg-surface-subtle px-1 py-0.5 font-mono text-[10px] text-foreground">
+            Shift + Enter
+          </kbd>{" "}
+          adds a new line.
+        </p>
+      </div>
     </div>
   )
 }
