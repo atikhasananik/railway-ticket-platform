@@ -139,23 +139,41 @@ export async function processPaymentResult(
     };
   }
 
+  // A duplicate notification for a decline that is already recorded must stay
+  // declined; it must not turn back into pending.
+  if (payment.state === "Declined") {
+    return {
+      outcome: "declined",
+      bookingReference: booking.reference,
+      detail:
+        payment.failure?.message ??
+        "The payment was declined by the gateway.",
+      retryLater: false,
+    };
+  }
+
   const gatewayStatus = normaliseStatus(input.gatewayStatus);
   const valId = input.valId?.trim();
 
-  // Fail and cancel returns usually have no `val_id`. A success return must
-  // have one, because we need it for server-side validation.
+  // Only a server-validated result may change state (10 §11, FR-30). A fail or
+  // cancel return arrives without a `val_id`, so it is not proof that the
+  // payment failed: anyone who knows the `tran_id` could otherwise post
+  // `status=FAILED` and release another passenger's seats. Without proof the
+  // attempt stays pending and the hold expires on its own TTL; the passenger
+  // keeps a live booking, so they can simply retry the payment.
   if (!valId) {
-    if (isDeclineStatus(gatewayStatus)) {
-      return declinePayment(payment, booking, gatewayStatus);
-    }
-
     await markPending(payment);
+
     return {
       outcome: "pending",
       bookingReference: booking.reference,
-      detail: isSuccessStatus(gatewayStatus)
-        ? "Success callback did not include a validation id."
-        : "Waiting for server-side validation.",
+      detail: isDeclineStatus(gatewayStatus)
+        ? "The gateway reported a failure without a validation id, so it cannot be verified. The hold expires on its own, and payment can be retried."
+        : isSuccessStatus(gatewayStatus)
+          ? "Success callback did not include a validation id."
+          : "Waiting for server-side validation.",
+      // A decline never carries a `val_id`, so a gateway retry cannot make it
+      // verifiable; only an unproven success claim is worth retrying.
       retryLater: isSuccessStatus(gatewayStatus),
     };
   }
@@ -181,7 +199,7 @@ export async function processPaymentResult(
   }
 
   if (isDeclineStatus(status)) {
-    return declinePayment(payment, booking, status, validation, valId);
+    return declinePayment(payment, booking, validation, valId);
   }
 
   await markPending(payment);
@@ -434,13 +452,18 @@ async function confirmBooking(
   return latest?.state === "Confirmed" ? "already_confirmed" : "late_success";
 }
 
-/** Invalid/declined payment: close the attempt and release the seats. */
+/**
+ * Invalid/declined payment confirmed by the gateway: close the attempt and
+ * release the seats.
+ *
+ * `validation` and `valId` are required parameters on purpose: an unvalidated
+ * decline must not be able to reach the seat release below.
+ */
 async function declinePayment(
   payment: WithId<IPayment>,
   booking: WithId<IBooking>,
-  status: string,
-  validation?: SslCommerzValidationResponse,
-  valId?: string,
+  validation: SslCommerzValidationResponse,
+  valId: string,
 ): Promise<PaymentProcessResult> {
   if (payment.state === "Captured") {
     return {
@@ -451,6 +474,7 @@ async function declinePayment(
     };
   }
 
+  const status = normaliseStatus(validation.status) || "FAILED";
   const now = new Date();
   const code = status.toLowerCase() || "failed";
 
@@ -463,23 +487,19 @@ async function declinePayment(
         resolvedAt: now,
         failure: {
           code,
-          message: `SSLCommerz returned ${status || "FAILED"}.`,
+          message: `SSLCommerz returned ${status}.`,
           source: "sslcommerz",
         },
-        ...(validation
-          ? {
-              validationId: valId,
-              gatewayTxnId: validation.bank_tran_id,
-              validation: {
-                status,
-                amountMinor: parseMinorAmount(validation.amount) ?? 0,
-                currency: validation.currency ?? payment.currency,
-                gatewayTxnId: validation.bank_tran_id,
-                checkedAt: now,
-                responseHash: hashJson(validation),
-              } satisfies IPaymentValidation,
-            }
-          : {}),
+        validationId: valId,
+        gatewayTxnId: validation.bank_tran_id,
+        validation: {
+          status,
+          amountMinor: parseMinorAmount(validation.amount) ?? 0,
+          currency: validation.currency ?? payment.currency,
+          gatewayTxnId: validation.bank_tran_id,
+          checkedAt: now,
+          responseHash: hashJson(validation),
+        } satisfies IPaymentValidation,
         updatedAt: now,
       },
     },

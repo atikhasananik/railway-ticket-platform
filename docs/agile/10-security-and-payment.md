@@ -295,6 +295,11 @@ Verified against the SSLCommerz official developer documentation (v4, sandbox an
    trust the notification alone.
 2. Duplicate or replayed notifications are deduplicated before processing.
 3. IPN response is JSON; no redirect from the IPN handler.
+4. A fail or cancel return carries no `val_id`, so it cannot be verified through the Order
+   Validation API. It never fails a booking or releases seats on the strength of its own `status`
+   field: the attempt stays `Pending` and the hold expires on its TTL, leaving the passenger free
+   to retry. A decline only takes effect when the validation API confirms one, and `tran_id`
+   includes a random suffix so it cannot be derived from the booking reference.
 
 ---
 
@@ -469,3 +474,4 @@ or `refunds.failure`) rather than trusted.
 |---|---|---|---|
 | 0.1 | 2026-11-30 | Initial security and payment plan; SSLCommerz v4 integration requirements verified from official docs; items needing confirmation listed | Security Architect |
 | 0.2 | 2026-12-10 | Recorded the provisional refund execution path: staff cancellation calls `initiateRefund` against `merchantTransIDvalidationAPI.php` with the stored `bank_tran_id`, a server-computed amount, and a sanitised remark; the gateway reply is stored, not trusted, and the exact vendor flow remains unconfirmed (§18.2) | Security Architect |
+| 0.3 | 2026-12-13 | §11 is now enforced in the callback handler: a fail or cancel return without a `val_id` no longer changes booking or seat state, because it is not proof that the payment failed. An unproven decline leaves the attempt `Pending` and the hold expires on its TTL; only an Order-Validation-confirmed status releases seats or fails a booking. `tran_id` gained a random suffix so it is no longer derivable from the booking reference | Security Architect |

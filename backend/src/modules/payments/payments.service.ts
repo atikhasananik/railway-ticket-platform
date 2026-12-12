@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+
 import type { ObjectId, WithId } from "mongodb";
 
 import type { SessionUser } from "../../lib/require-user.ts";
@@ -263,7 +265,12 @@ export async function initPayment(
     bookingId: booking._id,
   });
   const attemptNo = previousAttempts + 1;
-  const tranId = `PAY-${booking.reference}-${attemptNo}`;
+  // The random tail is a security control, not decoration: a `tran_id` built
+  // only from the booking reference and the attempt number is derivable from
+  // the reference, and the gateway callbacks accept it without a session.
+  // Eight random hex characters keep the value inside SSLCommerz's 30-character
+  // limit while making it unguessable.
+  const tranId = `PAY-${booking.reference}-${attemptNo}-${randomBytes(4).toString("hex")}`;
 
   const payment: IPayment = {
     bookingId: booking._id,

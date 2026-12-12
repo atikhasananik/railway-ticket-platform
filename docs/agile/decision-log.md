@@ -1,7 +1,7 @@
 # Decision Log — Railway Ticket Booking System
 
-**Document status:** Draft for review — version 0.8
-**Date:** 2026-12-10
+**Document status:** Draft for review — version 0.9
+**Date:** 2026-12-13
 
 ---
 
@@ -41,7 +41,7 @@ Policy values (hold duration, refund percentages, quotas, purchase limits, reten
 
 ## 6. Status
 
-Draft for review — version 0.8. Awaiting review and approval.
+Draft for review — version 0.9. Awaiting review and approval.
 
 ## 7. Provisional implementation decisions (2026-12-07, extended 2026-12-10)
 
@@ -66,3 +66,4 @@ when the owning register (`DQ-*` / `CP-*`) is approved.
 | Cancellation eligibility | Any booking in `Held`, `PaymentPending`, `Confirmed`, `Failed`, or `Expired` may be cancelled by staff; no date window is applied | Provisional (2026-12-10) | `CP-05` is unset, so no cutoff time or date rule exists. Terminal states (`Cancelled`, `Refunded`, `PartiallyRefunded`, `Abandoned`) are refused with `422 state_not_permitted`. Cancelling also releases the dated `seatLegs`. |
 | Cancellation refund failure | Booking stays `Cancelled`; the refund row is `Failed` with `failure.code`/`message`; no automatic retry | Provisional (2026-12-10) | The passenger is not left ticketed for a cancelled journey, and the failure is visible instead of swallowed. A retry mechanism (refund queue) does not exist yet. |
 | Cancellation vs in-flight payment | A payment captured **after** the cancellation is not refunded automatically | Known limitation (2026-12-10) | The existing `payments.lateSuccess` record covers it for manual handling, and the late-success rule itself is open on `DQ-15`. Cancellation reads the captured payment once, before a racing IPN can write `capturedAmountMinor`; closing that window needs a refund/payment reconciliation worker, which is out of scope for this change. |
+| Unverified gateway declines | A fail or cancel return with no `val_id` never changes booking or seat state | Implemented (2026-12-13) | SSLCommerz issues `val_id` only for a valid payment, so a decline cannot be checked through the Order Validation API. Trusting the posted `status` let anyone holding a booking reference derive the old `tran_id` (`PAY-<reference>-<attempt>`) and post `FAILED` to `/api/v1/fail` or `/api/v1/ipn` to fail another passenger's booking and release their seats; a genuine capture afterwards then landed in `lateSuccess` with no ticket. The attempt now stays `Pending`, the booking stays `Held` so the passenger can retry, and the hold TTL or a validated IPN decides. `tran_id` is now `PAY-<reference>-<attempt>-<8 hex>` (within SSLCommerz's 30-character limit). A decline the validation API confirms keeps the previous behaviour, and a notification for an already-recorded decline stays `declined` instead of turning back into `pending`. |
