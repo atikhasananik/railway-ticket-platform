@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react"
 import {
   BarChart3,
   Banknote,
+  Bot,
   CalendarClock,
   CircleHelp,
   CreditCard,
@@ -21,6 +22,8 @@ import {
   Users,
 } from "lucide-react"
 
+import { CHAT_PATH } from "./chat"
+
 export type DashboardRole = "Admin" | "Operator" | "Passenger"
 
 export type DashboardNavItem = {
@@ -34,6 +37,16 @@ export type DashboardNavItem = {
 export type DashboardNavGroup = {
   label: string
   items: DashboardNavItem[]
+}
+
+/**
+ * Shared assistant entry. The chat route is intentionally reachable by every
+ * signed-in role, so it is added to each role's navigation.
+ */
+const chatNavItem: DashboardNavItem = {
+  label: "AI assistant",
+  href: CHAT_PATH,
+  icon: Bot,
 }
 
 /**
@@ -118,6 +131,7 @@ const adminNav: DashboardNavGroup[] = [
         href: "/dashboard/admin/parameters",
         icon: Settings,
       },
+      chatNavItem,
     ],
   },
 ]
@@ -177,6 +191,7 @@ const operatorNav: DashboardNavGroup[] = [
         href: "/dashboard/operator/audit",
         icon: History,
       },
+      chatNavItem,
     ],
   },
 ]
@@ -217,6 +232,7 @@ const passengerNav: DashboardNavGroup[] = [
     items: [
       { label: "Search trains", href: "/search", icon: Search },
       { label: "Help", href: "/help", icon: CircleHelp },
+      chatNavItem,
     ],
   },
 ]
@@ -263,15 +279,16 @@ function isUnderRoot(pathname: string, root: string): boolean {
  * True when `role` may open `pathname` inside the dashboard shell.
  *
  * `/dashboard` itself is shared: it redirects each role to its own route root.
- * Every other path belongs to exactly one role, so a direct link is refused and
- * redirected home.
+ * The AI assistant route is also intentionally shared for every signed-in
+ * role. Every other path belongs to exactly one role, so a direct link is
+ * refused and redirected home.
  */
 export function canAccessDashboardPath(
   role: string | null | undefined,
   pathname: string
 ): boolean {
   if (!pathname.startsWith("/dashboard")) return true
-  if (pathname === "/dashboard") return true
+  if (pathname === "/dashboard" || pathname === CHAT_PATH) return true
 
   return isUnderRoot(pathname, getDashboardHome(role))
 }
