@@ -104,6 +104,7 @@ function outcomeQuery(outcome: PaymentProcessResult["outcome"]): string {
   switch (outcome) {
     case "confirmed":
     case "already_confirmed":
+    case "duplicate":
       return "success";
     case "declined":
       return "failed";

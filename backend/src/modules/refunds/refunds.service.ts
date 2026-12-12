@@ -14,6 +14,7 @@ import {
   REFUND_POLICY,
   REFUND_POLICY_VERSION,
   type IRefund,
+  type RefundActor,
   type RefundState,
 } from "./refunds.model.ts";
 
@@ -331,5 +332,244 @@ async function failRefund(
     policyVersion: REFUND_POLICY_VERSION,
     destination: REFUND_DESTINATION,
     detail: `The booking is cancelled, but the refund failed: ${detail}`,
+  };
+}
+
+/** Summary of an existing refund row, used when the request key is already taken. */
+function refundSummaryFromRow(
+  existing: WithId<IRefund>,
+): CancellationRefundSummary {
+  return {
+    state: existing.state,
+    amountMinor: existing.amountMinor,
+    currency: existing.currency,
+    policy: REFUND_POLICY,
+    policyVersion: existing.policyVersion,
+    destination: REFUND_DESTINATION,
+    detail: "A refund for this request already exists; no second refund was created.",
+  };
+}
+
+type CapturedPaymentRefundInput = {
+  payment: WithId<IPayment>;
+  /** The amount to reverse; must be <= capturedAmountMinor. */
+  amountMinor: number;
+  requestKey: string;
+  actor: RefundActor;
+  reason: string;
+};
+
+export type CapturedPaymentRefundResult = {
+  summary: CancellationRefundSummary;
+  refundId: ObjectId | null;
+};
+
+/** Marks a refund row Failed (used when the reversal cannot be sent). */
+async function capturedRefundFailed(
+  refundId: ObjectId,
+  input: { payment: WithId<IPayment>; amountMinor: number; reason: string },
+  code: string,
+  detail: string,
+): Promise<CancellationRefundSummary> {
+  await refunds().updateOne(
+    { _id: refundId },
+    {
+      $set: {
+        state: "Failed",
+        failure: {
+          code,
+          message: detail,
+          source: code === "gateway_txn_missing" ? "payment" : "sslcommerz",
+        },
+        updatedAt: new Date(),
+      },
+    },
+  );
+
+  await auditOrLog({
+    actor: { type: "system" },
+    action: "refund.failed",
+    entityType: "refund",
+    entityId: refundId,
+    after: { state: "Failed" },
+    reason: input.reason,
+  });
+
+  console.error("[refunds] refund failed", detail);
+
+  return {
+    state: "Failed",
+    amountMinor: input.amountMinor,
+    currency: input.payment.currency,
+    policy: REFUND_POLICY,
+    policyVersion: REFUND_POLICY_VERSION,
+    destination: REFUND_DESTINATION,
+    detail: `The refund failed: ${detail}`,
+  };
+}
+
+/**
+ * Refunds an already-captured payment, up to its `capturedAmountMinor`
+ * ceiling (08 §6.5). Used for duplicate captures (PY-05): the booking keeps
+ * its one ticket, and the surplus captured with the duplicate is reversed.
+ */
+export async function refundCapturedPayment(
+  input: CapturedPaymentRefundInput,
+): Promise<CapturedPaymentRefundResult> {
+  const amountMinor = input.amountMinor;
+  const capturedAmountMinor = input.payment.capturedAmountMinor ?? 0;
+
+  if (
+    !Number.isInteger(amountMinor) ||
+    amountMinor <= 0 ||
+    amountMinor > capturedAmountMinor
+  ) {
+    return {
+      summary: {
+        state: "Skipped",
+        amountMinor: null,
+        currency: input.payment.currency,
+        policy: REFUND_POLICY,
+        policyVersion: REFUND_POLICY_VERSION,
+        destination: REFUND_DESTINATION,
+        detail: "Nothing to refund.",
+      },
+      refundId: null,
+    };
+  }
+
+  const now = new Date();
+  const refund: IRefund = {
+    paymentId: input.payment._id,
+    bookingId: input.payment.bookingId,
+    amountMinor,
+    currency: input.payment.currency,
+    state: "Requested",
+    reasonCode: "duplicate_capture",
+    reasonText: input.reason,
+    requestedBy: input.actor,
+    approvedBy: null,
+    manualReference: null,
+    policyVersion: REFUND_POLICY_VERSION,
+    requestKey: input.requestKey,
+    failure: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  let refundId: ObjectId;
+  try {
+    refundId = (await refunds().insertOne(refund)).insertedId;
+  } catch (error) {
+    // A duplicate request key means this reversal was already started.
+    if (!isDuplicateKeyError(error)) throw error;
+
+    const existing = await refunds().findOne({ requestKey: input.requestKey });
+    if (!existing) throw error;
+
+    return {
+      summary: refundSummaryFromRow(existing),
+      refundId: existing._id ?? null,
+    };
+  }
+
+  // A captured payment should always carry the gateway transaction id. If it
+  // does not, the reversal cannot be sent, so record that instead of guessing.
+  if (!input.payment.gatewayTxnId) {
+    return {
+      summary: await capturedRefundFailed(
+        refundId,
+        input,
+        "gateway_txn_missing",
+        "The captured payment has no gateway transaction id, so it cannot be refunded automatically.",
+      ),
+      refundId,
+    };
+  }
+
+  const result = await refundPayment({
+    bankTranId: input.payment.gatewayTxnId,
+    amountMinor,
+    remarks: input.reason,
+    reference: `duplicate-${input.payment.tranId}`,
+  });
+
+  if (!result.ok) {
+    return {
+      summary: await capturedRefundFailed(
+        refundId,
+        input,
+        "gateway_refund_failed",
+        result.detail,
+      ),
+      refundId,
+    };
+  }
+
+  const updatedAt = new Date();
+  await refunds().updateOne(
+    { _id: refundId },
+    {
+      $set: {
+        state: result.state,
+        gatewayRefundId: result.gatewayRefundId,
+        updatedAt,
+        ...(result.state === "Completed" ? { completedAt: updatedAt } : {}),
+      },
+    },
+  );
+
+  if (result.state === "Completed") {
+    // The refund ceiling guard from 08 §6.5: the counter may only grow while
+    // it stays at or below the captured amount.
+    const ledger = await paymentsCollection.updateOne(
+      {
+        _id: input.payment._id,
+        $expr: {
+          $lte: [
+            { $add: [{ $ifNull: ["$refundedMinor", 0] }, amountMinor] },
+            "$capturedAmountMinor",
+          ],
+        },
+      },
+      {
+        $inc: { refundedMinor: amountMinor },
+        $set: { updatedAt },
+      },
+    );
+
+    if (ledger.matchedCount === 0) {
+      const fresh = await paymentsCollection.findOne({
+        _id: input.payment._id,
+      });
+      const fullyRefunded =
+        (fresh?.refundedMinor ?? 0) >= (fresh?.capturedAmountMinor ?? 0);
+
+      if (!fullyRefunded) {
+        console.error(
+          "[refunds] duplicate-capture refund completed but the payment counter could not be incremented",
+          {
+            paymentId: input.payment._id.toHexString(),
+            refundId: refundId.toHexString(),
+          },
+        );
+      }
+    }
+  }
+
+  return {
+    summary: {
+      state: result.state,
+      amountMinor,
+      currency: input.payment.currency,
+      policy: REFUND_POLICY,
+      policyVersion: REFUND_POLICY_VERSION,
+      destination: REFUND_DESTINATION,
+      detail:
+        result.state === "Completed"
+          ? "The duplicate capture was refunded."
+          : "The duplicate capture refund is still processing.",
+    },
+    refundId,
   };
 }

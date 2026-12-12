@@ -1,6 +1,6 @@
 # Decision Log — Railway Ticket Booking System
 
-**Document status:** Draft for review — version 0.9
+**Document status:** Draft for review — version 1.0
 **Date:** 2026-12-13
 
 ---
@@ -41,7 +41,7 @@ Policy values (hold duration, refund percentages, quotas, purchase limits, reten
 
 ## 6. Status
 
-Draft for review — version 0.9. Awaiting review and approval.
+Draft for review — version 1.0. Awaiting review and approval.
 
 ## 7. Provisional implementation decisions (2026-12-07, extended 2026-12-10)
 
@@ -68,3 +68,4 @@ when the owning register (`DQ-*` / `CP-*`) is approved.
 | Cancellation vs in-flight payment | A payment captured **after** the cancellation is not refunded automatically | Known limitation (2026-12-10) | The existing `payments.lateSuccess` record covers it for manual handling, and the late-success rule itself is open on `DQ-15`. Cancellation reads the captured payment once, before a racing IPN can write `capturedAmountMinor`; closing that window needs a refund/payment reconciliation worker, which is out of scope for this change. |
 | Unverified gateway declines | A fail or cancel return with no `val_id` never changes booking or seat state | Implemented (2026-12-13) | SSLCommerz issues `val_id` only for a valid payment, so a decline cannot be checked through the Order Validation API. Trusting the posted `status` let anyone holding a booking reference derive the old `tran_id` (`PAY-<reference>-<attempt>`) and post `FAILED` to `/api/v1/fail` or `/api/v1/ipn` to fail another passenger's booking and release their seats; a genuine capture afterwards then landed in `lateSuccess` with no ticket. The attempt now stays `Pending`, the booking stays `Held` so the passenger can retry, and the hold TTL or a validated IPN decides. `tran_id` is now `PAY-<reference>-<attempt>-<8 hex>` (within SSLCommerz's 30-character limit). A decline the validation API confirms keeps the previous behaviour, and a notification for an already-recorded decline stays `declined` instead of turning back into `pending`. |
 | Seat-hold creation rate limit | `POST /api/v1/holds` is throttled (10 attempts per 60 seconds, per IP), matching the `/register` policy | Implemented (2026-12-13) | Holds are free and expire quickly, so one source could otherwise reserve the whole inventory in a loop (NFR-22). The value is provisional until a policy baseline exists, the key is the client IP only (per-actor keying is not implemented), and 429 responses now carry `Retry-After` as 09 §0.5 requires. |
+| PY-05 duplicate capture | A second server-validated capture for a booking that already has one is recorded on the payment's `duplicateCapture` and the surplus is refunded through the normal refund path (08 §6.4, §6.5) | Implemented (2026-12-13) | Before this change the duplicate was swallowed by the early `already_confirmed` return. The duplicate attempt is now `Captured` with `capturedAmountMinor`, `duplicateCapture` stores `detectedAt`, `gatewayTxnId`, `amountMinor` and the refund id, and the surplus is reversed through `refunds` + SSLCommerz with the 08 §6.5 ceiling guard. |

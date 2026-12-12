@@ -11,6 +11,7 @@ import {
   validateCheckout,
   type SslCommerzValidationResponse,
 } from "./payments.gateway.ts";
+import { refundCapturedPayment } from "../refunds/refunds.service.ts";
 import {
   paymentsCollection,
   type IPayment,
@@ -22,6 +23,7 @@ import {
  *
  * `confirmed`       — validated and the booking is now Confirmed
  * `already_confirmed` — a duplicate callback; nothing changed
+ * `duplicate`       — a second capture for a booking that already had one
  * `declined`        — gateway said failed/cancelled/expired
  * `pending`         — not resolved yet
  * `late_success`    — valid payment, but the hold was already gone
@@ -31,6 +33,7 @@ import {
 export type PaymentOutcome =
   | "confirmed"
   | "already_confirmed"
+  | "duplicate"
   | "declined"
   | "pending"
   | "late_success"
@@ -126,8 +129,9 @@ export async function processPaymentResult(
     };
   }
 
-  // A duplicate IPN or a second browser return must be harmless.
-  if (payment.state === "Captured" || booking.state === "Confirmed") {
+  // A duplicate IPN or a second browser return for an already captured
+  // payment must be harmless.
+  if (payment.state === "Captured") {
     // Older documents may predate the paid flag, so repair them on a replay.
     await markPaid(payment._id, booking._id);
 
@@ -273,6 +277,12 @@ async function confirmPayment(
     responseHash: hashJson(validation),
   };
 
+  // PY-05: the booking already has its one ticket, so this capture never
+  // produces a second one.
+  if (booking.state === "Confirmed") {
+    return recordDuplicateCapture(payment, booking, validation, valId);
+  }
+
   // Save the proof first. If confirmation fails, a retried IPN can continue
   // from this `Verified` state without asking the passenger to pay again.
   await paymentsCollection.updateOne(
@@ -359,14 +369,97 @@ async function confirmPayment(
     },
   );
 
+  if (confirmation === "already_confirmed") {
+    return recordDuplicateCapture(payment, booking, validation, valId);
+  }
+
   return {
-    outcome:
-      confirmation === "already_confirmed" ? "already_confirmed" : "confirmed",
+    outcome: "confirmed",
+    bookingReference: booking.reference,
+    detail: "Payment verified and booking confirmed.",
+    retryLater: false,
+  };
+}
+
+/**
+ * PY-05: a second server-validated capture for a booking that already has
+ * its one ticket.
+ *
+ * The attempt is recorded as Captured (the gateway did capture the
+ * transaction), `duplicateCapture` records the surplus, and the surplus is
+ * refunded through the normal refund path.
+ */
+async function recordDuplicateCapture(
+  payment: WithId<IPayment>,
+  booking: WithId<IBooking>,
+  validation: SslCommerzValidationResponse,
+  valId: string,
+): Promise<PaymentProcessResult> {
+  const now = new Date();
+  const amountMinor = payment.amountMinor;
+  const gatewayTxnId = (validation.bank_tran_id ?? valId).trim();
+
+  // The attempt was server-verified as a capture: it is Captured, but the
+  // booking keeps only the first ticket.
+  await paymentsCollection.updateOne(
+    { _id: payment._id, state: { $ne: "Captured" } },
+    {
+      $set: {
+        state: "Captured",
+        active: false,
+        resolvedAt: now,
+        paid: true,
+        paidAt: now,
+        capturedAt: now,
+        verifiedAt: now,
+        capturedAmountMinor: amountMinor,
+        validationId: valId,
+        gatewayTxnId: validation.bank_tran_id,
+        validation: {
+          status: normaliseStatus(validation.status),
+          amountMinor,
+          currency: payment.currency,
+          gatewayTxnId: validation.bank_tran_id,
+          checkedAt: now,
+          responseHash: hashJson(validation),
+        },
+        updatedAt: now,
+      },
+    },
+  );
+
+  // Refund the surplus through the normal refund path.
+  let refundId: ObjectId | null = null;
+  const paymentDoc = await paymentsCollection.findOne({ _id: payment._id });
+  if (paymentDoc) {
+    const result = await refundCapturedPayment({
+      payment: paymentDoc,
+      amountMinor,
+      requestKey: `duplicate:${payment.tranId}`,
+      actor: { actorType: "system", actorId: "system" },
+      reason: `Duplicate capture of ${amountMinor} minor units for booking ${booking.reference}`,
+    });
+    if (result.refundId) refundId = result.refundId;
+  }
+
+  // Record the duplicate once, with the refund id once known.
+  const duplicateCapture: NonNullable<IPayment["duplicateCapture"]> = {
+    detectedAt: now,
+    gatewayTxnId,
+    amountMinor,
+    ...(refundId ? { refundId } : {}),
+  };
+
+  await paymentsCollection.updateOne(
+    { _id: payment._id, duplicateCapture: { $exists: false } },
+    { $set: { duplicateCapture } },
+  );
+
+  return {
+    outcome: "duplicate",
     bookingReference: booking.reference,
     detail:
-      confirmation === "already_confirmed"
-        ? "Booking was already confirmed."
-        : "Payment verified and booking confirmed.",
+      "A second capture was recorded for a booking that already had one ticket; the surplus was refunded.",
     retryLater: false,
   };
 }
