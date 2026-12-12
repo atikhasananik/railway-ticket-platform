@@ -91,7 +91,7 @@ export async function createChat(
       if (!controller.signal.aborted && !response.writableEnded) {
         writeEvent(response, {
           type: "error",
-          message: "The assistant is unavailable right now. Please try again.",
+          message: "The assistant is busy right now. Please try again in a moment.",
         });
       }
     } finally {

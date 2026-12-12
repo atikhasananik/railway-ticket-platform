@@ -25,17 +25,28 @@ export async function* streamChatReply(
   messages: ChatTurn[],
   signal: AbortSignal
 ): AsyncGenerator<ChatStreamEvent> {
-  const response = await fetch(`${backendUrl}/api/v1/chats`, {
-    method: "POST",
-    headers: {
-      accept: "text/event-stream",
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({ messages }),
-    credentials: "include",
-    cache: "no-store",
-    signal,
-  })
+  let response: Response
+  try {
+    response = await fetch(`${backendUrl}/api/v1/chats`, {
+      method: "POST",
+      headers: {
+        accept: "text/event-stream",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ messages }),
+      credentials: "include",
+      cache: "no-store",
+      signal,
+    })
+  } catch (cause) {
+    // The passenger stopping the reply is not a failure.
+    if (signal.aborted) throw cause
+
+    console.error("[chats] request to the backend failed", cause)
+    throw new Error(
+      "Could not reach the assistant service. Check your connection and try again."
+    )
+  }
 
   if (!response.ok) {
     throw new Error(
