@@ -8,6 +8,10 @@ import { Field, inputClass } from "@/components/auth/form-field"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
+/** The Express backend; the browser calls it directly with the session cookie. */
+const backendUrl =
+  process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:5000"
+
 type FieldName =
   "fullName" | "email" | "phone" | "password" | "confirmPassword" | "terms"
 
@@ -107,7 +111,7 @@ export function RegisterForm() {
     setStatus("submitting")
 
     try {
-      const response = await fetch("/api/v1/auth/register", {
+      const response = await fetch(`${backendUrl}/api/v1/auth/register`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -119,6 +123,7 @@ export function RegisterForm() {
           ...(values.phone.trim() ? { phone: values.phone.trim() } : {}),
           language: values.language,
         }),
+        credentials: "include",
       })
 
       const payload = (await response.json().catch(() => null)) as {

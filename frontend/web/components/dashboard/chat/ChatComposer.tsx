@@ -1,6 +1,6 @@
 "use client"
 
-import { Send } from "lucide-react"
+import { Send, Square } from "lucide-react"
 import {
   useEffect,
   useImperativeHandle,
@@ -23,12 +23,22 @@ export type ChatComposerHandle = {
 }
 
 type ChatComposerProps = {
+  isStreaming: boolean
   onSend: (content: string) => void
+  onStop: () => void
   ref?: Ref<ChatComposerHandle>
 }
 
-/** Multi-line composer: Enter sends, Shift + Enter adds a line. */
-export function ChatComposer({ onSend, ref }: ChatComposerProps) {
+/**
+ * Multi-line composer: Enter sends, Shift + Enter adds a line. While a reply
+ * streams the send control becomes a stop button and Enter only adds lines.
+ */
+export function ChatComposer({
+  isStreaming,
+  onSend,
+  onStop,
+  ref,
+}: ChatComposerProps) {
   const [draft, setDraft] = useState("")
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -49,6 +59,7 @@ export function ChatComposer({ onSend, ref }: ChatComposerProps) {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (isStreaming) return
 
     const content = draft.trim()
     if (!content) return
@@ -64,6 +75,7 @@ export function ChatComposer({ onSend, ref }: ChatComposerProps) {
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (isStreaming) return
     if (event.key !== "Enter" || event.shiftKey) return
     if (event.nativeEvent.isComposing) return
 
@@ -91,15 +103,28 @@ export function ChatComposer({ onSend, ref }: ChatComposerProps) {
               className="max-h-40 min-h-10 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-0 py-2 text-[0.95rem] leading-6 shadow-none focus-visible:border-0 focus-visible:ring-0"
             />
 
-            <Button
-              type="submit"
-              size="icon"
-              aria-label="Send message"
-              disabled={!canSend}
-              className="size-10 shrink-0 rounded-full shadow-sm transition-colors disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
-            >
-              <Send aria-hidden="true" />
-            </Button>
+            {isStreaming ? (
+              <Button
+                type="button"
+                size="icon"
+                aria-label="Stop response"
+                title="Stop response"
+                onClick={onStop}
+                className="size-10 shrink-0 rounded-full shadow-sm"
+              >
+                <Square aria-hidden="true" className="fill-current" />
+              </Button>
+            ) : (
+              <Button
+                type="submit"
+                size="icon"
+                aria-label="Send message"
+                disabled={!canSend}
+                className="size-10 shrink-0 rounded-full shadow-sm transition-colors disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+              >
+                <Send aria-hidden="true" />
+              </Button>
+            )}
           </div>
         </form>
 
@@ -108,11 +133,17 @@ export function ChatComposer({ onSend, ref }: ChatComposerProps) {
             id="chat-composer-hint"
             className="font-label text-[11px] text-muted-foreground"
           >
-            Enter sends.{" "}
-            <kbd className="rounded border border-border bg-surface-subtle px-1 py-0.5 font-mono text-[10px] text-foreground">
-              Shift + Enter
-            </kbd>{" "}
-            adds a new line.
+            {isStreaming ? (
+              "Assistant is replying…"
+            ) : (
+              <>
+                Enter sends.{" "}
+                <kbd className="rounded border border-border bg-surface-subtle px-1 py-0.5 font-mono text-[10px] text-foreground">
+                  Shift + Enter
+                </kbd>{" "}
+                adds a new line.
+              </>
+            )}
           </p>
           {draft.length > 0 ? (
             <span

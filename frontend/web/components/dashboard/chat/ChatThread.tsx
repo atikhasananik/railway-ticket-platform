@@ -10,16 +10,18 @@ import { usePrefersReducedMotion } from "@/lib/motion/use-prefers-reduced-motion
 type ChatThreadProps = {
   userName: string
   messages: ChatMessageType[]
+  isStreaming: boolean
   onSelectSuggestion: (text: string) => void
 }
 
 /**
- * Scrolling conversation log. New turns settle at the bottom; with reduced
- * motion the jump is instant instead of smooth.
+ * Scrolling conversation log. New turns settle at the bottom; while a reply
+ * streams the jump is instant, otherwise reduced motion is respected.
  */
 export function ChatThread({
   userName,
   messages,
+  isStreaming,
   onSelectSuggestion,
 }: ChatThreadProps) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -32,15 +34,16 @@ export function ChatThread({
     // Scroll the log itself; `scrollIntoView` would also move the page shell.
     container.scrollTo({
       top: container.scrollHeight,
-      behavior: reduce ? "auto" : "smooth",
+      behavior: isStreaming || reduce ? "auto" : "smooth",
     })
-  }, [messages, reduce])
+  }, [messages, isStreaming, reduce])
 
   return (
     <div
       ref={containerRef}
       role="log"
       aria-live="polite"
+      aria-busy={isStreaming}
       aria-label="Conversation"
       className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
     >

@@ -9,7 +9,6 @@ import {
 } from "@/components/dashboard/chat/ChatComposer"
 import { ChatThread } from "@/components/dashboard/chat/ChatThread"
 import { BrandMark } from "@/components/shared/BrandMark"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useChat } from "@/hooks/use-chat"
 
@@ -19,11 +18,12 @@ type ChatViewProps = {
 
 /**
  * Full-page assistant conversation. Edge-to-edge inside the dashboard content
- * area: the log scrolls, the header and composer stay fixed. Everything is
- * local until the assistant API is wired up.
+ * area: the log scrolls, the header and composer stay fixed, and replies stream
+ * from the backend as the model writes them.
  */
 export function ChatView({ userName }: ChatViewProps) {
-  const { messages, sendMessage, clearMessages } = useChat()
+  const { messages, isStreaming, error, sendMessage, stop, clearMessages } =
+    useChat()
   const composerRef = useRef<ChatComposerHandle>(null)
   const isEmpty = messages.length === 0
 
@@ -38,18 +38,9 @@ export function ChatView({ userName }: ChatViewProps) {
           <div className="flex min-w-0 items-center gap-3">
             <BrandMark size="sm" className="shrink-0" />
             <div className="min-w-0">
-              <div className="flex min-w-0 items-center gap-2">
-                <h1 className="truncate font-headline text-xl">
-                  Railway assistant
-                </h1>
-                <Badge
-                  variant="outline"
-                  title="Replies will appear once the assistant API is connected."
-                  className="shrink-0 border-border bg-surface font-label text-label-sm text-muted-foreground"
-                >
-                  Preview
-                </Badge>
-              </div>
+              <h1 className="truncate font-headline text-xl">
+                Railway assistant
+              </h1>
               <p className="truncate font-label text-label-sm text-muted-foreground">
                 Fares, schedules and bookings
               </p>
@@ -73,10 +64,27 @@ export function ChatView({ userName }: ChatViewProps) {
       <ChatThread
         userName={userName}
         messages={messages}
+        isStreaming={isStreaming}
         onSelectSuggestion={selectSuggestion}
       />
 
-      <ChatComposer ref={composerRef} onSend={sendMessage} />
+      {error ? (
+        <div className="mx-auto w-full max-w-3xl px-4 sm:px-6">
+          <p
+            role="alert"
+            className="rounded-xl border border-danger-surface bg-danger-surface/50 px-3 py-2 font-label text-label-sm text-on-danger-surface"
+          >
+            {error}
+          </p>
+        </div>
+      ) : null}
+
+      <ChatComposer
+        ref={composerRef}
+        isStreaming={isStreaming}
+        onSend={sendMessage}
+        onStop={stop}
+      />
     </section>
   )
 }
