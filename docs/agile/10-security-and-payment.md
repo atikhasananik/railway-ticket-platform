@@ -1,8 +1,8 @@
 # 10 — Security and Payment Plan
 
 **Project:** Railway Ticket Booking System (working title)
-**Document status:** Draft for review — version 0.2
-**Date:** 2026-12-10
+**Document status:** Draft for review — version 0.4
+**Date:** 2026-12-13
 **Prepared by:** Senior Application Security Engineer
 **Inputs:** `01-project-discovery.md`, `02-requirements.md` v0.3, `04-business-rules.md`, `05-workflows-and-edge-cases.md`, `06-ux-design.md`, `07-system-architecture.md` v0.2, `08-database-design.md` v0.1, `09-api-specification.md` v0.1
 
@@ -158,6 +158,7 @@ third-party merchant onboarding activities.
 1. Rate limits are applied at the API edge with per-actor and per-IP policies.
 2. Exceeding limits returns `429` with a `Retry-After` header and the `rate_limited` problem code.
 3. Limits are configurable behaviourally only through policy where a parameter exists; otherwise fixed by design.
+4. Seat-hold creation is throttled, because holds are free and expire quickly and would otherwise let a single source reserve the whole inventory in a loop; the implemented policy is per IP, provisional until a policy baseline exists.
 
 ---
 
@@ -475,3 +476,4 @@ or `refunds.failure`) rather than trusted.
 | 0.1 | 2026-11-30 | Initial security and payment plan; SSLCommerz v4 integration requirements verified from official docs; items needing confirmation listed | Security Architect |
 | 0.2 | 2026-12-10 | Recorded the provisional refund execution path: staff cancellation calls `initiateRefund` against `merchantTransIDvalidationAPI.php` with the stored `bank_tran_id`, a server-computed amount, and a sanitised remark; the gateway reply is stored, not trusted, and the exact vendor flow remains unconfirmed (§18.2) | Security Architect |
 | 0.3 | 2026-12-13 | §11 is now enforced in the callback handler: a fail or cancel return without a `val_id` no longer changes booking or seat state, because it is not proof that the payment failed. An unproven decline leaves the attempt `Pending` and the hold expires on its TTL; only an Order-Validation-confirmed status releases seats or fails a booking. `tran_id` gained a random suffix so it is no longer derivable from the booking reference | Security Architect |
+| 0.4 | 2026-12-13 | Seat-hold creation (`POST /api/v1/holds`) is throttled with the same policy as `/register` (10 attempts per 60 seconds, per IP, `429` + `Retry-After`), so one source cannot reserve the whole inventory with free short-lived holds; the policy values are provisional until a `CP` baseline exists, and per-actor keying is not implemented yet | Security Architect |
