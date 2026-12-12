@@ -13,11 +13,13 @@ export type SessionUser = {
 
 /**
  * Returns the signed-in user, or sends the RFC 7807 error and returns null.
- * Used by the hold endpoints, which need an owner for every claimed seat.
+ * `detail` lets a caller describe its own action without changing the
+ * default copy used by the hold endpoints.
  */
 export async function requireUser(
   request: Request,
   response: Response,
+  detail = "Sign in to select and hold seats.",
 ): Promise<SessionUser | null> {
   const session = await auth.api.getSession({
     headers: fromNodeHeaders(request.headers),
@@ -25,7 +27,7 @@ export async function requireUser(
 
   if (!session) {
     sendProblem(response, 401, "authentication_failed", "Sign in required", {
-      detail: "Sign in to select and hold seats.",
+      detail,
     });
     return null;
   }
