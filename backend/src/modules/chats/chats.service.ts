@@ -1,21 +1,7 @@
 import { GoogleGenAI, type Content } from "@google/genai";
 
+import { SYSTEM_INSTRUCTION } from "./chats.prompt.ts";
 import type { ChatMessage } from "./chats.model.ts";
-
-/**
- * The assistant is deliberately a general help surface: it never sees live
- * trains, seats, fares, refunds, or policy values, so it must not invent them.
- */
-const SYSTEM_INSTRUCTION = [
-  "You are the Railway assistant for a Bangladesh railway ticket booking service.",
-  "Help only with general questions about searching trains, booking steps, tickets, payments, refunds, and account help.",
-  "You cannot access live data.",
-  "Never invent fares, schedules, seat availability, refund amounts, or policy values.",
-  "For booking-specific questions, explain where the passenger can find the information and point them to the Help page or a human support channel.",
-  "Keep answers short and plain.",
-  "Use the passenger's language when possible.",
-  "Never claim to have performed an action or changed a booking.",
-].join(" ");
 
 /**
  * Created on first use so a missing or invalid key cannot crash module load
