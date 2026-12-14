@@ -211,8 +211,9 @@ export function renderSocialImage() {
           }}
         >
           <div style={label}>Route</div>
+          {/* No station names: the catalogue is not approved data yet. */}
           <div style={{ fontSize: 30, color: palette.foreground }}>
-            Dhaka to Chattogram
+            Station to station
           </div>
         </div>
 
