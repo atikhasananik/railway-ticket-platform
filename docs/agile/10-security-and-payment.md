@@ -1,7 +1,7 @@
 # 10 — Security and Payment Plan
 
 **Project:** Railway Ticket Booking System (working title)
-**Document status:** Draft for review — version 0.8
+**Document status:** Draft for review — version 0.10
 **Date:** 2026-12-14
 **Prepared by:** Senior Application Security Engineer
 **Inputs:** `01-project-discovery.md`, `02-requirements.md` v0.3, `04-business-rules.md`, `05-workflows-and-edge-cases.md`, `06-ux-design.md`, `07-system-architecture.md` v0.2, `08-database-design.md` v0.1, `09-api-specification.md` v0.1
@@ -65,6 +65,8 @@ third-party merchant onboarding activities.
 | Password storage | Slow salted hash via Better Auth; never logged; never returned | FR-10, NFR-08, NFR-23 |
 | Reset and verification | Single-use, hashed, expiring tokens; enumeration-safe responses; reset revokes other sessions | FR-11, FR-12, `08` |
 | Revocation | Sign-out deletes session server-side; admin role change invalidates sessions so the new role takes effect immediately | FR-76, FR-78, `07` |
+| Browser-to-API path | The browser addresses the API only through the Next.js same-origin `/api/v1/**` route handler, so the cookie is first-party and the API's CORS grant is not what carries the session | AD-06, `07` §6.1 |
+| Proxy filtering | Only the routers the frontend calls are forwarded, dot segments are refused, `Set-Cookie` is rewritten to host-only, and state-changing requests must be same-origin | AD-06, `07` §6.1 |
 
 **Plan:**
 
@@ -76,6 +78,23 @@ third-party merchant onboarding activities.
    expiry.
 4. Password reset and change are implemented as token flows with hashed tokens and
    single-use semantics; successful reset/change revokes other sessions.
+
+### 1.1 Browser-to-API proxy
+
+AD-06 fixes one public origin, so the browser never addresses the API host. `frontend/web/app/api/v1/[...path]/route.ts` forwards `/api/v1/**` to `BACKEND_URL` and enforces the boundary:
+
+| Control | Behaviour |
+|---|---|
+| Target | The upstream origin is fixed by `BACKEND_URL` (server-only; never a `NEXT_PUBLIC_*` value), so the API host is not in the client bundle |
+| Scope | Only the routers this app uses are forwarded: `auth`, `trains`, `holds`, `bookings`, `availability`, `payments`, `users`, `admin`, `dashboard`, `chats` |
+| Path | Each segment is re-encoded; empty, `.`, `..`, `/`, and `\` segments are refused, so a request cannot leave `/api/v1` or change the upstream path |
+| Gateway callbacks | `/api/v1/success`, `/fail`, `/cancel`, and `/ipn` are deliberately **not** proxied: SSLCommerz posts them to the API host and must not find a second endpoint here |
+| State-changing requests | `Origin` and `Sec-Fetch-Site` are compared with the request's own host; a cross-site write is refused with a `403` problem before Express sees it |
+| Cookies | `Set-Cookie` is passed through per value with any `Domain` attribute removed, so the session cookie stays host-only for the app and multiple cookies survive |
+| Response | Status, content type, and SSE streaming are preserved (the assistant token stream is not buffered); hop-by-hop, `content-encoding`, and `content-length` are dropped because `fetch` already decoded the body; multiple `Set-Cookie` values are kept |
+| Failure | An unreachable API becomes a `503` `upstream_unavailable` problem; the proxy never falls back to a direct browser-to-API call |
+
+Consequences: the API's own `Origin` check and `SameSite` policy now see the origin the browser actually used, and the per-IP limiter still sees the client address because `X-Forwarded-For` is forwarded (Next fills it from the socket when the platform does not). In production `BETTER_AUTH_URL` should be the public app origin, because that is where `/api/v1/auth` is now served; `FRONTEND_ORIGIN` remains the trusted origin for Better Auth's origin check.
 
 ---
 
@@ -195,6 +214,7 @@ third-party merchant onboarding activities.
 | Secrets list | Database URI, SSLCommerz `store_id`/`store_passwd`, email provider credentials, session signing material, gateway webhook signing keys | `07`, `10` |
 | TLS | TLS 1.2 or above required between client, backend, and gateway | SSLCommerz docs, `07`, NFR-08 |
 | Rotation | Documented rotation procedure for gateway credentials and email provider key | `07` |
+| Frontend proxy target | `frontend/web` reads `BACKEND_URL` on the server as the egress target for `/api/v1/**`; the browser bundle names no API origin | AD-06, `07` §6.1 |
 
 **Plan:**
 
@@ -202,6 +222,7 @@ third-party merchant onboarding activities.
 2. Configuration additions go through environment variables validated at startup.
 3. The process connects to the database and creates the unique indexes before it listens; a failure there exits non-zero, because the indexes are the concurrency guarantee for seat occupancy and payment attempts.
 4. Every `process.env` read in the backend goes through the validated module, so a configuration rule cannot be bypassed by a later direct read.
+5. The frontend has no `NEXT_PUBLIC_*` API variable: the API origin is server-side configuration, so it is neither disclosed nor trusted by the browser, and the bundle cannot be repointed by a build-time value.
 
 ---
 
@@ -264,6 +285,18 @@ Verified against the SSLCommerz official developer documentation (v4, sandbox an
   code path may mark a booking `Confirmed` from that client state.
 - The price is never read from the client; the server computes and snapshots it.
 - Only a server-side validated gateway response may transition a booking to `Confirmed`.
+- The result page renders `GET /api/v1/payments/status/:reference` for the signed-in owner. The
+  `payment` value that the gateway redirect adds is display-only and is **ignored**, so a forged
+  `/payment/result?payment=success&booking=RM-XXXXXX` link cannot make the genuine domain claim a
+  confirmation.
+- An unauthenticated view, an unknown reference, and another passenger's reference all produce the
+  same neutral result; the page never reveals whether a reference exists.
+- A captured payment on a booking that is not confirmed is reported as received-but-unconfirmed,
+  with no refund promise, because DQ-15 is still open.
+- The checkout address returned by `POST /api/v1/payments/init` is validated before the browser
+  navigates to it: `https` only, no credentials in the URL, no non-default port, and the host must
+  be `sslcommerz.com` or a subdomain of it. The redirect target is where the passenger types card
+  details, so it is the last value that can be refused before a card form is shown.
 
 ---
 
@@ -381,7 +414,7 @@ Verified against the SSLCommerz official developer documentation (v4, sandbox an
 | Retention | CP-13/CP-14; redaction after retention | DQ-26, NFR-11 |
 | Personal data | No personal data in logs beyond internal record ids | NFR-23, `07` |
 | API responses | `nosniff`, framing denied, strict CSP, `no-store`, `x-powered-by` off, HSTS over TLS only | NFR-08, `07` |
-| Frontend responses | Next.js sends a CSP (`frame-ancestors 'none'`, `connect-src` limited to the app and API origins), `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `COOP`, `x-powered-by` off, and HSTS in production only | NFR-08, `07` §821 |
+| Frontend responses | Next.js sends a CSP (`frame-ancestors 'none'`, `connect-src 'self'` only, because the browser never calls the API host directly), `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `COOP`, `x-powered-by` off, and HSTS in production only | NFR-08, `07` §821 |
 
 **Plan:**
 
@@ -496,3 +529,5 @@ or `refunds.failure`) rather than trusted.
 | 0.6 | 2026-12-14 | The late-success path no longer hides captured money. A verified success after the hold is gone sets the attempt `Captured` with `capturedAmountMinor`, records `lateSuccess.outcome: pending` (the previous `not_confirmed` was not one of the documented values) instead of leaving it `Verified`, and writes a `payment.late_success` audit entry with amount, reference and seat state. `bookings.paid` is now only repaired for a `Confirmed` booking, because 08 line 1145 ties it to that state. No refund is issued yet: DQ-15 decides honour vs refund vs re-accommodate and is still open | Security Architect |
 | 0.7 | 2026-12-14 | Environment validation and response hardening are now enforced, per §7. `backend/src/config/env.ts` Zod-validates the environment and exits non-zero on a bad value, every `process.env` read goes through it, `BETTER_AUTH_SECRET` must be at least 32 characters, gateway credentials must be set as a pair, `SSLCOMMERZ_VALIDATION_URL` is refused in production, and a production deploy must set `FRONTEND_ORIGIN`, `BETTER_AUTH_URL` and a public backend origin. `TRUST_PROXY` is validated and never a bare `true`, so `req.ip` (and with it the per-IP hold limit and audit IP hashes) cannot be spoofed through `X-Forwarded-For`; an unset value still logs a production warning. The API also sends `nosniff`, `X-Frame-Options: DENY`, a strict CSP, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store` and HSTS over TLS, drops `x-powered-by`, answers unknown routes with `problem+json` instead of Express's HTML page, and refuses to listen until the database and its unique indexes are ready | Security Architect |
 | 0.8 | 2026-12-14 | The HTML surface now carries the headers the API already had. `frontend/web/next.config.ts` sets `poweredByHeader: false` and a `headers()` entry for every route: CSP, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `COOP`, and HSTS only in production. `connect-src` names the configured API origin because the browser calls it directly; it becomes `'self'` once the API proxy lands. `script-src`/`style-src` keep `'unsafe-inline'` because Next streams the RSC payload as inline scripts and Base UI/motion set inline styles; a nonce-based policy is recorded as an open option because it forces every page to be dynamically rendered (Next CSP guide) | Security Architect |
+| 0.9 | 2026-12-14 | The frontend now matches AD-06 instead of the rejected separate-API-subdomain alternative. `frontend/web/app/api/v1/[...path]/route.ts` forwards `/api/v1/**` to `BACKEND_URL`, so the session cookie is first-party and the signed-in area no longer depends on a cookie that only worked because dev shares `localhost`. The proxy forwards only the routers this app calls, refuses dot segments and non-`/api/v1` targets, refuses cross-site state-changing requests via `Origin`/`Sec-Fetch-Site`, strips `Domain` from `Set-Cookie`, preserves SSE streaming, and answers `503` `upstream_unavailable` problem+json when the API is unreachable. Client modules and `auth-client` now use relative `/api/v1` paths, so `NEXT_PUBLIC_BACKEND_URL` is gone, the browser bundle names no API origin, and the CSP `connect-src` is `'self'` (§1.1, §7, §15) | Security Architect |
+| 0.10 | 2026-12-14 | §9.3 is now enforced in the passenger UI. The payment result page (`frontend/web/app/(public-route)/payment/result/page.tsx`) no longer reads `?payment=`; it renders `GET /api/v1/payments/status/:reference` for the signed-in owner through `lib/payments/server.ts`, maps 401 to a sign-in prompt and 403/404 to one neutral answer, and derives the message from booking and payment state (confirmed, cancelled, late capture, declined, pending, no payment). A captured payment on a booking that is not confirmed now says only that money was received and the booking is unconfirmed, because DQ-15 is open. The checkout redirect target is validated by `lib/payments/checkout.ts` before `window.location.assign`: `https` only, no credentials, default port only, host limited to `sslcommerz.com` and its subdomains | Security Architect |

@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { formatDate } from "@/lib/format"
 import { genderLabel, type Gender } from "@/lib/booking/draft"
 import { initPayment } from "@/lib/payments/api"
+import { safeCheckoutUrl } from "@/lib/payments/checkout"
 import { formatMoneyMinor } from "@/lib/seats/format"
 import type { SeatHold } from "@/lib/seats/types"
 import type { Train } from "@/lib/trains/types"
@@ -55,7 +56,18 @@ export function ReviewBooking({ train, hold }: ReviewBookingProps) {
 
     try {
       const payment = await initPayment(hold.reference)
-      window.location.assign(payment.checkoutUrl)
+      // The destination is chosen by the API, and this is where the passenger
+      // types card details, so the address is checked instead of trusted.
+      const checkoutUrl = safeCheckoutUrl(payment.checkoutUrl)
+
+      if (!checkoutUrl) {
+        setPaymentError(
+          "The payment service returned an address this site does not recognise. Nothing was charged here; please try again."
+        )
+        return
+      }
+
+      window.location.assign(checkoutUrl)
     } catch (error) {
       setPaymentError(
         error instanceof Error

@@ -4,6 +4,16 @@ import Link from "next/link"
 import { Check, Circle, Clock, TriangleAlert } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import {
+  normalizeReference,
+  outcomeFor,
+  resultHref,
+  type PaymentOutcome,
+} from "@/lib/payments/result"
+import {
+  loadPaymentStatus,
+  type PaymentStatusResult,
+} from "@/lib/payments/server"
 import { cn } from "@/lib/utils"
 
 export const metadata: Metadata = {
@@ -12,15 +22,11 @@ export const metadata: Metadata = {
     "What happened with your railway ticket payment, and what to do next.",
 }
 
-type PaymentOutcome =
-  | "success"
-  | "already_confirmed"
-  | "declined"
-  | "pending"
-  | "late_success"
-  | "mismatch"
-  | "ignored"
-  | "unknown"
+/**
+ * Every result must be settled per request: the answer depends on the caller's
+ * session, and a cached payment page would show one passenger another's state.
+ */
+export const dynamic = "force-dynamic"
 
 type PaymentCopy = {
   title: string
@@ -29,54 +35,70 @@ type PaymentCopy = {
   action: { href: string; label: string }
 }
 
+const TICKETS_HREF = "/dashboard/passenger/tickets"
+const BOOKINGS_HREF = "/dashboard/passenger/bookings"
+
+/**
+ * Copy is written from what the server said, never from the query string.
+ *
+ * `late_capture` deliberately states only the facts: money was captured and the
+ * booking is not confirmed. The disposition (honour, refund, re-accommodate) is
+ * open as DQ-15, so the page must not promise a refund or a seat.
+ */
 const COPY: Record<PaymentOutcome, PaymentCopy> = {
-  success: {
+  confirmed: {
     title: "Payment confirmed",
-    body: "Your payment was verified. Your booking is now confirmed.",
+    body: "Your payment was verified and this booking is confirmed. Your ticket is in your account.",
     tone: "success",
-    action: { href: "/search", label: "Book another ticket" },
+    action: { href: TICKETS_HREF, label: "View your ticket" },
   },
-  already_confirmed: {
-    title: "Payment confirmed",
-    body: "This payment was already confirmed, so your booking is still confirmed.",
-    tone: "success",
-    action: { href: "/search", label: "Book another ticket" },
+  cancelled: {
+    title: "This booking was cancelled",
+    body: "The booking is no longer active. Cancellation and refund details are shown with the booking in your account.",
+    tone: "warning",
+    action: { href: BOOKINGS_HREF, label: "View your bookings" },
+  },
+  late_capture: {
+    title: "Payment received — booking not confirmed",
+    body: "We received your payment, but this booking could not be confirmed because its seats were no longer held. Please do not pay again. Our team reviews these payments and will contact you, so keep your booking reference.",
+    tone: "warning",
+    action: { href: "/help", label: "Get help" },
   },
   declined: {
     title: "Payment not completed",
-    body: "The payment was cancelled or failed. No ticket was issued and the held seats were released.",
+    body: "The payment failed or was cancelled. No ticket was issued, and the held seats were released.",
     tone: "danger",
     action: { href: "/search", label: "Try again" },
   },
   pending: {
     title: "Payment pending",
-    body: "The payment is still waiting for gateway confirmation. We will show the final result here.",
+    body: "The gateway has not confirmed this payment yet. Nothing is ticketed until it does, so check again in a moment.",
     tone: "info",
-    action: { href: "/search", label: "Back to booking" },
+    action: { href: "/search", label: "Check again" },
   },
-  late_success: {
-    title: "Hold no longer active",
-    body: "The payment was valid, but the seat hold expired before we could confirm the booking.",
-    tone: "warning",
-    action: { href: "/search", label: "Choose seats again" },
+  no_payment: {
+    title: "No payment recorded",
+    body: "We have no payment for this booking, so there is nothing to confirm.",
+    tone: "info",
+    action: { href: "/search", label: "Start a new booking" },
   },
-  mismatch: {
-    title: "Payment not confirmed",
-    body: "The amount sent to the payment gateway did not match your booking, so nothing was charged or confirmed.",
-    tone: "warning",
-    action: { href: "/search", label: "Back to booking" },
-  },
-  ignored: {
+  missing: {
     title: "Payment not found",
-    body: "We could not find this payment, so nothing was confirmed.",
-    tone: "danger",
-    action: { href: "/search", label: "Start a new payment" },
-  },
-  unknown: {
-    title: "Payment result unknown",
-    body: "We could not read this payment result.",
+    body: "We could not match this result to a payment on your account. Nothing is confirmed here.",
     tone: "info",
-    action: { href: "/search", label: "Back to booking" },
+    action: { href: BOOKINGS_HREF, label: "View your bookings" },
+  },
+  signed_out: {
+    title: "Sign in to see this payment",
+    body: "Payment results are shown only to the account that made the booking. Sign in again to see this one.",
+    tone: "info",
+    action: { href: "/login", label: "Sign in" },
+  },
+  unavailable: {
+    title: "Payment result unavailable",
+    body: "We could not load the payment result right now. This page neither confirms nor cancels anything, so check your bookings before paying again.",
+    tone: "warning",
+    action: { href: BOOKINGS_HREF, label: "View your bookings" },
   },
 }
 
@@ -98,25 +120,94 @@ const OUTCOME_ICONS: Record<
   PaymentOutcome,
   ComponentType<{ className?: string }>
 > = {
-  success: Check,
-  already_confirmed: Check,
+  confirmed: Check,
+  cancelled: TriangleAlert,
+  late_capture: TriangleAlert,
   declined: TriangleAlert,
-  ignored: TriangleAlert,
   pending: Clock,
-  late_success: TriangleAlert,
-  mismatch: TriangleAlert,
-  unknown: Circle,
+  no_payment: Circle,
+  missing: Circle,
+  signed_out: Circle,
+  unavailable: TriangleAlert,
 }
 
+type PaymentResultView = {
+  outcome: PaymentOutcome
+  action: PaymentCopy["action"]
+  /** Rendered only when the API confirmed the reference belongs to this account. */
+  bookingReference: string | null
+}
+
+function describe(
+  result: PaymentStatusResult,
+  reference: string | null
+): PaymentResultView {
+  if (result.kind === "signed_out") {
+    const next = encodeURIComponent(resultHref(reference))
+    return {
+      outcome: "signed_out",
+      action: { href: `/login?next=${next}`, label: "Sign in" },
+      bookingReference: null,
+    }
+  }
+
+  if (result.kind === "not_found") {
+    return {
+      outcome: "missing",
+      action: COPY.missing.action,
+      bookingReference: null,
+    }
+  }
+
+  if (result.kind === "unavailable") {
+    return {
+      outcome: "unavailable",
+      action: { href: resultHref(reference), label: "Try again" },
+      bookingReference: null,
+    }
+  }
+
+  const outcome = outcomeFor(result.status)
+
+  return {
+    outcome,
+    action:
+      outcome === "pending"
+        ? {
+            href: resultHref(result.status.bookingReference),
+            label: "Check again",
+          }
+        : COPY[outcome].action,
+    bookingReference: result.status.bookingReference,
+  }
+}
+
+/**
+ * Payment result page.
+ *
+ * `proxy.ts` does not guard this route: a passenger can arrive here with an
+ * expired session, and the page still has to say something true. The
+ * `payment` query value the gateway redirect adds is ignored on purpose; the
+ * state comes from `GET /api/v1/payments/status/:reference`, which answers only
+ * for the signed-in owner.
+ */
 export default async function PaymentResultPage({
   searchParams,
 }: {
-  searchParams: Promise<{ payment?: string; booking?: string }>
+  searchParams: Promise<{
+    payment?: string | string[]
+    booking?: string | string[]
+  }>
 }) {
   const params = await searchParams
-  const outcome = (params.payment ?? "unknown") as PaymentOutcome
-  const copy = COPY[outcome] ?? COPY.unknown
-  const Icon = OUTCOME_ICONS[outcome] ?? OUTCOME_ICONS.unknown
+  const reference = normalizeReference(params.booking)
+  const result = reference
+    ? await loadPaymentStatus(reference)
+    : ({ kind: "not_found" } as const)
+
+  const { outcome, action, bookingReference } = describe(result, reference)
+  const copy = COPY[outcome]
+  const Icon = OUTCOME_ICONS[outcome]
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-10 sm:px-6">
@@ -138,17 +229,17 @@ export default async function PaymentResultPage({
           {copy.body}
         </p>
 
-        {params.booking ? (
+        {bookingReference ? (
           <p className="font-label text-label-md text-muted-foreground">
-            Booking {params.booking}
+            Booking {bookingReference}
           </p>
         ) : null}
 
         <Button
           className="h-11 rounded-md px-5"
-          render={<Link href={copy.action.href} />}
+          render={<Link href={action.href} />}
         >
-          {copy.action.label}
+          {action.label}
         </Button>
       </section>
     </main>

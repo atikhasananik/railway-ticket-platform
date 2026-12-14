@@ -18,36 +18,19 @@ const passengerRedirects = [
 const isDev = process.env.NODE_ENV === "development"
 
 /**
- * The browser calls the Express API directly (`lib/auth-client.ts`,
- * `lib/*\/api.ts`), so `connect-src` has to name that origin. Once the API is
- * called through a same-origin Next route instead, this becomes `'self'`.
- */
-function apiOrigin(): string {
-  const configured = process.env.NEXT_PUBLIC_BACKEND_URL
-
-  if (!isDev && !configured) {
-    console.warn(
-      "[config] NEXT_PUBLIC_BACKEND_URL is not set; the CSP will only allow the localhost API origin."
-    )
-  }
-
-  try {
-    return new URL(configured ?? "http://localhost:5000").origin
-  } catch {
-    return "http://localhost:5000"
-  }
-}
-
-/**
  * Content Security Policy for an App Router application.
+ *
+ * `connect-src 'self'` is enough because the browser never calls the API
+ * directly: `/api/v1/**` is a same-origin route handler that forwards to
+ * Express (`app/api/v1/[...path]/route.ts`).
  *
  * `script-src 'unsafe-inline'` is required because React streams the RSC
  * payload as inline scripts. Removing it means nonce-based CSP, which forces
  * every page to be dynamically rendered (Next's CSP guide), so that is a
  * separate decision rather than a silent change. What this policy still
  * blocks: scripts and styles from other origins, framing, form hijacking,
- * `<base>` rewriting, plugins, and any connection to an origin other than this
- * app and the API.
+ * `<base>` rewriting, plugins, and any connection to, or exfiltration towards,
+ * a third-party origin.
  */
 function contentSecurityPolicy(): string {
   return [
@@ -57,7 +40,7 @@ function contentSecurityPolicy(): string {
     "img-src 'self' blob: data:",
     "font-src 'self' data:",
     // `ws:`/`wss:` are the dev-server HMR socket.
-    `connect-src 'self' ${apiOrigin()}${isDev ? " ws: wss:" : ""}`,
+    `connect-src 'self'${isDev ? " ws: wss:" : ""}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

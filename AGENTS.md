@@ -45,7 +45,8 @@ Both apps currently typecheck clean. Never claim tests pass — there are none.
   tokens are not applied yet. Do not build dark-mode UI.
 - Design reference pack: `frontend/web/designReference/stitch_railway_booking_system_stitch_pack/`.
   Authority stays `docs/design/design-system.md` and `screen-specification.md`.
-- No API proxy yet (`next.config.ts` is empty); add a server-side proxy before calling the backend.
+- The browser calls the API only through the same-origin proxy at `app/api/v1/[...path]/route.ts`
+  (`/api/v1/**` → `BACKEND_URL`). Keep client calls relative; there is no `NEXT_PUBLIC_*` API origin.
 
 ## Docs and design baseline (`docs/`)
 - Numbered baseline: `requirements/01`–`02`, `architecture/07` + `12`, `database/08`, `api/09`,

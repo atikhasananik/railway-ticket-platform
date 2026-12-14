@@ -1,17 +1,15 @@
+/**
+ * The API, reached through this app's same-origin proxy
+ * (`app/api/v1/[...path]/route.ts`). The session cookie is first-party, so the
+ * browser sends it without any cross-origin configuration.
+ */
+
 import type {
   Train,
   TrainCreateInput,
   TrainCreateMeta,
   TrainUpdate,
 } from "./types"
-
-/**
- * The Express backend. The browser calls it directly; `backend/src/app.ts`
- * allows this frontend origin through CORS, and `credentials: "include"`
- * sends the login cookie.
- */
-const backendUrl =
-  process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:5000"
 
 /** Reads the error message from an RFC 7807 response. */
 async function errorMessage(response: Response, fallback: string) {
@@ -30,9 +28,8 @@ async function errorMessage(response: Response, fallback: string) {
 
 /** Lists the trains from the Express API (09 §5). */
 export async function fetchTrains(): Promise<Train[]> {
-  const response = await fetch(`${backendUrl}/api/v1/trains`, {
+  const response = await fetch("/api/v1/trains", {
     headers: { accept: "application/json" },
-    credentials: "include",
     cache: "no-store",
   })
 
@@ -48,13 +45,12 @@ export async function fetchTrains(): Promise<Train[]> {
 export async function createTrain(
   input: TrainCreateInput
 ): Promise<{ train: Train; meta: TrainCreateMeta | null }> {
-  const response = await fetch(`${backendUrl}/api/v1/trains`, {
+  const response = await fetch("/api/v1/trains", {
     method: "POST",
     headers: {
       accept: "application/json",
       "content-type": "application/json",
     },
-    credentials: "include",
     body: JSON.stringify(input),
     cache: "no-store",
   })
@@ -79,19 +75,15 @@ export async function updateTrain(
   id: string,
   patch: TrainUpdate
 ): Promise<Train> {
-  const response = await fetch(
-    `${backendUrl}/api/v1/trains/${encodeURIComponent(id)}`,
-    {
-      method: "PATCH",
-      headers: {
-        accept: "application/json",
-        "content-type": "application/json",
-      },
-      credentials: "include",
-      body: JSON.stringify(patch),
-      cache: "no-store",
-    }
-  )
+  const response = await fetch(`/api/v1/trains/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: {
+      accept: "application/json",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify(patch),
+    cache: "no-store",
+  })
 
   if (!response.ok) {
     throw new Error(await errorMessage(response, "Could not save the train."))
@@ -107,15 +99,11 @@ export async function updateTrain(
 
 /** Deletes a train from the Express API (09 §5), keyed by `_id`. */
 export async function deleteTrain(id: string): Promise<void> {
-  const response = await fetch(
-    `${backendUrl}/api/v1/trains/${encodeURIComponent(id)}`,
-    {
-      method: "DELETE",
-      headers: { accept: "application/json" },
-      credentials: "include",
-      cache: "no-store",
-    }
-  )
+  const response = await fetch(`/api/v1/trains/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: { accept: "application/json" },
+    cache: "no-store",
+  })
 
   if (!response.ok) {
     throw new Error(await errorMessage(response, "Could not delete the train."))

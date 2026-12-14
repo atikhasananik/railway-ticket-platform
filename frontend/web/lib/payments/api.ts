@@ -1,5 +1,8 @@
-const backendUrl =
-  process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:5000"
+/**
+ * The API, reached through this app's same-origin proxy
+ * (`app/api/v1/[...path]/route.ts`). The session cookie is first-party, so the
+ * browser sends it without any cross-origin configuration.
+ */
 
 export type PaymentInit = {
   /** Public booking id, for example `RM-ABC123`. */
@@ -23,13 +26,12 @@ type ProblemBody = {
 export async function initPayment(
   bookingReference: string
 ): Promise<PaymentInit> {
-  const response = await fetch(`${backendUrl}/api/v1/payments/init`, {
+  const response = await fetch("/api/v1/payments/init", {
     method: "POST",
     headers: {
       accept: "application/json",
       "content-type": "application/json",
     },
-    credentials: "include",
     cache: "no-store",
     body: JSON.stringify({ bookingReference }),
   })

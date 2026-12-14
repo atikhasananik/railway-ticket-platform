@@ -1,13 +1,11 @@
+/**
+ * The API, reached through this app's same-origin proxy
+ * (`app/api/v1/[...path]/route.ts`). The session cookie is first-party, so the
+ * browser sends it without any cross-origin configuration.
+ */
+
 import { readChatStream } from "@/lib/chat/stream"
 import type { ChatMessage, ChatStreamEvent } from "@/lib/chat/types"
-
-/**
- * The Express backend. The browser calls it directly; `backend/src/app.ts`
- * allows this frontend origin through CORS, and `credentials: "include"`
- * sends the Better Auth session cookie.
- */
-const backendUrl =
-  process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:5000"
 
 type ChatTurn = Pick<ChatMessage, "role" | "content">
 
@@ -27,14 +25,13 @@ export async function* streamChatReply(
 ): AsyncGenerator<ChatStreamEvent> {
   let response: Response
   try {
-    response = await fetch(`${backendUrl}/api/v1/chats`, {
+    response = await fetch("/api/v1/chats", {
       method: "POST",
       headers: {
         accept: "text/event-stream",
         "content-type": "application/json",
       },
       body: JSON.stringify({ messages }),
-      credentials: "include",
       cache: "no-store",
       signal,
     })

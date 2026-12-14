@@ -1,3 +1,9 @@
+/**
+ * The API, reached through this app's same-origin proxy
+ * (`app/api/v1/[...path]/route.ts`). The session cookie is first-party, so the
+ * browser sends it without any cross-origin configuration.
+ */
+
 import { buildBookingsQuery } from "./query"
 import type {
   BookingFilters,
@@ -5,14 +11,6 @@ import type {
   CancelBookingResult,
   CancellationPreviewResult,
 } from "./types"
-
-/**
- * The Express backend. The browser calls it directly; `backend/src/app.ts`
- * allows this frontend origin through CORS, and `credentials: "include"`
- * sends the login cookie.
- */
-const backendUrl =
-  process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:5000"
 
 /**
  * Reads the message from an RFC 7807 response. A field-level message is more
@@ -34,10 +32,9 @@ export async function fetchBookingsPage(
   cursor?: string
 ): Promise<BookingsPage> {
   const response = await fetch(
-    `${backendUrl}/api/v1/bookings?${buildBookingsQuery(filters, cursor)}`,
+    `/api/v1/bookings?${buildBookingsQuery(filters, cursor)}`,
     {
       headers: { accept: "application/json" },
-      credentials: "include",
       cache: "no-store",
     }
   )
@@ -57,10 +54,9 @@ export async function fetchCancellationPreview(
   reference: string
 ): Promise<CancellationPreviewResult> {
   const response = await fetch(
-    `${backendUrl}/api/v1/bookings/${encodeURIComponent(reference)}/cancel-preview`,
+    `/api/v1/bookings/${encodeURIComponent(reference)}/cancel-preview`,
     {
       headers: { accept: "application/json" },
-      credentials: "include",
       cache: "no-store",
     }
   )
@@ -85,14 +81,13 @@ export async function cancelBooking(
   reason: string
 ): Promise<CancelBookingResult> {
   const response = await fetch(
-    `${backendUrl}/api/v1/bookings/${encodeURIComponent(reference)}/cancel`,
+    `/api/v1/bookings/${encodeURIComponent(reference)}/cancel`,
     {
       method: "POST",
       headers: {
         accept: "application/json",
         "content-type": "application/json",
       },
-      credentials: "include",
       cache: "no-store",
       body: JSON.stringify({ reason }),
     }

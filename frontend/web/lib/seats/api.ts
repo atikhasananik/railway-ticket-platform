@@ -1,12 +1,10 @@
-import type { SeatHold, SeatsError, TrainComposition } from "./types"
-
 /**
- * The Express API. The browser calls it directly; the backend allows this
- * origin through CORS and `credentials: "include"` attaches the session
- * cookie set by the auth proxy.
+ * The API, reached through this app's same-origin proxy
+ * (`app/api/v1/[...path]/route.ts`). The session cookie is first-party, so the
+ * browser sends it without any cross-origin configuration.
  */
-const backendUrl =
-  process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:5000"
+
+import type { SeatHold, SeatsError, TrainComposition } from "./types"
 
 /** An RFC 7807 failure with the fields the seat UI needs to react to. */
 export class SeatApiError extends Error {
@@ -50,14 +48,13 @@ async function request<T>(
   init: RequestInit = {},
   fallback = "The seat service rejected the request."
 ): Promise<T> {
-  const response = await fetch(`${backendUrl}${path}`, {
+  const response = await fetch(path, {
     ...init,
     headers: {
       accept: "application/json",
       ...(init.body ? { "content-type": "application/json" } : {}),
       ...(init.headers ?? {}),
     },
-    credentials: "include",
     cache: "no-store",
   })
 

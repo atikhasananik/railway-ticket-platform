@@ -1,3 +1,9 @@
+/**
+ * The API, reached through this app's same-origin proxy
+ * (`app/api/v1/[...path]/route.ts`). The session cookie is first-party, so the
+ * browser sends it without any cross-origin configuration.
+ */
+
 import { buildUsersQuery } from "./query"
 import type {
   AssignableUserStatus,
@@ -6,14 +12,6 @@ import type {
   UserRole,
   UsersPage,
 } from "./types"
-
-/**
- * The Express backend. The browser calls it directly; `backend/src/app.ts`
- * allows this frontend origin through CORS, and `credentials: "include"`
- * sends the login cookie.
- */
-const backendUrl =
-  process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:5000"
 
 /** Reads the error message from an RFC 7807 response. */
 async function errorMessage(response: Response, fallback: string) {
@@ -26,10 +24,9 @@ export async function fetchUsersPage(
   cursor?: string
 ): Promise<UsersPage> {
   const response = await fetch(
-    `${backendUrl}/api/v1/admin/users?${buildUsersQuery(filters, cursor)}`,
+    `/api/v1/admin/users?${buildUsersQuery(filters, cursor)}`,
     {
       headers: { accept: "application/json" },
-      credentials: "include",
       cache: "no-store",
     }
   )
@@ -48,14 +45,13 @@ async function updateUser(
   value: string
 ): Promise<UpdatedUser> {
   const response = await fetch(
-    `${backendUrl}/api/v1/admin/users/${encodeURIComponent(userId)}/${field}`,
+    `/api/v1/admin/users/${encodeURIComponent(userId)}/${field}`,
     {
       method: "PATCH",
       headers: {
         accept: "application/json",
         "content-type": "application/json",
       },
-      credentials: "include",
       body: JSON.stringify({ [field]: value }),
       cache: "no-store",
     }
