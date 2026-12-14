@@ -39,10 +39,29 @@ const notoBengali = Noto_Sans_Bengali({
   variable: "--font-noto-bengali",
 })
 
+/**
+ * Absolute URL for every relative metadata value. `metadataBase` is required by
+ * Next for the generated `og:image`/`twitter:image` URLs: without it the build
+ * falls back to `localhost`, which is what a shared link would show.
+ *
+ * `SITE_URL` is the public origin of this app (not the API). It is read here and
+ * nowhere else; it is not a `NEXT_PUBLIC_*` value, so it never enters the bundle.
+ */
+const siteUrl = new URL(process.env.SITE_URL ?? "http://localhost:3000")
+
 export const metadata: Metadata = {
+  metadataBase: siteUrl,
   title: "Railway — Bangladesh Railway ticket booking",
   description:
     "Search trains, compare fares, and book Bangladesh Railway tickets with server-verified fares and digital tickets.",
+  openGraph: {
+    type: "website",
+    siteName: "Railway",
+    locale: "en_BD",
+  },
+  twitter: {
+    card: "summary_large_image",
+  },
 }
 
 /**
