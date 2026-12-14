@@ -329,13 +329,7 @@ export function ReviewBooking({ train, hold }: ReviewBookingProps) {
               <LockKeyhole aria-hidden="true" className="size-4" />
               {paying ? "Starting payment…" : "Confirm and pay"}
             </Button>
-            <p
-              id="review-pay-reason"
-              className="mt-3 text-center font-label text-label-sm text-muted-foreground"
-            >
-              Payment is not connected yet, so the hold cannot be confirmed.
-              Your seats stay held for the countdown above.
-            </p>
+           
 
             {paymentError ? (
               <p
