@@ -1,7 +1,7 @@
 # 10 — Security and Payment Plan
 
 **Project:** Railway Ticket Booking System (working title)
-**Document status:** Draft for review — version 0.7
+**Document status:** Draft for review — version 0.8
 **Date:** 2026-12-14
 **Prepared by:** Senior Application Security Engineer
 **Inputs:** `01-project-discovery.md`, `02-requirements.md` v0.3, `04-business-rules.md`, `05-workflows-and-edge-cases.md`, `06-ux-design.md`, `07-system-architecture.md` v0.2, `08-database-design.md` v0.1, `09-api-specification.md` v0.1
@@ -380,7 +380,8 @@ Verified against the SSLCommerz official developer documentation (v4, sandbox an
 | Encryption | TLS in transit; encryption at rest in Atlas | NFR-08, `07` |
 | Retention | CP-13/CP-14; redaction after retention | DQ-26, NFR-11 |
 | Personal data | No personal data in logs beyond internal record ids | NFR-23, `07` |
-| Responses | `nosniff`, framing denied, strict CSP, `no-store`, `x-powered-by` off, HSTS over TLS only | NFR-08, `07` |
+| API responses | `nosniff`, framing denied, strict CSP, `no-store`, `x-powered-by` off, HSTS over TLS only | NFR-08, `07` |
+| Frontend responses | Next.js sends a CSP (`frame-ancestors 'none'`, `connect-src` limited to the app and API origins), `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `COOP`, `x-powered-by` off, and HSTS in production only | NFR-08, `07` §821 |
 
 **Plan:**
 
@@ -494,3 +495,4 @@ or `refunds.failure`) rather than trusted.
 | 0.5 | 2026-12-13 | PY-05 is now implemented: a second server-validated capture for a booking that already has one is no longer swallowed. The attempt is recorded `Captured` with `payments.duplicateCapture` (detectedAt, gatewayTxnId, amountMinor) and the surplus is refunded through the normal refund path, linked via `duplicateCapture.refundId` | Security Architect |
 | 0.6 | 2026-12-14 | The late-success path no longer hides captured money. A verified success after the hold is gone sets the attempt `Captured` with `capturedAmountMinor`, records `lateSuccess.outcome: pending` (the previous `not_confirmed` was not one of the documented values) instead of leaving it `Verified`, and writes a `payment.late_success` audit entry with amount, reference and seat state. `bookings.paid` is now only repaired for a `Confirmed` booking, because 08 line 1145 ties it to that state. No refund is issued yet: DQ-15 decides honour vs refund vs re-accommodate and is still open | Security Architect |
 | 0.7 | 2026-12-14 | Environment validation and response hardening are now enforced, per §7. `backend/src/config/env.ts` Zod-validates the environment and exits non-zero on a bad value, every `process.env` read goes through it, `BETTER_AUTH_SECRET` must be at least 32 characters, gateway credentials must be set as a pair, `SSLCOMMERZ_VALIDATION_URL` is refused in production, and a production deploy must set `FRONTEND_ORIGIN`, `BETTER_AUTH_URL` and a public backend origin. `TRUST_PROXY` is validated and never a bare `true`, so `req.ip` (and with it the per-IP hold limit and audit IP hashes) cannot be spoofed through `X-Forwarded-For`; an unset value still logs a production warning. The API also sends `nosniff`, `X-Frame-Options: DENY`, a strict CSP, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store` and HSTS over TLS, drops `x-powered-by`, answers unknown routes with `problem+json` instead of Express's HTML page, and refuses to listen until the database and its unique indexes are ready | Security Architect |
+| 0.8 | 2026-12-14 | The HTML surface now carries the headers the API already had. `frontend/web/next.config.ts` sets `poweredByHeader: false` and a `headers()` entry for every route: CSP, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `COOP`, and HSTS only in production. `connect-src` names the configured API origin because the browser calls it directly; it becomes `'self'` once the API proxy lands. `script-src`/`style-src` keep `'unsafe-inline'` because Next streams the RSC payload as inline scripts and Base UI/motion set inline styles; a nonce-based policy is recorded as an open option because it forces every page to be dynamically rendered (Next CSP guide) | Security Architect |
