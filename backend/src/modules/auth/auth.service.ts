@@ -3,8 +3,9 @@ import { APIError, betterAuth } from "better-auth";
 import { ObjectId } from "mongodb";
 
 import { client, db } from "../../config/db.ts";
+import { env } from "../../config/env.ts";
 
-const frontendOrigin = process.env.FRONTEND_ORIGIN ?? "http://localhost:3000";
+const frontendOrigin = env.FRONTEND_ORIGIN;
 
 const objectIdPattern = /^[a-f0-9]{24}$/i;
 
@@ -42,9 +43,9 @@ async function rejectInactiveAccount(userId: unknown): Promise<void> {
  * from the client and can only be changed by an Admin through the users module.
  */
 export const auth = betterAuth({
-  baseURL: process.env.BETTER_AUTH_URL ?? "http://localhost:5000",
+  baseURL: env.BETTER_AUTH_URL,
   basePath: "/api/v1/auth",
-  secret: process.env.BETTER_AUTH_SECRET,
+  secret: env.BETTER_AUTH_SECRET,
   trustedOrigins: [frontendOrigin],
   database: mongodbAdapter(db, {
     client,

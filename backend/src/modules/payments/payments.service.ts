@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 
 import type { ObjectId, WithId } from "mongodb";
 
+import { publicBackendOrigin } from "../../config/env.ts";
 import type { SessionUser } from "../../lib/require-user.ts";
 import { bookings, type IBooking } from "../booking/booking.model.ts";
 import {
@@ -65,20 +66,12 @@ function isDuplicateKeyError(error: unknown): boolean {
 }
 
 /**
- * The gateway must call us on a public URL. Localhost is fine for sandbox
- * experiments but must be replaced with the deployed API origin later.
- *
- * `BACKEND_ORIGIN` is the name the environment file already uses; the older
- * `BACKEND_PUBLIC_URL` is still honoured first so an existing deployment does
- * not change behaviour.
+ * The gateway must call us on a public URL. The value is resolved once in
+ * `config/env.ts`, which refuses to start in production without it: a
+ * localhost callback would mean no IPN ever arrives.
  */
 function backendOrigin(): string {
-  const configured =
-    process.env.BACKEND_PUBLIC_URL ||
-    process.env.BACKEND_ORIGIN ||
-    "http://localhost:5000";
-
-  return configured.replace(/\/$/, "");
+  return publicBackendOrigin;
 }
 
 /** Public status shown to the passenger; never includes a Mongo `_id`. */

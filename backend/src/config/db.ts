@@ -1,24 +1,23 @@
-import { MongoClient } from 'mongodb';
-import "dotenv/config"
+import { MongoClient } from "mongodb";
 
-export const client = new MongoClient(process.env.MONGODB_URI as string);
+import { env } from "./env.ts";
 
-export async function connectToMongoDB() {
-  try {
-    await client.connect();
-    console.log("You successfully connected to MongoDB!");
-    return client;
-  } catch (err) {
-    console.dir(err);
-  }
+export const client = new MongoClient(env.MONGODB_URI);
+
+/**
+ * Connects on startup. A failure is thrown on purpose: the process must not
+ * keep serving requests with no database behind it, because every route would
+ * fail and a half-processed payment could stay unrecorded.
+ */
+export async function connectToMongoDB(): Promise<MongoClient> {
+  await client.connect();
+  console.log("[db] connected to MongoDB");
+  return client;
 }
 
-
-export const db = client.db('railwayDb')
-
-
+export const db = client.db("railwayDb");
 
 // Call this only when your application terminates
-export async function disconnectFromMongoDB() {
+export async function disconnectFromMongoDB(): Promise<void> {
   await client.close();
 }

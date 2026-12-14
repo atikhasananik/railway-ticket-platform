@@ -1,6 +1,7 @@
 import { GoogleGenAI, type Content } from "@google/genai";
 
 import { SYSTEM_INSTRUCTION } from "./chats.prompt.ts";
+import { env } from "../../config/env.ts";
 import type { ChatMessage } from "./chats.model.ts";
 
 /**
@@ -11,15 +12,13 @@ let client: GoogleGenAI | null = null;
 
 /** True only when both values the Gemini SDK needs are present. */
 export function isAssistantConfigured(): boolean {
-  return Boolean(
-    process.env.GEMINI_API_KEY?.trim() && process.env.GEMINI_AI_MODEL?.trim(),
-  );
+  return Boolean(env.GEMINI_API_KEY && env.GEMINI_AI_MODEL);
 }
 
 function getClient(): GoogleGenAI {
   if (client) return client;
 
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const apiKey = env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY is not configured");
   }
@@ -82,7 +81,7 @@ export async function* streamAssistantReply(
   messages: ChatMessage[],
   signal: AbortSignal,
 ): AsyncGenerator<string> {
-  const model = process.env.GEMINI_AI_MODEL?.trim();
+  const model = env.GEMINI_AI_MODEL;
   if (!model) {
     throw new Error("GEMINI_AI_MODEL is not configured");
   }

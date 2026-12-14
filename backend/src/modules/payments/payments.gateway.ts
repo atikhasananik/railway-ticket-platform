@@ -9,6 +9,7 @@
  */
 // @ts-expect-error sslcommerz-lts does not ship TypeScript declarations.
 import SSLCommerzPayment from "sslcommerz-lts";
+import { env } from "../../config/env.ts";
 
 /**
  * The fields we send when starting a checkout. Their names use snake_case
@@ -146,8 +147,8 @@ type SslCommerzClient = {
 
 /** Reads the gateway credentials once, so both calls use the same rules. */
 function createClient(): SslCommerzClient {
-  const storeId = process.env.SSLCOMMERZ_STORE_ID?.trim();
-  const storePassword = process.env.SSLCOMMERZ_STORE_PASSWORD?.trim();
+  const storeId = env.SSLCOMMERZ_STORE_ID;
+  const storePassword = env.SSLCOMMERZ_STORE_PASSWORD;
 
   if (!storeId || !storePassword) {
     throw new Error(
@@ -157,7 +158,7 @@ function createClient(): SslCommerzClient {
 
   // Sandbox and live use different gateways. Only the exact string "true"
   // switches to live, so a typo cannot accidentally charge real money.
-  const isLive = process.env.SSLCOMMERZ_STORE_IS_LIVE === "true";
+  const isLive = env.SSLCOMMERZ_STORE_IS_LIVE === "true";
   return new SSLCommerzPayment(storeId, storePassword, isLive);
 }
 
@@ -203,11 +204,10 @@ export async function validateCheckout(
   const sslcz = createClient();
   // `SSLCOMMERZ_VALIDATION_URL` is only used for local sandbox tests, where a
   // mock gateway can answer a validation. It is ignored in production.
+  // `env` already refuses to start in production when it is set, so this is
+  // only ever a local sandbox override.
   const validationUrl =
-    process.env.SSLCOMMERZ_VALIDATION_URL &&
-    process.env.NODE_ENV !== "production"
-      ? process.env.SSLCOMMERZ_VALIDATION_URL
-      : undefined;
+    env.NODE_ENV === "production" ? undefined : env.SSLCOMMERZ_VALIDATION_URL;
 
   const reply = (await sslcz.validate(
     { val_id: valId },

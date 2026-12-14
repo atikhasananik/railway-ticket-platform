@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 
+import { env } from "../../config/env.ts";
 import { sendProblem, sendValidationProblem } from "../../lib/problem.ts";
 import { requireUser } from "../../lib/require-user.ts";
 import {
@@ -127,10 +128,7 @@ function redirectToResult(
   response: Response,
   result: PaymentProcessResult,
 ): void {
-  const origin = (process.env.FRONTEND_ORIGIN ?? "http://localhost:3000").replace(
-    /\/$/,
-    "",
-  );
+  const origin = env.FRONTEND_ORIGIN.replace(/\/$/, "");
   const query = new URLSearchParams({ payment: outcomeQuery(result.outcome) });
 
   if (result.bookingReference) {

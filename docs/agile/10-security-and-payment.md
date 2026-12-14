@@ -1,7 +1,7 @@
 # 10 — Security and Payment Plan
 
 **Project:** Railway Ticket Booking System (working title)
-**Document status:** Draft for review — version 0.6
+**Document status:** Draft for review — version 0.7
 **Date:** 2026-12-14
 **Prepared by:** Senior Application Security Engineer
 **Inputs:** `01-project-discovery.md`, `02-requirements.md` v0.3, `04-business-rules.md`, `05-workflows-and-edge-cases.md`, `06-ux-design.md`, `07-system-architecture.md` v0.2, `08-database-design.md` v0.1, `09-api-specification.md` v0.1
@@ -152,6 +152,7 @@ third-party merchant onboarding activities.
 | Payment | Initiation and status checks bounded to prevent abuse loops | FR-22, NFR-22 |
 | Ticket | Re-send and retrieval bounded | FR-45, FR-57 |
 | Admin | Back-office endpoints bounded | FR-61 |
+| Client identity | `req.ip` is only the client when the proxy hop count is configured; `TRUST_PROXY=true` is rejected | NFR-22, `07` |
 
 **Plan:**
 
@@ -159,6 +160,7 @@ third-party merchant onboarding activities.
 2. Exceeding limits returns `429` with a `Retry-After` header and the `rate_limited` problem code.
 3. Limits are configurable behaviourally only through policy where a parameter exists; otherwise fixed by design.
 4. Seat-hold creation is throttled, because holds are free and expire quickly and would otherwise let a single source reserve the whole inventory in a loop; the implemented policy is per IP, provisional until a policy baseline exists.
+5. A per-IP policy is only as good as the address it keys on, so `trust proxy` is configured from a validated value: a hop count or proxy addresses, never a bare `true`, which would let a client choose its own `req.ip` and step around every limit.
 
 ---
 
@@ -186,6 +188,10 @@ third-party merchant onboarding activities.
 |---|---|---|
 | Secret storage | Platform-injected; never in repository | `07`, NFR-08 |
 | Startup validation | Zod-validated at startup; process refuses to start when required values are missing | `07` |
+| Session secret | `BETTER_AUTH_SECRET` is required and at least 32 characters | `07`, FR-10 |
+| Proxy trust | `TRUST_PROXY` accepts a hop count, `loopback`, or addresses; a bare `true` is refused, and an unset value is warned about in production | `07`, NFR-22 |
+| Callback origin | `BACKEND_PUBLIC_URL`/`BACKEND_ORIGIN` is required in production, so the gateway has a reachable IPN endpoint | `07`, FR-31 |
+| Sandbox overrides | `SSLCOMMERZ_VALIDATION_URL` is refused in production instead of being silently ignored | SSLCommerz docs |
 | Secrets list | Database URI, SSLCommerz `store_id`/`store_passwd`, email provider credentials, session signing material, gateway webhook signing keys | `07`, `10` |
 | TLS | TLS 1.2 or above required between client, backend, and gateway | SSLCommerz docs, `07`, NFR-08 |
 | Rotation | Documented rotation procedure for gateway credentials and email provider key | `07` |
@@ -194,6 +200,8 @@ third-party merchant onboarding activities.
 
 1. Secret values are never echoed, logged, or returned by API responses.
 2. Configuration additions go through environment variables validated at startup.
+3. The process connects to the database and creates the unique indexes before it listens; a failure there exits non-zero, because the indexes are the concurrency guarantee for seat occupancy and payment attempts.
+4. Every `process.env` read in the backend goes through the validated module, so a configuration rule cannot be bypassed by a later direct read.
 
 ---
 
@@ -372,6 +380,7 @@ Verified against the SSLCommerz official developer documentation (v4, sandbox an
 | Encryption | TLS in transit; encryption at rest in Atlas | NFR-08, `07` |
 | Retention | CP-13/CP-14; redaction after retention | DQ-26, NFR-11 |
 | Personal data | No personal data in logs beyond internal record ids | NFR-23, `07` |
+| Responses | `nosniff`, framing denied, strict CSP, `no-store`, `x-powered-by` off, HSTS over TLS only | NFR-08, `07` |
 
 **Plan:**
 
@@ -484,3 +493,4 @@ or `refunds.failure`) rather than trusted.
 | 0.4 | 2026-12-13 | Seat-hold creation (`POST /api/v1/holds`) is throttled with the same policy as `/register` (10 attempts per 60 seconds, per IP, `429` + `Retry-After`), so one source cannot reserve the whole inventory with free short-lived holds; the policy values are provisional until a `CP` baseline exists, and per-actor keying is not implemented yet | Security Architect |
 | 0.5 | 2026-12-13 | PY-05 is now implemented: a second server-validated capture for a booking that already has one is no longer swallowed. The attempt is recorded `Captured` with `payments.duplicateCapture` (detectedAt, gatewayTxnId, amountMinor) and the surplus is refunded through the normal refund path, linked via `duplicateCapture.refundId` | Security Architect |
 | 0.6 | 2026-12-14 | The late-success path no longer hides captured money. A verified success after the hold is gone sets the attempt `Captured` with `capturedAmountMinor`, records `lateSuccess.outcome: pending` (the previous `not_confirmed` was not one of the documented values) instead of leaving it `Verified`, and writes a `payment.late_success` audit entry with amount, reference and seat state. `bookings.paid` is now only repaired for a `Confirmed` booking, because 08 line 1145 ties it to that state. No refund is issued yet: DQ-15 decides honour vs refund vs re-accommodate and is still open | Security Architect |
+| 0.7 | 2026-12-14 | Environment validation and response hardening are now enforced, per §7. `backend/src/config/env.ts` Zod-validates the environment and exits non-zero on a bad value, every `process.env` read goes through it, `BETTER_AUTH_SECRET` must be at least 32 characters, gateway credentials must be set as a pair, `SSLCOMMERZ_VALIDATION_URL` is refused in production, and a production deploy must set `FRONTEND_ORIGIN`, `BETTER_AUTH_URL` and a public backend origin. `TRUST_PROXY` is validated and never a bare `true`, so `req.ip` (and with it the per-IP hold limit and audit IP hashes) cannot be spoofed through `X-Forwarded-For`; an unset value still logs a production warning. The API also sends `nosniff`, `X-Frame-Options: DENY`, a strict CSP, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store` and HSTS over TLS, drops `x-powered-by`, answers unknown routes with `problem+json` instead of Express's HTML page, and refuses to listen until the database and its unique indexes are ready | Security Architect |
