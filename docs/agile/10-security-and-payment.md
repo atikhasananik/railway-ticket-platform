@@ -1,8 +1,8 @@
 # 10 — Security and Payment Plan
 
 **Project:** Railway Ticket Booking System (working title)
-**Document status:** Draft for review — version 0.5
-**Date:** 2026-12-13
+**Document status:** Draft for review — version 0.6
+**Date:** 2026-12-14
 **Prepared by:** Senior Application Security Engineer
 **Inputs:** `01-project-discovery.md`, `02-requirements.md` v0.3, `04-business-rules.md`, `05-workflows-and-edge-cases.md`, `06-ux-design.md`, `07-system-architecture.md` v0.2, `08-database-design.md` v0.1, `09-api-specification.md` v0.1
 
@@ -332,7 +332,9 @@ Verified against the SSLCommerz official developer documentation (v4, sandbox an
 |---|---|---|
 | Event identity | `dedupeKey` = SHA-256 of canonical event fields; unique | `08`, FR-31 |
 | Retry semantics | Redelivery with `processedAt` null resumes; terminal outcomes set `processedAt`/`outcome` | `08`, §6.2 |
-| Late success | `lateSuccess` outcome recorded; honour/refund/reaccommodate per DQ-15 | `08`, FR-34, BR-25 |
+| Late success | `lateSuccess` recorded with `outcome: pending` while DQ-15 is open; the attempt becomes `Captured` with its captured amount | `08` §6.3, FR-34, BR-25 |
+| Late success alert | Audit entry `payment.late_success` carries amount, reference and seat state for the Operator role | 05 §12.1, 08 §6.3 |
+| Late success money | Nothing is confirmed and no ticket is issued; the money is recorded so it can never be retained silently | 05 §12.1 |
 | Duplicate capture | Surplus recorded in `payments.duplicateCapture`; refunded through normal path | FR-35, PY-05 |
 
 **Plan:**
@@ -481,3 +483,4 @@ or `refunds.failure`) rather than trusted.
 | 0.3 | 2026-12-13 | §11 is now enforced in the callback handler: a fail or cancel return without a `val_id` no longer changes booking or seat state, because it is not proof that the payment failed. An unproven decline leaves the attempt `Pending` and the hold expires on its TTL; only an Order-Validation-confirmed status releases seats or fails a booking. `tran_id` gained a random suffix so it is no longer derivable from the booking reference | Security Architect |
 | 0.4 | 2026-12-13 | Seat-hold creation (`POST /api/v1/holds`) is throttled with the same policy as `/register` (10 attempts per 60 seconds, per IP, `429` + `Retry-After`), so one source cannot reserve the whole inventory with free short-lived holds; the policy values are provisional until a `CP` baseline exists, and per-actor keying is not implemented yet | Security Architect |
 | 0.5 | 2026-12-13 | PY-05 is now implemented: a second server-validated capture for a booking that already has one is no longer swallowed. The attempt is recorded `Captured` with `payments.duplicateCapture` (detectedAt, gatewayTxnId, amountMinor) and the surplus is refunded through the normal refund path, linked via `duplicateCapture.refundId` | Security Architect |
+| 0.6 | 2026-12-14 | The late-success path no longer hides captured money. A verified success after the hold is gone sets the attempt `Captured` with `capturedAmountMinor`, records `lateSuccess.outcome: pending` (the previous `not_confirmed` was not one of the documented values) instead of leaving it `Verified`, and writes a `payment.late_success` audit entry with amount, reference and seat state. `bookings.paid` is now only repaired for a `Confirmed` booking, because 08 line 1145 ties it to that state. No refund is issued yet: DQ-15 decides honour vs refund vs re-accommodate and is still open | Security Architect |

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import type { ObjectId, WithId } from "mongodb";
 
+import { writeAuditEntry } from "../../lib/audit.ts";
 import {
   bookings,
   seatLegs,
@@ -134,6 +135,18 @@ export async function processPaymentResult(
   if (payment.state === "Captured") {
     // Older documents may predate the paid flag, so repair them on a replay.
     await markPaid(payment._id, booking._id);
+
+    // A capture that never produced a ticket (late success) must keep saying
+    // so: reporting it as confirmed would claim a ticket that does not exist.
+    if (payment.lateSuccess) {
+      return {
+        outcome: "late_success",
+        bookingReference: booking.reference,
+        detail:
+          "Payment was valid, but the seat hold was gone. The money is recorded and an Operator has to resolve it.",
+        retryLater: false,
+      };
+    }
 
     return {
       outcome: "already_confirmed",
@@ -303,30 +316,7 @@ async function confirmPayment(
   const confirmation = await confirmBooking(booking);
 
   if (confirmation === "late_success") {
-    await paymentsCollection.updateOne(
-      { _id: payment._id },
-      {
-        $set: {
-          state: "Verified",
-          active: false,
-          resolvedAt: now,
-          lateSuccess: {
-            detectedAt: now,
-            rule: "PY-06",
-            outcome: "not_confirmed",
-            decidedBy: "system",
-          },
-          updatedAt: now,
-        },
-      },
-    );
-
-    return {
-      outcome: "late_success",
-      bookingReference: booking.reference,
-      detail: "Payment was valid, but the seat hold was no longer active.",
-      retryLater: false,
-    };
+    return recordLateSuccess(payment, booking, evidence, valId);
   }
 
   if (confirmation === "seat_state_invalid") {
@@ -379,6 +369,124 @@ async function confirmPayment(
     detail: "Payment verified and booking confirmed.",
     retryLater: false,
   };
+}
+
+/**
+ * FR-34 / PY-06 (08 §6.3, 05 §12.1): a server-validated success that arrives
+ * after the hold is gone.
+ *
+ * The seats may already belong to another booking, so nothing is confirmed and
+ * no ticket is issued. The money is real, though, so it is never left
+ * unrecorded: the attempt becomes `Captured` with its captured amount,
+ * `lateSuccess` records that the DQ-15 disposition is still `pending`, and an
+ * audit entry gives the Operator role the amount, the reference and the seat
+ * state. DQ-15 decides honour vs refund vs re-accommodate; until it is decided
+ * nothing is refunded and nothing is retained silently.
+ */
+async function recordLateSuccess(
+  payment: WithId<IPayment>,
+  booking: WithId<IBooking>,
+  evidence: IPaymentValidation,
+  valId: string,
+): Promise<PaymentProcessResult> {
+  const now = new Date();
+  const amountMinor = payment.amountMinor;
+
+  // Record the exception once. `lateSuccess: null` matches both the null
+  // written at attempt creation and a missing field.
+  const recorded = await paymentsCollection.findOneAndUpdate(
+    { _id: payment._id, lateSuccess: null },
+    {
+      $set: {
+        state: "Captured",
+        active: false,
+        resolvedAt: now,
+        paid: true,
+        paidAt: now,
+        verifiedAt: now,
+        capturedAt: now,
+        capturedAmountMinor: amountMinor,
+        validationId: valId,
+        gatewayTxnId: evidence.gatewayTxnId,
+        validation: evidence,
+        failure: null,
+        // The documented outcome values are `honoured`, `refunded`,
+        // `reaccommodated` and `pending`; DQ-15 is open, so `pending` is the
+        // only value that does not invent a rule.
+        lateSuccess: {
+          detectedAt: now,
+          rule: "PY-06",
+          outcome: "pending",
+          decidedBy: "system",
+        },
+        updatedAt: now,
+      },
+    },
+    { returnDocument: "after" },
+  );
+
+  // A redelivered notification: the exception is already recorded, so do not
+  // raise a second exception or a second alert.
+  if (!recorded) {
+    return {
+      outcome: "late_success",
+      bookingReference: booking.reference,
+      detail: "Payment was valid, but the seat hold was no longer active.",
+      retryLater: false,
+    };
+  }
+
+  const seatStates = await seatStatesFor(booking._id);
+
+  // The audit entry is the alert: there is no notification module yet, so it
+  // is what the reconciliation/Operator view reads. A failure here must not
+  // turn a recorded capture into a 5xx that makes the gateway retry forever.
+  try {
+    await writeAuditEntry({
+      actor: { type: "system" },
+      action: "payment.late_success",
+      entityType: "payment",
+      entityId: payment._id,
+      after: {
+        state: "Captured",
+        bookingReference: booking.reference,
+        bookingState: booking.state,
+        amountMinor,
+        currency: payment.currency,
+        tranId: payment.tranId,
+        gatewayTxnId: evidence.gatewayTxnId ?? null,
+        seatStates,
+        lateSuccess: { rule: "PY-06", outcome: "pending" },
+      },
+      reason:
+        "A verified payment arrived after the seat hold was gone. The money is captured and the DQ-15 disposition is still pending.",
+    });
+  } catch (error) {
+    console.error(
+      "[payments] could not write the late-success audit entry",
+      error,
+    );
+  }
+
+  return {
+    outcome: "late_success",
+    bookingReference: booking.reference,
+    detail:
+      "Payment was valid, but the seat hold was gone. The money is recorded and an Operator has to resolve it.",
+    retryLater: false,
+  };
+}
+
+/** Which seat legs still exist for a booking, for the late-success record. */
+async function seatStatesFor(bookingId: ObjectId): Promise<string> {
+  const legs = await seatLegs()
+    .find({ bookingId })
+    .project<{ state: string }>({ state: 1 })
+    .toArray();
+
+  if (legs.length === 0) return "released";
+
+  return legs.map((leg) => leg.state).sort().join(",");
 }
 
 /**
@@ -467,6 +575,10 @@ async function recordDuplicateCapture(
 /**
  * Sets the paid flags on both documents. The filter makes a replay harmless:
  * the first successful write wins and the timestamp is never rewritten.
+ *
+ * The booking flag is only repaired for a `Confirmed` booking: 08 line 1145
+ * ties `bookings.paid` to `state: Confirmed`, so a capture whose booking is
+ * `Expired` (a late success) or `Cancelled` must not be reported as paid.
  */
 async function markPaid(
   paymentId: ObjectId,
@@ -480,7 +592,7 @@ async function markPaid(
       { $set: { paid: true, paidAt: now } },
     ),
     bookings().updateOne(
-      { _id: bookingId, paid: { $ne: true } },
+      { _id: bookingId, state: "Confirmed", paid: { $ne: true } },
       { $set: { paid: true, paidAt: now } },
     ),
   ]);

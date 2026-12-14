@@ -1,7 +1,7 @@
 # Decision Log — Railway Ticket Booking System
 
-**Document status:** Draft for review — version 1.0
-**Date:** 2026-12-13
+**Document status:** Draft for review — version 1.1
+**Date:** 2026-12-14
 
 ---
 
@@ -41,7 +41,7 @@ Policy values (hold duration, refund percentages, quotas, purchase limits, reten
 
 ## 6. Status
 
-Draft for review — version 1.0. Awaiting review and approval.
+Draft for review — version 1.1. Awaiting review and approval.
 
 ## 7. Provisional implementation decisions (2026-12-07, extended 2026-12-10)
 
@@ -69,3 +69,4 @@ when the owning register (`DQ-*` / `CP-*`) is approved.
 | Unverified gateway declines | A fail or cancel return with no `val_id` never changes booking or seat state | Implemented (2026-12-13) | SSLCommerz issues `val_id` only for a valid payment, so a decline cannot be checked through the Order Validation API. Trusting the posted `status` let anyone holding a booking reference derive the old `tran_id` (`PAY-<reference>-<attempt>`) and post `FAILED` to `/api/v1/fail` or `/api/v1/ipn` to fail another passenger's booking and release their seats; a genuine capture afterwards then landed in `lateSuccess` with no ticket. The attempt now stays `Pending`, the booking stays `Held` so the passenger can retry, and the hold TTL or a validated IPN decides. `tran_id` is now `PAY-<reference>-<attempt>-<8 hex>` (within SSLCommerz's 30-character limit). A decline the validation API confirms keeps the previous behaviour, and a notification for an already-recorded decline stays `declined` instead of turning back into `pending`. |
 | Seat-hold creation rate limit | `POST /api/v1/holds` is throttled (10 attempts per 60 seconds, per IP), matching the `/register` policy | Implemented (2026-12-13) | Holds are free and expire quickly, so one source could otherwise reserve the whole inventory in a loop (NFR-22). The value is provisional until a policy baseline exists, the key is the client IP only (per-actor keying is not implemented), and 429 responses now carry `Retry-After` as 09 §0.5 requires. |
 | PY-05 duplicate capture | A second server-validated capture for a booking that already has one is recorded on the payment's `duplicateCapture` and the surplus is refunded through the normal refund path (08 §6.4, §6.5) | Implemented (2026-12-13) | Before this change the duplicate was swallowed by the early `already_confirmed` return. The duplicate attempt is now `Captured` with `capturedAmountMinor`, `duplicateCapture` stores `detectedAt`, `gatewayTxnId`, `amountMinor` and the refund id, and the surplus is reversed through `refunds` + SSLCommerz with the 08 §6.5 ceiling guard. |
+| PY-06 late success money trail | A verified success after the hold is gone sets the attempt `Captured` with its captured amount, records `lateSuccess.outcome: pending`, and writes a `payment.late_success` audit entry (amount, reference, seat state); nothing is confirmed, no ticket is issued, and no refund is issued yet | Implemented (2026-12-14), disposition blocked on DQ-15 | DQ-15 is still open, so honour vs auto-refund vs re-accommodate cannot be chosen and `pending` is the only documented `lateSuccess.outcome` value that picks none of them. The previous code left the attempt `Verified` with `outcome: not_confirmed`, which recorded neither the capture nor an alert, so a captured payment could be retained silently (05 §12.1, 08 §6.3 step 5). `bookings.paid` is also no longer repaired for a non-`Confirmed` booking, because 08 line 1145 ties it to `state: Confirmed`. Closing this item needs the DQ-15 decision, not code. |
