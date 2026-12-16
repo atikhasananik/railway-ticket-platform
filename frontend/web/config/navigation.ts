@@ -13,6 +13,6 @@ export const primaryNav: NavItem[] = [
 export const mobileTabs: TabItem[] = [
   { label: "Home", href: "/", icon: Home },
   { label: "Bookings", href: "/dashboard/passenger/bookings", icon: Ticket },
-  { label: "Lookup", href: "/lookup", icon: Search },
+  { label: "Search", href: "/search", icon: Search },
   { label: "Account", href: "/dashboard/passenger", icon: UserRound },
 ]
