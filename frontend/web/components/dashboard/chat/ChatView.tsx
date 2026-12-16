@@ -32,7 +32,7 @@ export function ChatView({ userName }: ChatViewProps) {
   }, [])
 
   return (
-    <section className="-mx-4 -my-6 flex h-[calc(100dvh-4rem)] flex-col overflow-hidden bg-background sm:-mx-6 sm:-my-8">
+    <section className="-mx-4 -my-6 flex h-[calc(100dvh_-_8rem_-_env(safe-area-inset-bottom))] flex-col overflow-hidden bg-background sm:-mx-6 sm:-my-8 md:h-[calc(100dvh-4rem)]">
       <header className="bg-background">
         <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">

@@ -87,8 +87,8 @@ export function UsersToolbar({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5">
-            <span className="font-label text-label-sm text-muted-foreground">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-none">
+            <span className="shrink-0 font-label text-label-sm text-muted-foreground">
               Role
             </span>
             <Select
@@ -100,7 +100,7 @@ export function UsersToolbar({
             >
               <SelectTrigger
                 aria-label="Filter by role"
-                className="h-9 w-36 bg-surface"
+                className="h-9 w-full min-w-0 flex-1 bg-surface sm:w-36 sm:flex-none"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -114,8 +114,8 @@ export function UsersToolbar({
             </Select>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="font-label text-label-sm text-muted-foreground">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-none">
+            <span className="shrink-0 font-label text-label-sm text-muted-foreground">
               Status
             </span>
             <Select
@@ -127,7 +127,7 @@ export function UsersToolbar({
             >
               <SelectTrigger
                 aria-label="Filter by status"
-                className="h-9 w-44 bg-surface"
+                className="h-9 w-full min-w-0 flex-1 bg-surface sm:w-44 sm:flex-none"
               >
                 <SelectValue />
               </SelectTrigger>

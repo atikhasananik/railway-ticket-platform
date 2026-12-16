@@ -48,9 +48,12 @@ export function BookingsTableSkeleton() {
         ))}
       </div>
 
-      <ul className="divide-y divide-border xl:hidden">
+      <ul className="flex flex-col gap-3 p-3 sm:grid sm:grid-cols-2 sm:p-4 xl:hidden">
         {Array.from({ length: 4 }).map((_, row) => (
-          <li key={row} className="flex flex-col gap-3 p-4">
+          <li
+            key={row}
+            className="flex flex-col gap-3 rounded-lg border border-border bg-background p-4"
+          >
             <div className="flex items-start justify-between gap-3">
               <div className="flex flex-col gap-1.5">
                 <Skeleton className="h-4 w-28" />

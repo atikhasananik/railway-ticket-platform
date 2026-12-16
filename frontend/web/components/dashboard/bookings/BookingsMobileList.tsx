@@ -30,12 +30,15 @@ export function BookingsMobileList({
     <ul
       aria-busy={loading}
       className={cn(
-        "divide-y divide-border transition-opacity duration-150",
+        "flex flex-col gap-3 p-3 transition-opacity duration-150 sm:grid sm:grid-cols-2 sm:p-4 xl:hidden",
         loading && "pointer-events-none opacity-60"
       )}
     >
       {bookings.map((booking) => (
-        <li key={booking.reference} className="flex flex-col gap-3 p-4">
+        <li
+          key={booking.reference}
+          className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-background p-4"
+        >
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="font-mono text-mono-md text-foreground">

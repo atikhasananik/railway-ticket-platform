@@ -24,30 +24,55 @@ export function PaymentsView({ payments }: { payments: PaymentWithBooking[] }) {
             key={payment.tranId}
             className="grid gap-2 px-5 py-4 md:grid-cols-[1.1fr_1.2fr_0.8fr_0.8fr_0.9fr] md:items-center md:gap-4"
           >
-            <Link
-              href={`/dashboard/passenger/payments?booking=${payment.bookingReference}`}
-              className="font-mono text-label-md text-primary underline-offset-4 hover:underline"
-            >
-              {payment.bookingReference}
-            </Link>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="font-label text-label-sm text-muted-foreground md:hidden">
+                Booking
+              </span>
+              <Link
+                href={`/dashboard/passenger/payments?booking=${encodeURIComponent(payment.bookingReference)}`}
+                className="font-mono text-label-md break-all text-primary underline-offset-4 hover:underline"
+              >
+                {payment.bookingReference}
+              </Link>
+            </div>
 
-            <span className="truncate font-mono text-label-sm text-muted-foreground">
-              {payment.tranId}
-            </span>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="font-label text-label-sm text-muted-foreground md:hidden">
+                Transaction
+              </span>
+              <span className="truncate font-mono text-label-sm text-muted-foreground">
+                {payment.tranId}
+              </span>
+            </div>
 
-            <span className="font-body text-body-md text-foreground tabular-nums">
-              {formatMoneyMinor(payment.amountMinor) ?? "—"}
-            </span>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="font-label text-label-sm text-muted-foreground md:hidden">
+                Amount
+              </span>
+              <span className="font-body text-body-md text-foreground tabular-nums">
+                {formatMoneyMinor(payment.amountMinor) ?? "—"}
+              </span>
+            </div>
 
-            <span>
-              <StatusBadge state={payment.state} />
-            </span>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="font-label text-label-sm text-muted-foreground md:hidden">
+                Status
+              </span>
+              <span>
+                <StatusBadge state={payment.state} />
+              </span>
+            </div>
 
-            <span className="font-label text-label-md text-muted-foreground md:text-right">
-              {payment.paid
-                ? formatDate(payment.paidAt)
-                : formatDateTime(payment.initiatedAt)}
-            </span>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="font-label text-label-sm text-muted-foreground md:hidden">
+                Date
+              </span>
+              <span className="font-label text-label-md text-muted-foreground tabular-nums md:text-right">
+                {payment.paid
+                  ? formatDate(payment.paidAt)
+                  : formatDateTime(payment.initiatedAt)}
+              </span>
+            </div>
           </li>
         ))}
       </ul>

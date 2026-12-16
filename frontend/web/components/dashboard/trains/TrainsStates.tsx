@@ -5,33 +5,71 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { TrainsError } from "@/lib/trains/types"
 
+export function TrainsMobileListSkeleton() {
+  return (
+    <ul className="flex flex-col gap-3 p-3 sm:grid sm:grid-cols-2 sm:p-4 xl:hidden">
+      {Array.from({ length: 4 }).map((_, row) => (
+        <li
+          key={row}
+          className="flex flex-col gap-3 rounded-lg border border-border bg-background p-4"
+        >
+          <div className="flex items-start gap-3">
+            <Skeleton className="size-8 shrink-0 rounded-lg" />
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <Skeleton className="h-4 w-32 max-w-full" />
+              <Skeleton className="h-3 w-24" />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            {Array.from({ length: 3 }).map((_, cell) => (
+              <div key={cell} className="flex flex-col gap-1.5">
+                <Skeleton className="h-3 w-16" />
+                <Skeleton className="h-4 w-24 max-w-full" />
+              </div>
+            ))}
+          </div>
+          <Skeleton className="h-8 w-32" />
+          <div className="flex gap-2">
+            <Skeleton className="h-8 flex-1" />
+            <Skeleton className="h-8 flex-1" />
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export function TrainsTableSkeleton() {
   return (
     <div aria-label="Loading trains" role="status">
-      <div className="flex h-10 items-center gap-6 border-b border-border px-5">
-        {[40, 60, 40, 60].map((width, index) => (
-          <Skeleton
-            key={index}
-            className="h-3"
-            style={{ width: `${width * 4}px` }}
-          />
+      <div className="hidden xl:block">
+        <div className="flex h-10 items-center gap-6 border-b border-border px-5">
+          {[40, 60, 40, 60].map((width, index) => (
+            <Skeleton
+              key={index}
+              className="h-3"
+              style={{ width: `${width * 4}px` }}
+            />
+          ))}
+        </div>
+
+        {Array.from({ length: 6 }).map((_, row) => (
+          <div
+            key={row}
+            className="flex h-16 items-center gap-6 border-b border-border px-5 last:border-b-0"
+          >
+            <div className="flex items-center gap-3">
+              <Skeleton className="size-8 rounded-full" />
+              <Skeleton className="h-4 w-28" />
+            </div>
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-5 w-20 rounded-full" />
+            <Skeleton className="h-4 w-24" />
+          </div>
         ))}
       </div>
 
-      {Array.from({ length: 6 }).map((_, row) => (
-        <div
-          key={row}
-          className="flex h-16 items-center gap-6 border-b border-border px-5 last:border-b-0"
-        >
-          <div className="flex items-center gap-3">
-            <Skeleton className="size-8 rounded-full" />
-            <Skeleton className="h-4 w-28" />
-          </div>
-          <Skeleton className="h-4 w-40" />
-          <Skeleton className="h-5 w-20 rounded-full" />
-          <Skeleton className="h-4 w-24" />
-        </div>
-      ))}
+      <TrainsMobileListSkeleton />
 
       <span className="sr-only">Loading trains…</span>
     </div>

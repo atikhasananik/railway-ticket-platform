@@ -206,7 +206,7 @@ export function UsersView({
             <UsersEmptyState filtered={hasFilters} onClear={clearAll} />
           ) : (
             <>
-              <div className="hidden md:block">
+              <div className="hidden lg:block">
                 <UsersTable
                   users={users}
                   loading={loading}
@@ -214,7 +214,7 @@ export function UsersView({
                   onStatusSelect={selectStatus}
                 />
               </div>
-              <div className="md:hidden">
+              <div className="lg:hidden">
                 <UsersMobileList
                   users={users}
                   loading={loading}

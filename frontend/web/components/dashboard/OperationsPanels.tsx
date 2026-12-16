@@ -160,39 +160,111 @@ export function RecentTable({
   rows: Row[]
 }) {
   return (
-    <Table>
-      <TableHeader>
-        <TableRow className="hover:bg-transparent">
-          {columns.map((column) => (
-            <TableHead
-              key={column.label}
-              className={cn(
-                "h-9 px-4 font-label text-label-sm text-muted-foreground",
-                column.align === "right" && "text-right"
-              )}
-            >
-              {column.label}
-            </TableHead>
-          ))}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((row) => (
-          <TableRow key={row.key} className="h-13">
-            {row.cells.map((cell, index) => (
-              <TableCell
-                key={columns[index]?.label ?? index}
-                className={cn(
-                  "px-4 font-label text-label-md",
-                  columns[index]?.align === "right" && "text-right"
-                )}
-              >
-                {cell}
-              </TableCell>
+    <>
+      <div className="hidden lg:block">
+        <Table>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              {columns.map((column) => (
+                <TableHead
+                  key={column.label}
+                  className={cn(
+                    "h-9 px-4 font-label text-label-sm text-muted-foreground",
+                    column.align === "right" && "text-right"
+                  )}
+                >
+                  {column.label}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) => (
+              <TableRow key={row.key} className="h-13">
+                {row.cells.map((cell, index) => (
+                  <TableCell
+                    key={columns[index]?.label ?? index}
+                    className={cn(
+                      "px-4 font-label text-label-md",
+                      columns[index]?.align === "right" && "text-right"
+                    )}
+                  >
+                    {cell}
+                  </TableCell>
+                ))}
+              </TableRow>
             ))}
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+          </TableBody>
+        </Table>
+      </div>
+
+      <ul className="flex flex-col gap-3 p-3 sm:grid sm:grid-cols-2 sm:p-4 lg:hidden">
+        {rows.map((row) => {
+          const [titleCell, ...restCells] = row.cells
+          const prominentCells = restCells
+            .map((cell, restIndex) => ({
+              cell,
+              column: columns[restIndex + 1],
+              index: restIndex + 1,
+            }))
+            .filter(({ column }) => column?.align === "right")
+          const detailCells = restCells
+            .map((cell, restIndex) => ({
+              cell,
+              column: columns[restIndex + 1],
+              index: restIndex + 1,
+            }))
+            .filter(({ column }) => column?.align !== "right")
+
+          return (
+            <li
+              key={row.key}
+              className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-background p-4"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1 font-label text-label-md [overflow-wrap:anywhere] text-foreground">
+                  {titleCell}
+                </div>
+                {prominentCells.length > 0 ? (
+                  <div className="flex shrink-0 flex-col items-end gap-2 text-right tabular-nums">
+                    {prominentCells.map(({ cell, column, index }) => (
+                      <div
+                        key={column?.label ?? index}
+                        className="flex flex-col items-end gap-0.5"
+                      >
+                        {column?.label ? (
+                          <span className="font-label text-label-sm text-muted-foreground">
+                            {column.label}
+                          </span>
+                        ) : null}
+                        {cell}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+
+              {detailCells.length > 0 ? (
+                <dl className="flex flex-col gap-2.5">
+                  {detailCells.map(({ cell, column, index }) => (
+                    <div
+                      key={column?.label ?? index}
+                      className="flex items-start justify-between gap-4 font-label text-label-md"
+                    >
+                      <dt className="shrink-0 text-label-sm text-muted-foreground">
+                        {column?.label}
+                      </dt>
+                      <dd className="min-w-0 flex-1 text-right [overflow-wrap:anywhere] text-foreground">
+                        {cell}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : null}
+            </li>
+          )
+        })}
+      </ul>
+    </>
   )
 }

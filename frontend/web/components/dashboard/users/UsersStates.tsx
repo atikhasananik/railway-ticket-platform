@@ -8,7 +8,7 @@ import type { UsersError } from "@/lib/users/types"
 export function UsersTableSkeleton() {
   return (
     <div aria-label="Loading users" role="status">
-      <div className="hidden md:block">
+      <div className="hidden lg:block">
         <div className="flex h-10 items-center gap-6 border-b border-border px-5">
           {[24, 32, 16, 20, 20, 20].map((width, index) => (
             <Skeleton
@@ -37,9 +37,12 @@ export function UsersTableSkeleton() {
         ))}
       </div>
 
-      <div className="divide-y divide-border md:hidden">
+      <div className="flex flex-col gap-3 p-3 sm:grid sm:grid-cols-2 sm:p-4 lg:hidden">
         {Array.from({ length: 5 }).map((_, row) => (
-          <div key={row} className="flex flex-col gap-2.5 p-4">
+          <div
+            key={row}
+            className="flex flex-col gap-2.5 rounded-lg border border-border bg-background p-4"
+          >
             <div className="flex items-center gap-3">
               <Skeleton className="size-8 rounded-full" />
               <div className="flex flex-1 flex-col gap-1.5">

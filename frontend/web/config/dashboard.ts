@@ -8,6 +8,7 @@ import {
   CreditCard,
   Gauge,
   History,
+  Home,
   LayoutDashboard,
   MapPin,
   RefreshCcw,
@@ -19,8 +20,11 @@ import {
   TicketCheck,
   TrainFront,
   Truck,
+  UserRound,
   Users,
 } from "lucide-react"
+
+import type { TabItem } from "@/types/navigation"
 
 import { CHAT_PATH } from "./chat"
 
@@ -269,6 +273,29 @@ const dashboardRoots: Record<DashboardRole, string> = {
 /** The role's landing page: each role has its own route root. */
 export function getDashboardHome(role: string | null | undefined) {
   return dashboardRoots[normalizeDashboardRole(role)]
+}
+
+/**
+ * Mobile bottom-bar tabs for the dashboard shell, mirroring the public bar
+ * with role-resolved destinations: the public site, the role's bookings,
+ * train search, and the role's dashboard home.
+ */
+export function getDashboardMobileTabs(
+  role: string | null | undefined
+): TabItem[] {
+  const normalizedRole = normalizeDashboardRole(role)
+  const root = dashboardRoots[normalizedRole]
+
+  return [
+    { label: "Home", href: "/", icon: Home },
+    { label: "Bookings", href: `${root}/bookings`, icon: Ticket },
+    { label: "Lookup", href: "/search", icon: Search },
+    {
+      label: "Account",
+      href: getDashboardHome(normalizedRole),
+      icon: UserRound,
+    },
+  ]
 }
 
 function isUnderRoot(pathname: string, root: string): boolean {

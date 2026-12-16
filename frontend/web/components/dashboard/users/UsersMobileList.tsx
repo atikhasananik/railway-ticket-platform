@@ -13,7 +13,7 @@ import {
 } from "@/lib/users/types"
 import { cn } from "@/lib/utils"
 
-/** Compact directory rows for narrow screens; the table returns at `md`. */
+/** Compact directory cards for narrow screens; the table returns at `lg`. */
 export function UsersMobileList({
   users,
   loading,
@@ -29,12 +29,15 @@ export function UsersMobileList({
     <ul
       aria-busy={loading}
       className={cn(
-        "divide-y divide-border transition-opacity duration-150",
+        "flex flex-col gap-3 p-3 transition-opacity duration-150 sm:grid sm:grid-cols-2 sm:p-4 lg:hidden",
         loading && "pointer-events-none opacity-60"
       )}
     >
       {users.map((user) => (
-        <li key={user.id} className="flex flex-col gap-2.5 p-4">
+        <li
+          key={user.id}
+          className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-background p-4"
+        >
           <div className="flex items-start gap-3">
             <Avatar className="mt-0.5 border border-border">
               <AvatarFallback className="bg-primary/10 font-label text-label-md font-semibold text-primary">

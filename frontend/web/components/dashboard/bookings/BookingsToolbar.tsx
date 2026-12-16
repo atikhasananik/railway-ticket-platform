@@ -89,8 +89,8 @@ export function BookingsToolbar({
         </div>
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <div className="flex items-center gap-1.5">
-            <span className="font-label text-label-sm text-muted-foreground">
+          <div className="flex w-full min-w-0 items-center gap-1.5 sm:w-auto">
+            <span className="shrink-0 font-label text-label-sm text-muted-foreground">
               State
             </span>
             <Select
@@ -104,7 +104,7 @@ export function BookingsToolbar({
             >
               <SelectTrigger
                 aria-label="Filter by booking state"
-                className="h-9 w-44 bg-surface"
+                className="h-9 w-full min-w-0 flex-1 bg-surface sm:w-44 sm:flex-none"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -118,11 +118,11 @@ export function BookingsToolbar({
             </Select>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="font-label text-label-sm text-muted-foreground">
+          <div className="flex w-full min-w-0 items-center gap-1.5 sm:w-auto">
+            <span className="shrink-0 font-label text-label-sm text-muted-foreground">
               Travel date
             </span>
-            <div className="flex items-center gap-1">
+            <div className="flex min-w-0 flex-1 items-center gap-1 sm:flex-none">
               <Input
                 id="booking-travel-from"
                 type="date"
@@ -130,7 +130,7 @@ export function BookingsToolbar({
                 max={filters.to || undefined}
                 onChange={(event) => onFromChange(event.target.value)}
                 aria-label="Travel date from"
-                className="h-9 w-[9.75rem] bg-surface"
+                className="h-9 min-w-0 flex-1 bg-surface sm:w-[9.75rem] sm:flex-none"
               />
               <span aria-hidden="true" className="text-muted-foreground">
                 –
@@ -142,7 +142,7 @@ export function BookingsToolbar({
                 min={filters.from || undefined}
                 onChange={(event) => onToChange(event.target.value)}
                 aria-label="Travel date to"
-                className="h-9 w-[9.75rem] bg-surface"
+                className="h-9 min-w-0 flex-1 bg-surface sm:w-[9.75rem] sm:flex-none"
               />
             </div>
           </div>

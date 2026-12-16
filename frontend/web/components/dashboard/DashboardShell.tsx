@@ -7,6 +7,7 @@ import type { CSSProperties, ReactNode } from "react"
 
 import { DashboardNav } from "@/components/dashboard/DashboardNav"
 import { DashboardUser } from "@/components/dashboard/DashboardUser"
+import { MobileTabBar } from "@/components/layout/MobileTabBar"
 import { BrandMark } from "@/components/shared/BrandMark"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -29,6 +30,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import {
   findDashboardNavItem,
   getDashboardHome,
+  getDashboardMobileTabs,
   getDashboardNav,
   type DashboardRole,
 } from "@/config/dashboard"
@@ -189,9 +191,12 @@ export function DashboardShell({
             </div>
           </header>
 
-          <div className="flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</div>
+          <div className="flex-1 px-4 pt-6 pb-[calc(5rem_+_env(safe-area-inset-bottom))] sm:px-6 sm:pt-8 md:pb-8">
+            {children}
+          </div>
         </SidebarInset>
       </SidebarProvider>
+      <MobileTabBar tabs={getDashboardMobileTabs(role)} />
     </TooltipProvider>
   )
 }

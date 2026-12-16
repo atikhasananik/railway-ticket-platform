@@ -11,6 +11,7 @@ import {
   TrainsEmptyState,
   TrainsErrorState,
 } from "@/components/dashboard/trains/TrainsStates"
+import { TrainsMobileList } from "@/components/dashboard/trains/TrainsMobileList"
 import { TrainsTable } from "@/components/dashboard/trains/TrainsTable"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -170,13 +171,26 @@ export function TrainsView({ initialTrains, initialError }: TrainsViewProps) {
           ) : trains.length === 0 ? (
             <TrainsEmptyState filtered={false} />
           ) : (
-            <TrainsTable
-              trains={trains}
-              onEdit={setEditingTrain}
-              onDelete={setDeletingTrain}
-              onStatusChange={handleStatusChange}
-              savingStatusId={savingStatusId}
-            />
+            <>
+              <div className="hidden xl:block">
+                <TrainsTable
+                  trains={trains}
+                  onEdit={setEditingTrain}
+                  onDelete={setDeletingTrain}
+                  onStatusChange={handleStatusChange}
+                  savingStatusId={savingStatusId}
+                />
+              </div>
+              <div className="xl:hidden">
+                <TrainsMobileList
+                  trains={trains}
+                  onEdit={setEditingTrain}
+                  onDelete={setDeletingTrain}
+                  onStatusChange={handleStatusChange}
+                  savingStatusId={savingStatusId}
+                />
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
