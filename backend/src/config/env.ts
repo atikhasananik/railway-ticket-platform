@@ -22,6 +22,16 @@ const httpUrl = z
   );
 
 /**
+ * Scoped wildcard for this frontend project's Vercel preview deployments.
+ * Each preview gets a unique host (`<project>-<hash>-<team>.vercel.app`), so
+ * the single exact `FRONTEND_ORIGIN` can never match them and Better Auth
+ * would 403 sign-in/sign-out (origin check) on every preview. The pattern is
+ * pinned to this project and team slug — never broaden it to `*.vercel.app`.
+ */
+const DEFAULT_FRONTEND_PREVIEW_ORIGIN_PATTERN =
+  "https://railway-ticket-system-*-atik-hasan-anik.vercel.app";
+
+/**
  * `trust proxy` tells Express which `X-Forwarded-For` hops to believe.
  *
  * A bare `true` is rejected on purpose: it would let any client pick its own
@@ -79,6 +89,39 @@ const envSchema = z
     BETTER_AUTH_URL: httpUrl.default("http://localhost:5000"),
 
     FRONTEND_ORIGIN: httpUrl.default("http://localhost:3000"),
+    // Origin *pattern* (with a `*` wildcard) for Vercel previews of this
+    // project only. Unset -> scoped default above; set to an empty string
+    // -> pattern disabled (undefined); any other value must be an https
+    // origin pattern containing a `*` wildcard.
+    //
+    // The inner schema is a union with `undefined`, not `.optional()`: an
+    // optional inner schema makes the object parser skip `preprocess` for a
+    // missing key, so an unset variable would stay `undefined` and never
+    // receive the default. With the union the parser passes `undefined`
+    // through `preprocess`, which supplies the default; only a present
+    // but empty value maps to `undefined` (pattern disabled).
+    FRONTEND_PREVIEW_ORIGIN_PATTERN: z.preprocess(
+      (value) => {
+        if (value === undefined) {
+          return DEFAULT_FRONTEND_PREVIEW_ORIGIN_PATTERN;
+        }
+        if (typeof value === "string") {
+          const trimmed = value.trim();
+          return trimmed === "" ? undefined : trimmed;
+        }
+        return value;
+      },
+      z.union([
+        z.undefined(),
+        z
+          .string()
+          .trim()
+          .refine(
+            (value) => /^https:\/\/[^\s]+$/.test(value) && value.includes("*"),
+            "must be an https origin pattern containing a * wildcard",
+          ),
+      ]),
+    ),
     // The gateway has to call us back, so one of these must be a reachable
     // public origin; production is refused without it (see below).
     BACKEND_ORIGIN: httpUrl.optional(),

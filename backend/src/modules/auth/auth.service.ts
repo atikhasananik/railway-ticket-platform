@@ -46,7 +46,13 @@ export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
   basePath: "/api/v1/auth",
   secret: env.BETTER_AUTH_SECRET,
-  trustedOrigins: [frontendOrigin],
+  // Production origin stays exact-match (`FRONTEND_ORIGIN`). The preview
+  // pattern is scoped to this frontend project + Vercel team slug so the
+  // per-deployment preview hosts (`<project>-<hash>-<team>.vercel.app`)
+  // pass the origin check; do not broaden it to `*.vercel.app`.
+  trustedOrigins: [frontendOrigin, env.FRONTEND_PREVIEW_ORIGIN_PATTERN].filter(
+    (origin): origin is string => Boolean(origin),
+  ),
   database: mongodbAdapter(db, {
     client,
     usePlural: true,

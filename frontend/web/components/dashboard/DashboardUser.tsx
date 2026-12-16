@@ -4,6 +4,7 @@ import { ChevronsUpDown, LogOut, UserRound } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
+import { toast } from "sonner"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
@@ -41,10 +42,18 @@ export function DashboardUser() {
     setSigningOut(true)
 
     try {
-      await authClient.signOut()
+      const { error } = await authClient.signOut()
+
+      if (error) {
+        toast.error("Could not sign out. Please try again.")
+        setSigningOut(false)
+        return
+      }
+
       router.push("/")
       router.refresh()
     } catch {
+      toast.error("Could not sign out. Please try again.")
       setSigningOut(false)
     }
   }
