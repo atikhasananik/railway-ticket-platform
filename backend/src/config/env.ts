@@ -127,9 +127,18 @@ const envSchema = z
     BACKEND_ORIGIN: httpUrl.optional(),
     BACKEND_PUBLIC_URL: httpUrl.optional(),
 
-    // The assistant degrades to "not configured" when these are absent.
-    GEMINI_API_KEY: z.string().trim().optional(),
-    GEMINI_AI_MODEL: z.string().trim().optional(),
+    // The assistant degrades to "not configured" when the key is absent.
+    GROK_API_KEY: z.string().trim().optional(),
+    GROK_MODEL: z.preprocess((value) => {
+      if (value === undefined) {
+        return "openai/gpt-oss-120b";
+      }
+      if (typeof value === "string") {
+        const trimmed = value.trim();
+        return trimmed === "" ? "openai/gpt-oss-120b" : trimmed;
+      }
+      return value;
+    }, z.string().trim().min(1)),
 
     SSLCOMMERZ_STORE_ID: z.string().trim().optional(),
     SSLCOMMERZ_STORE_PASSWORD: z.string().trim().optional(),

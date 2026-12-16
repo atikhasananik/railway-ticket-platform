@@ -85,7 +85,7 @@ released for other passengers.
 | Authentication | Better Auth (secure session cookies) |
 | Payments | SSLCommerz (server-side verification, idempotent callbacks) |
 | Validation | Zod on the server |
-| AI assistant | Google Gemini |
+| AI assistant | Groq (OpenAI-compatible chat completions) |
 | Hosting | Vercel (frontend and backend deployed separately) |
 
 ## 🗂️ Project structure
@@ -124,7 +124,8 @@ FRONTEND_ORIGIN=http://localhost:3000
 
 Optional: `BACKEND_PUBLIC_URL`, `TRUST_PROXY=1`, `SSLCOMMERZ_STORE_ID` +
 `SSLCOMMERZ_STORE_PASSWORD` (+ `SSLCOMMERZ_STORE_IS_LIVE=true` only for real
-payments), `GEMINI_API_KEY` / `GEMINI_AI_MODEL` for the AI assistant.
+payments), `GROK_API_KEY` for the AI assistant / `GROK_MODEL` (optional,
+default `openai/gpt-oss-120b`).
 
 ```bash
 npm run dev        # starts the API with auto-reload

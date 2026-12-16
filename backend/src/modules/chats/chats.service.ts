@@ -1,38 +1,21 @@
-import { GoogleGenAI, type Content } from "@google/genai";
-
 import { SYSTEM_INSTRUCTION } from "./chats.prompt.ts";
 import { env } from "../../config/env.ts";
 import type { ChatMessage } from "./chats.model.ts";
 
-/**
- * Created on first use so a missing or invalid key cannot crash module load
- * (and therefore the whole API) at startup.
- */
-let client: GoogleGenAI | null = null;
+/** Groq chat-completions endpoint (OpenAI-compatible). */
+const GROQ_CHAT_COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completions";
 
-/** True only when both values the Gemini SDK needs are present. */
+/** True only when the Groq API key the assistant needs is present. */
 export function isAssistantConfigured(): boolean {
-  return Boolean(env.GEMINI_API_KEY && env.GEMINI_AI_MODEL);
+  return Boolean(env.GROK_API_KEY);
 }
 
-function getClient(): GoogleGenAI {
-  if (client) return client;
-
-  const apiKey = env.GEMINI_API_KEY;
+function getApiKey(): string {
+  const apiKey = env.GROK_API_KEY;
   if (!apiKey) {
-    throw new Error("GEMINI_API_KEY is not configured");
+    throw new Error("GROK_API_KEY is not configured");
   }
-
-  client = new GoogleGenAI({ apiKey });
-  return client;
-}
-
-function toGeminiContents(messages: ChatMessage[]): Content[] {
-  return messages.map((message) => ({
-    // Gemini names the assistant turn "model"; "assistant" is the API's word.
-    role: message.role === "assistant" ? "model" : "user",
-    parts: [{ text: message.content }],
-  }));
+  return apiKey;
 }
 
 /** Provider statuses that mean "try again", not "this request is wrong". */
@@ -51,6 +34,54 @@ const FIRST_TOKEN_TIMEOUT_MS = 15_000;
 function isRetryable(error: unknown): boolean {
   const status = (error as { status?: number }).status;
   return typeof status === "number" && RETRYABLE_STATUS.has(status);
+}
+
+/**
+ * Builds the status-carrying error the retry logic keys on. The provider's
+ * own message is included (truncated) when the error body parses; headers,
+ * the API key, and credentials never reach the message.
+ */
+function toProviderError(status: number, bodyText: string): Error {
+  let detail = "";
+  try {
+    const parsed = JSON.parse(bodyText) as {
+      error?: unknown;
+      message?: unknown;
+    };
+    // Groq returns `{"error": "..."}` (string) or `{"error": {"message": "..."}}`.
+    let candidate: unknown;
+    if (typeof parsed?.error === "string") {
+      candidate = parsed.error;
+    } else if (
+      typeof parsed?.error === "object" &&
+      parsed.error !== null &&
+      "message" in parsed.error
+    ) {
+      candidate = (parsed.error as { message?: unknown }).message;
+    } else {
+      candidate = parsed?.message;
+    }
+    if (typeof candidate === "string" && candidate.trim() !== "") {
+      detail = candidate.replace(/\s+/g, " ").trim().slice(0, 200);
+    }
+  } catch {
+    // Unparseable body: fall back to the generic message below.
+  }
+
+  const message = detail
+    ? `Groq request failed with status ${status}: ${detail}`
+    : `Groq request failed with status ${status}`;
+  return Object.assign(new Error(message), { status });
+}
+
+/** Extracts the streamed text from one parsed SSE payload, if it has any. */
+function deltaContent(payload: unknown): string | null {
+  const content = (
+    payload as {
+      choices?: Array<{ delta?: { content?: unknown } }>;
+    } | null
+  )?.choices?.[0]?.delta?.content;
+  return typeof content === "string" && content !== "" ? content : null;
 }
 
 /** Backoff that rejects immediately when the passenger stops the reply. */
@@ -79,7 +110,7 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
  * Streams the assistant reply as plain text deltas. `signal` aborts the
  * upstream request when the passenger closes the browser connection.
  *
- * Gemini answers 503 "high demand" in short spikes, so a transient failure
+ * The provider answers 429/5xx in short spikes, so a transient failure
  * before the first token is retried instead of being shown to the passenger.
  * Once a token has been sent the reply cannot be replayed without duplicating
  * text, so late failures surface as an error frame.
@@ -93,16 +124,18 @@ export async function* streamAssistantReply(
   messages: ChatMessage[],
   signal: AbortSignal,
 ): AsyncGenerator<string> {
-  const model = env.GEMINI_AI_MODEL;
-  if (!model) {
-    throw new Error("GEMINI_AI_MODEL is not configured");
-  }
-
-  const contents = toGeminiContents(messages);
+  const apiMessages = [
+    { role: "system", content: SYSTEM_INSTRUCTION },
+    ...messages.map((message) => ({
+      role: message.role,
+      content: message.content,
+    })),
+  ];
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     let emitted = false;
     let timedOut = false;
+    let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
 
     // Per-attempt controller: the watchdog aborts it on a silent hang, and
     // the outer signal forwards a passenger disconnect to it.
@@ -122,27 +155,95 @@ export async function* streamAssistantReply(
     }, FIRST_TOKEN_TIMEOUT_MS);
 
     try {
-      const stream = await getClient().models.generateContentStream({
-        model,
-        contents,
-        config: {
-          systemInstruction: SYSTEM_INSTRUCTION,
-          maxOutputTokens: 300,
-          temperature: 0.4,
-          thinkingConfig: { thinkingBudget: 0 },
-          abortSignal: attemptController.signal,
+      const response = await fetch(GROQ_CHAT_COMPLETIONS_URL, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${getApiKey()}`,
+          "Content-Type": "application/json",
         },
+        body: JSON.stringify({
+          model: env.GROK_MODEL,
+          stream: true,
+          messages: apiMessages,
+          max_tokens: 300,
+          temperature: 0.4,
+        }),
+        signal: attemptController.signal,
       });
 
-      for await (const chunk of stream) {
-        const text = chunk.text;
-        if (!text) continue;
-        emitted = true;
-        // First token arrived: the watchdog no longer applies to a
-        // slow-but-progressing stream. Clear before yield so a chunk
-        // landing exactly on the deadline still wins.
-        clearTimeout(timer);
-        yield text;
+      if (!response.ok) {
+        const bodyText = (await response.text()).slice(0, 4096);
+        throw toProviderError(response.status, bodyText);
+      }
+
+      if (!response.body) {
+        throw new Error("Groq response had no body");
+      }
+
+      reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let streamDone = false;
+
+      while (!streamDone) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        let newlineIndex = buffer.indexOf("\n");
+        while (newlineIndex !== -1) {
+          const line = buffer.slice(0, newlineIndex);
+          buffer = buffer.slice(newlineIndex + 1);
+
+          const trimmed = line.trim();
+          if (trimmed.startsWith("data:")) {
+            const data = trimmed.slice("data:".length).trim();
+            if (data === "[DONE]") {
+              streamDone = true;
+              break;
+            }
+            if (data !== "") {
+              let text: string | null = null;
+              try {
+                text = deltaContent(JSON.parse(data) as unknown);
+              } catch {
+                // Malformed SSE line: skip it and keep streaming.
+              }
+              if (text !== null) {
+                emitted = true;
+                // First token arrived: the watchdog no longer applies to a
+                // slow-but-progressing stream. Clear before yield so a chunk
+                // landing exactly on the deadline still wins.
+                clearTimeout(timer);
+                yield text;
+              }
+            }
+          }
+
+          newlineIndex = buffer.indexOf("\n");
+        }
+      }
+
+      // Flush any partial line left without a trailing newline.
+      if (!streamDone) {
+        buffer += decoder.decode();
+        const trimmed = buffer.trim();
+        if (trimmed.startsWith("data:")) {
+          const data = trimmed.slice("data:".length).trim();
+          if (data !== "" && data !== "[DONE]") {
+            let text: string | null = null;
+            try {
+              text = deltaContent(JSON.parse(data) as unknown);
+            } catch {
+              // Malformed SSE line: skip it.
+            }
+            if (text !== null) {
+              emitted = true;
+              clearTimeout(timer);
+              yield text;
+            }
+          }
+        }
       }
 
       return;
@@ -167,6 +268,11 @@ export async function* streamAssistantReply(
     } finally {
       clearTimeout(timer);
       signal.removeEventListener("abort", onOuterAbort);
+      try {
+        reader?.releaseLock();
+      } catch {
+        // Reader already released or errored; nothing to clean up.
+      }
     }
   }
 }
